@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/session";
+import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import DashboardClient from "./DashboardClient";
@@ -29,19 +30,13 @@ export default async function DashboardServerPage({ searchParams }: DashboardPag
 
   const session = await getSession();
 
-  // If no active session and no explicit hotel requested via query, redirect to login
-  if (!session && !queryClientId) {
+  // Signed out → login
+  if (!session) {
     redirect("/");
   }
 
-  // Active target client ID
-  const clientId = queryClientId || session?.clientId || "CLT-001";
-  const isGroup = Boolean(session?.isGroup) || session?.clientId?.toUpperCase().startsWith("GRP-");
-
-  // Only redirect group users to Group Overview if they are NOT drilling down to a hotel
-  if (!queryClientId && isGroup) {
-    redirect("/group-dashboard");
-  }
+  // The hotel this user may see (a hotel itself, a group its hotels, a superadmin any)
+  const clientId = await allowedClientId(session, queryClientId);
 
   // Fallback property metadata if Supabase has partial/unseeded rows for other hotels
   const fallbackHotel = resolveHotelProperty(clientId);

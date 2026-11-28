@@ -1,4 +1,5 @@
-import { cookies } from "next/headers";
+import { getSession } from "@/lib/session";
+import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import OrdersClient from "./OrdersClient";
@@ -19,27 +20,13 @@ export default async function OrdersServerPage({ searchParams }: PageProps) {
       ? rawClientId[0]
       : undefined;
 
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("varna_session");
+  const session = await getSession();
 
-  let session: { clientId: string; clientName: string; isGroup?: boolean } | null = null;
-  if (sessionCookie?.value) {
-    try {
-      session = JSON.parse(sessionCookie.value);
-    } catch {
-      // ignore
-    }
-  }
-
-  if (!session && !queryClientId) {
+  if (!session) {
     redirect("/");
   }
 
-  const clientId = queryClientId || session?.clientId || "CLT-001";
-  const isGroup = Boolean(session?.isGroup) || session?.clientId?.toUpperCase().startsWith("GRP-");
-  if (!queryClientId && isGroup) {
-    redirect("/group-dashboard");
-  }
+  const clientId = await allowedClientId(session, queryClientId);
 
   const fallbackHotel = resolveHotelProperty(clientId);
   const supabase = await createClient();

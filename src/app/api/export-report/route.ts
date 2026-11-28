@@ -3,13 +3,16 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 import path from "path";
 import fs from "fs";
-import { cookies } from "next/headers";
+import { getSession } from "@/lib/session";
+import { targetFor } from "@/lib/auth/client-access";
 import { createClient } from "@/utils/supabase/server";
 import VarnaReportPDF from "@/components/PDF/VarnaReportPDF";
 
 export async function GET(request: NextRequest) {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("varna_session");
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  }
 
   const { searchParams } = new URL(request.url);
   const queryClientId = searchParams.get("clientId");
@@ -17,21 +20,13 @@ export async function GET(request: NextRequest) {
   const endDate = searchParams.get("endDate");
   const rangeLabel = searchParams.get("rangeLabel");
 
-  let clientId: string = "CLT-001";
-  let clientName: string = "The Astor Dubai";
-
-  if (sessionCookie?.value) {
-    try {
-      const session = JSON.parse(sessionCookie.value);
-      clientId = session.clientId || "CLT-001";
-      clientName = session.clientName || "The Astor Dubai";
-    } catch {
-      // Keep default
-    }
-  } else if (queryClientId) {
-    clientId = queryClientId;
-    clientName = queryClientId;
+  // A hotel exports itself, a group its hotels, a superadmin any hotel.
+  const target = await targetFor(session, queryClientId);
+  if (target.type !== "client") {
+    return NextResponse.json({ error: "Report not found." }, { status: 404 });
   }
+  const clientId = target.clientId;
+  const clientName = clientId === session.clientId ? session.clientName : clientId;
 
   const supabase = await createClient();
 

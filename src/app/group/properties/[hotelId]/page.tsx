@@ -1,7 +1,10 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink, ShieldCheck, MapPin } from "lucide-react";
+import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
+import { getSession } from "@/lib/session";
+import { allowedClientId } from "@/lib/auth/client-access";
 import ClientOverviewV2 from "@/components/dashboard/v2/ClientOverviewV2";
 import { DateRangeProvider } from "@/context/DateRangeContext";
 import {
@@ -233,7 +236,12 @@ export default async function HotelDashboardDynamicPage({ params }: PageProps) {
     );
   });
 
-  const property = matchedKey ? PROPERTIES_DATA[matchedKey] : PROPERTIES_DATA["CLT-001"];
+  // Only the signed-in group's own hotels (a superadmin: any hotel).
+  const session = await getSession();
+  if (!session) redirect("/");
+  const clientId = await allowedClientId(session, matchedKey ?? decodedId);
+
+  const property = PROPERTIES_DATA[clientId] ?? PROPERTIES_DATA["CLT-001"];
 
   // 2. Fetch live data from Supabase if available
   const supabase = await createClient();
@@ -243,17 +251,17 @@ export default async function HotelDashboardDynamicPage({ params }: PageProps) {
       supabase
         .from("client_master")
         .select("*")
-        .or(`client_id.eq.${property.clientId},client_id.eq.${decodedId}`)
+        .eq("client_id", clientId)
         .maybeSingle(),
       supabase
         .from("client_summary")
         .select("*")
-        .or(`client_id.eq.${property.clientId},client_id.eq.${decodedId}`)
+        .eq("client_id", clientId)
         .maybeSingle(),
       supabase
         .from("category_spend_by_client")
         .select("*")
-        .or(`client_id.eq.${property.clientId},client_id.eq.${decodedId}`),
+        .eq("client_id", clientId),
       supabase
         .from("scores_summary")
         .select("enterprise_id, enterprise_name, logo_path, final_varna_score, e_pillar_score, s_pillar_score, g_pillar_score, c_pillar_score"),
