@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/session";
+import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import ImpactClient from "./ImpactClient";
@@ -26,11 +27,7 @@ export default async function ImpactServerPage({ searchParams }: PageProps) {
     redirect("/");
   }
 
-  const clientId = queryClientId || session?.clientId || "CLT-001";
-  const isGroup = Boolean(session?.isGroup) || session?.clientId?.toUpperCase().startsWith("GRP-");
-  if (!queryClientId && isGroup) {
-    redirect("/group-dashboard");
-  }
+  const clientId = await allowedClientId(session, queryClientId);
 
   const fallbackHotel = resolveHotelProperty(clientId);
   const supabase = await createClient();

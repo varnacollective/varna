@@ -4,6 +4,7 @@ import React from "react";
 import path from "path";
 import fs from "fs";
 import { getSession } from "@/lib/session";
+import { targetFor } from "@/lib/auth/client-access";
 import { createClient } from "@/utils/supabase/server";
 import VarnaReportPDF from "@/components/PDF/VarnaReportPDF";
 
@@ -19,9 +20,13 @@ export async function GET(request: NextRequest) {
   const endDate = searchParams.get("endDate");
   const rangeLabel = searchParams.get("rangeLabel");
 
-  // Row level security limits the rows to the clients this user may see.
-  const clientId: string = queryClientId || session.clientId;
-  const clientName: string = queryClientId && queryClientId !== session.clientId ? queryClientId : session.clientName;
+  // A hotel exports itself, a group its hotels, a superadmin any hotel.
+  const target = await targetFor(session, queryClientId);
+  if (target.type !== "client") {
+    return NextResponse.json({ error: "Report not found." }, { status: 404 });
+  }
+  const clientId = target.clientId;
+  const clientName = clientId === session.clientId ? session.clientName : clientId;
 
   const supabase = await createClient();
 

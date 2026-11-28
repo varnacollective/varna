@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 import { getSession } from "@/lib/session";
+import { targetFor } from "@/lib/auth/client-access";
 import { createClient } from "@/utils/supabase/server";
 import GroupReportPDFDocument from "@/components/PDF/GroupReportPDFDocument";
 import { fetchHotelReportData, fetchGroupReportData } from "@/lib/group-reports-data";
@@ -58,7 +59,12 @@ export async function GET(request: NextRequest) {
       });
     } else {
       // ── Generate Individual Hotel Report ──
-      const targetClientId = queryClientId || "CLT-004";
+      // A group exports only its own hotels; a superadmin any hotel.
+      const target = await targetFor(session, queryClientId);
+      if (target.type !== "client") {
+        return NextResponse.json({ error: "Report not found." }, { status: 404 });
+      }
+      const targetClientId = target.clientId;
       const hotelData = await fetchHotelReportData(supabase, targetClientId);
 
       if (!hotelData) {

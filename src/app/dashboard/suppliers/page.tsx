@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/session";
+import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import SuppliersClient from "./SuppliersClient";
@@ -26,7 +27,7 @@ export default async function SuppliersServerPage({ searchParams }: PageProps) {
     redirect("/");
   }
 
-  const clientId = queryClientId || session?.clientId || "CLT-001";
+  const clientId = await allowedClientId(session, queryClientId);
   const fallbackHotel = resolveHotelProperty(clientId);
 
   const supabase = await createClient();

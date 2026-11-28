@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/session";
+import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import CalculatorClient from "./CalculatorClient";
@@ -24,7 +25,7 @@ export default async function CalculatorServerPage({ searchParams }: PageProps) 
     redirect("/");
   }
 
-  const clientId = queryClientId || session?.clientId || "CLT-001";
+  const clientId = await allowedClientId(session, queryClientId);
   const fallbackHotel = resolveHotelProperty(clientId);
 
   const supabase = await createClient();

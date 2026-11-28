@@ -63,3 +63,33 @@ export function canOpen(pathname: string, session: SessionPayload | null): boole
   if (pathname.startsWith("/dashboard")) return session !== null;
   return true;
 }
+
+/** Which hotel a page may show for this user, given the hotel asked for in the URL. */
+export type ClientTarget =
+  | { type: "client"; clientId: string }
+  | { type: "redirect"; to: string }
+  | { type: "not-found" };
+
+/**
+ * A hotel always sees itself (the URL cannot change that), a group only its
+ * own hotels, a superadmin any hotel. `inGroup` checks that a hotel belongs
+ * to the signed-in group.
+ */
+export async function clientTarget(
+  session: SessionPayload,
+  requested: string | null | undefined,
+  inGroup: (clientId: string) => Promise<boolean>
+): Promise<ClientTarget> {
+  const asked = requested?.trim().toUpperCase() || null;
+  switch (session.role) {
+    case "client":
+      return !asked || asked === session.clientId.toUpperCase()
+        ? { type: "client", clientId: session.clientId }
+        : { type: "not-found" };
+    case "group":
+      if (!asked) return { type: "redirect", to: "/group-dashboard" };
+      return (await inGroup(asked)) ? { type: "client", clientId: asked } : { type: "not-found" };
+    case "superadmin":
+      return asked ? { type: "client", clientId: asked } : { type: "redirect", to: "/superadmin" };
+  }
+}

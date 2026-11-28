@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canOpen, homePath, sessionFromClaims, type SessionPayload } from "@/lib/auth/claims";
+import { canOpen, clientTarget, homePath, sessionFromClaims, type SessionPayload } from "@/lib/auth/claims";
 
 // Synthetic accounts only.
 const claims = (app_metadata: unknown) => ({ sub: "00000000-0000-0000-0000-000000000001", app_metadata });
@@ -74,5 +74,33 @@ describe("canOpen", () => {
   it("leaves other paths open", () => {
     expect(canOpen("/", null)).toBe(true);
     expect(canOpen("/assessment/abc", null)).toBe(true);
+  });
+});
+
+describe("clientTarget", () => {
+  const hotel: SessionPayload = { userId: "CLT-900", clientId: "CLT-900", clientName: "H", parentGroup: "Test Group", role: "client", isGroup: false };
+  const group: SessionPayload = { userId: "GRP-9", clientId: "GRP-9", clientName: "G", parentGroup: "Test Group", role: "group", isGroup: true };
+  const admin: SessionPayload = { userId: "superadmin", clientId: "superadmin", clientName: "A", parentGroup: null, role: "superadmin", isGroup: false };
+  const groupHotels = new Set(["CLT-901", "CLT-902"]);
+  const inGroup = (id: string) => Promise.resolve(groupHotels.has(id));
+
+  it("always gives a hotel itself", async () => {
+    expect(await clientTarget(hotel, undefined, inGroup)).toEqual({ type: "client", clientId: "CLT-900" });
+    expect(await clientTarget(hotel, " clt-900 ", inGroup)).toEqual({ type: "client", clientId: "CLT-900" });
+  });
+
+  it("refuses a hotel asking for another hotel", async () => {
+    expect(await clientTarget(hotel, "CLT-901", inGroup)).toEqual({ type: "not-found" });
+  });
+
+  it("lets a group open only its own hotels", async () => {
+    expect(await clientTarget(group, "clt-901", inGroup)).toEqual({ type: "client", clientId: "CLT-901" });
+    expect(await clientTarget(group, "CLT-999", inGroup)).toEqual({ type: "not-found" });
+    expect(await clientTarget(group, null, inGroup)).toEqual({ type: "redirect", to: "/group-dashboard" });
+  });
+
+  it("lets a superadmin open any hotel", async () => {
+    expect(await clientTarget(admin, "CLT-999", inGroup)).toEqual({ type: "client", clientId: "CLT-999" });
+    expect(await clientTarget(admin, "", inGroup)).toEqual({ type: "redirect", to: "/superadmin" });
   });
 });
