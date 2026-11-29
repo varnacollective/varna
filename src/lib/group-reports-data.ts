@@ -420,7 +420,7 @@ function executiveSummary(
       : `${hotelName} has no Varna Score yet.`,
   );
   const activity: string[] = [];
-  if (totalSpend !== null) activity.push(`₹${(totalSpend / 100000).toFixed(2)} lakh of procurement`);
+  if (totalSpend !== null) activity.push(`Rs ${(totalSpend / 100000).toFixed(2)} lakh of procurement`);
   if (totalOrders !== null) activity.push(`${totalOrders} orders`);
   if (suppliers.length > 0) activity.push(`${suppliers.length} partner enterprises`);
   if (activity.length > 0) parts.push(`This report covers ${activity.join(", ")}.`);
