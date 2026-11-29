@@ -41,234 +41,19 @@ import {
   type SupplierBandSpend,
   type SupplierTierCount,
 } from "@/types/group-dashboard";
+import { NO_DATA, formatCount, formatLakhs, groupBand } from "@/lib/dashboard-values";
 
 interface GroupDashboardClientProps {
-  initialData?: FullGroupDashboardData;
+  initialData: FullGroupDashboardData;
 }
 
-// ── Default Mock Fallback matching Target Quiet Luxury Design ─────────────────
-const DEFAULT_GROUP_DATA: FullGroupDashboardData = {
-  summary: {
-    parentGroup: "Meridian Hotels & Resorts",
-    noProperties: 8,
-    noActiveSupplierRelationships: 23,
-    totalSpend: 1900000,
-    totalCo2eKg: 65890,
-    totalCo2eAvoidedKg: 16100,
-    avgVarnaScore: 61.9,
-    avgE: 62,
-    avgS: 58,
-    avgG: 66,
-    avgC: 59,
-    carKmAvoided: 65980,
-    treesEquivalent: 731,
-    hotelsAboveGroupAvg: 5,
-    hotelsNeedingSupport: 2,
-    spendAtRisk: 460000,
-    spendAtRiskPct: 24,
-    subCriteria: {
-      e1: 68, e2: 56, e3: 61, e4: 65, e5: 60, e6: 62,
-      s1: 64, s2: 59, s3: 54, s4: 57,
-      g1: 69, g2: 63, g3: 58,
-      c1: 65, c2: 59, c3: 62,
-    },
-  },
-  hotels: [
-    {
-      clientId: "PROP-001",
-      clientName: "Meridian Grand Palm",
-      propertyType: "Luxury Resort",
-      city: "Goa",
-      country: "India",
-      varnaScore: 85.3,
-      eScore: 88,
-      sScore: 82,
-      gScore: 86,
-      cScore: 85,
-      totalSpend: 420000,
-      totalOrders: 42,
-      totalUnits: 1200,
-      co2eKg: 12400,
-      co2eAvoidedKg: 3800,
-      co2ReductionPct: 23.4,
-      carKmAvoided: 15570,
-      treesEquivalent: 173,
-      activeSuppliers: 5,
-      varnaLeaders: 3,
-    },
-    {
-      clientId: "PROP-002",
-      clientName: "Meridian Desert Oasis",
-      propertyType: "Heritage Palace",
-      city: "Jaipur",
-      country: "India",
-      varnaScore: 82.6,
-      eScore: 84,
-      sScore: 79,
-      gScore: 83,
-      cScore: 81,
-      totalSpend: 310000,
-      totalOrders: 35,
-      totalUnits: 980,
-      co2eKg: 9800,
-      co2eAvoidedKg: 2900,
-      co2ReductionPct: 22.8,
-      carKmAvoided: 11890,
-      treesEquivalent: 132,
-      activeSuppliers: 4,
-      varnaLeaders: 2,
-    },
-    {
-      clientId: "PROP-003",
-      clientName: "Meridian Oceanview Resort",
-      propertyType: "Coastal Resort",
-      city: "Kochi",
-      country: "India",
-      varnaScore: 70.5,
-      eScore: 72,
-      sScore: 68,
-      gScore: 71,
-      cScore: 71,
-      totalSpend: 260000,
-      totalOrders: 28,
-      totalUnits: 750,
-      co2eKg: 7100,
-      co2eAvoidedKg: 2100,
-      co2ReductionPct: 22.8,
-      carKmAvoided: 8610,
-      treesEquivalent: 95,
-      activeSuppliers: 3,
-      varnaLeaders: 2,
-    },
-    {
-      clientId: "PROP-004",
-      clientName: "Meridian Heritage Suites",
-      propertyType: "Boutique Hotel",
-      city: "Udaipur",
-      country: "India",
-      varnaScore: 64.4,
-      eScore: 66,
-      sScore: 62,
-      gScore: 67,
-      cScore: 62,
-      totalSpend: 240000,
-      totalOrders: 24,
-      totalUnits: 680,
-      co2eKg: 6800,
-      co2eAvoidedKg: 1900,
-      co2ReductionPct: 21.8,
-      carKmAvoided: 7790,
-      treesEquivalent: 86,
-      activeSuppliers: 3,
-      varnaLeaders: 1,
-    },
-    {
-      clientId: "PROP-005",
-      clientName: "Meridian Coastal Retreat",
-      propertyType: "Eco Retreat",
-      city: "Alibaug",
-      country: "India",
-      varnaScore: 63.3,
-      eScore: 65,
-      sScore: 61,
-      gScore: 64,
-      cScore: 63,
-      totalSpend: 210000,
-      totalOrders: 22,
-      totalUnits: 590,
-      co2eKg: 5900,
-      co2eAvoidedKg: 1600,
-      co2ReductionPct: 21.3,
-      carKmAvoided: 6560,
-      treesEquivalent: 73,
-      activeSuppliers: 3,
-      varnaLeaders: 1,
-    },
-    {
-      clientId: "PROP-006",
-      clientName: "Meridian Urban Loft",
-      propertyType: "City Hotel",
-      city: "Bengaluru",
-      country: "India",
-      varnaScore: 52.0,
-      eScore: 53,
-      sScore: 49,
-      gScore: 52,
-      cScore: 54,
-      totalSpend: 180000,
-      totalOrders: 18,
-      totalUnits: 480,
-      co2eKg: 4800,
-      co2eAvoidedKg: 1100,
-      co2ReductionPct: 18.6,
-      carKmAvoided: 4510,
-      treesEquivalent: 50,
-      activeSuppliers: 2,
-      varnaLeaders: 0,
-    },
-    {
-      clientId: "PROP-007",
-      clientName: "Meridian City Center",
-      propertyType: "Business Hotel",
-      city: "New Delhi",
-      country: "India",
-      varnaScore: 48.5,
-      eScore: 46,
-      sScore: 48,
-      gScore: 51,
-      cScore: 49,
-      totalSpend: 150000,
-      totalOrders: 15,
-      totalUnits: 410,
-      co2eKg: 4500,
-      co2eAvoidedKg: 900,
-      co2ReductionPct: 16.7,
-      carKmAvoided: 3690,
-      treesEquivalent: 41,
-      activeSuppliers: 2,
-      varnaLeaders: 0,
-    },
-    {
-      clientId: "PROP-008",
-      clientName: "Meridian Business Hub",
-      propertyType: "Airport Hotel",
-      city: "Mumbai",
-      country: "India",
-      varnaScore: 45.2,
-      eScore: 43,
-      sScore: 45,
-      gScore: 47,
-      cScore: 46,
-      totalSpend: 130000,
-      totalOrders: 12,
-      totalUnits: 360,
-      co2eKg: 5000,
-      co2eAvoidedKg: 800,
-      co2ReductionPct: 13.8,
-      carKmAvoided: 3280,
-      treesEquivalent: 36,
-      activeSuppliers: 2,
-      varnaLeaders: 0,
-    },
-  ],
-  spendByBand: [
-    { band: "Leader (80+)", spend: 730000, percentage: 38.4, color: "#556B55" },
-    { band: "Advanced (70-79)", spend: 500000, percentage: 26.3, color: "#6F848F" },
-    { band: "Emerging (50-69)", spend: 210000, percentage: 11.1, color: "#A89C82" },
-    { band: "Foundational / Not Ready", spend: 460000, percentage: 24.2, color: "#7A3F1E" },
-  ],
-  tierDistribution: [
-    { tier: "Micro A", count: 9, percentage: 39, color: "#556B55" },
-    { tier: "Micro B", count: 6, percentage: 26, color: "#6F848F" },
-    { tier: "Small", count: 5, percentage: 22, color: "#A89C82" },
-    { tier: "Medium", count: 3, percentage: 13, color: "#7A3F1E" },
-  ],
-  uniqueSuppliersCount: 23,
-};
+/** "62.0 / Emerging", or "No data yet". */
+function pillarLabel(score: number | null): string {
+  return score === null ? NO_DATA : `${score.toFixed(1)} / ${groupBand(score)}`;
+}
 
 export default function GroupDashboardClient({ initialData }: GroupDashboardClientProps) {
-  const data = initialData || DEFAULT_GROUP_DATA;
-  const { summary, hotels, spendByBand, tierDistribution } = data;
+  const { summary, hotels, spendByBand, tierDistribution } = initialData;
   const { theme, setTheme } = useTheme();
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -283,22 +68,13 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
     );
   });
 
-  const formatLakhs = (amount: number) => {
-    if (!amount && amount !== 0) return "₹0";
-    if (amount >= 100000) {
-      const lakhs = (amount / 100000).toFixed(1);
-      return `₹${lakhs}L`;
-    }
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(amount);
-  };
-
-  const formatNum = (num: number) => {
-    return new Intl.NumberFormat("en-IN").format(num);
-  };
+  const formatNum = formatCount;
+  const pillars = [
+    { key: "E" as const, label: "Environmental", range: "E1–E6", score: summary.avgE, color: "#556B55", text: "text-[#556B55] dark:text-[#7B9B7B]", chip: "bg-[#556B55]/10 text-[#556B55] dark:text-[#7B9B7B]" },
+    { key: "S" as const, label: "Social", range: "S1–S4", score: summary.avgS, color: "#B85333", text: "text-[#B85333] dark:text-[#D4705A]", chip: "bg-[#B85333]/10 text-[#B85333] dark:text-[#D4705A]" },
+    { key: "G" as const, label: "Governance", range: "G1–G3", score: summary.avgG, color: "#2A3644", text: "text-[#2A3644] dark:text-[#96AAB4]", chip: "bg-[#6F848F]/15 text-[#6F848F] dark:text-[#96AAB4]" },
+    { key: "C" as const, label: "Cultural", range: "C1–C3", score: summary.avgC, color: "#A89C82", text: "text-[#A89C82] dark:text-[#C5A059]", chip: "bg-[#A89C82]/15 text-[#A89C82] dark:text-[#C5A059]" },
+  ];
 
   return (
     <DateRangeProvider>
@@ -351,11 +127,12 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
           <section className="varna-grp-kpi-strip grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-stretch gap-3">
             {/* HERO METRIC CARD: Group Avg Score — hover for pillar breakdown */}
             <GroupOverallScorePopover
-              score={summary.avgVarnaScore}
-              eScore={summary.avgE}
-              sScore={summary.avgS}
-              gScore={summary.avgG}
-              cScore={summary.avgC ?? 59}
+              score={summary.avgVarnaScore ?? 0}
+              eScore={summary.avgE ?? 0}
+              sScore={summary.avgS ?? 0}
+              gScore={summary.avgG ?? 0}
+              cScore={summary.avgC ?? 0}
+              disabled={summary.avgVarnaScore === null}
               className="col-span-2 sm:col-span-2 lg:flex-[1.3] lg:min-w-[210px]"
             >
               <div className="bg-gradient-to-br from-[#B85333]/10 via-white to-white dark:from-[#B85333]/20 dark:via-[#1E2028] dark:to-[#1E2028] border border-[#B85333]/40 rounded-xl px-4 py-3.5 shadow-md flex flex-col justify-between relative overflow-hidden cursor-pointer group w-full h-full">
@@ -367,10 +144,16 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
 
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl lg:text-4xl font-sans font-medium text-[#1A1F26] dark:text-[#FAF8F5] tracking-tight leading-none">
-                    {summary.avgVarnaScore.toFixed(1)}
-                  </span>
-                  <span className="text-xs font-light text-[#6E7781] dark:text-[#8C9DA8]">/ 100 benchmark</span>
+                  {summary.avgVarnaScore !== null ? (
+                    <>
+                      <span className="text-3xl sm:text-4xl lg:text-4xl font-sans font-medium text-[#1A1F26] dark:text-[#FAF8F5] tracking-tight leading-none">
+                        {summary.avgVarnaScore.toFixed(1)}
+                      </span>
+                      <span className="text-xs font-light text-[#6E7781] dark:text-[#8C9DA8]">/ 100 benchmark</span>
+                    </>
+                  ) : (
+                    <span className="text-sm text-[#6E7781] dark:text-[#8C9DA8]">{NO_DATA}</span>
+                  )}
                 </div>
 
               </div>
@@ -385,7 +168,6 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
                 <span className="text-2xl lg:text-3xl font-sans font-medium text-[#1A1F26] dark:text-[#FAF8F5] leading-tight">
                   {summary.noProperties}
                 </span>
-                <span className="text-[10px] text-[#556B55] block font-mono">100% Active</span>
               </div>
             </div>
 
@@ -411,7 +193,11 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
                 <span className="text-xl lg:text-2xl font-sans font-medium text-[#1A1F26] dark:text-[#FAF8F5] leading-tight">
                   {formatLakhs(summary.totalSpend)}
                 </span>
-                <span className="text-[10px] text-[#6E7781] block font-mono">$228K Eq.</span>
+                {summary.totalSpend !== null && (
+                  <span className="text-[10px] text-[#6E7781] block font-mono">
+                    ${Math.round(summary.totalSpend / 83 / 1000).toLocaleString("en-US")}K Eq.
+                  </span>
+                )}
               </div>
             </div>
 
@@ -422,7 +208,8 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
               </div>
               <div>
                 <span className="text-lg lg:text-xl font-sans font-medium text-[#1A1F26] dark:text-[#FAF8F5] leading-tight">
-                  {formatNum(summary.totalCo2eKg)} <span className="text-[10px] font-normal text-[#6E7781]">kg</span>
+                  {formatNum(summary.totalCo2eKg)}
+                  {summary.totalCo2eKg !== null && <span className="text-[10px] font-normal text-[#6E7781]"> kg</span>}
                 </span>
                 <span className="text-[10px] text-[#6E7781] block font-mono">Gross Footprint</span>
               </div>
@@ -492,77 +279,37 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
               </div>
 
               <div className="varna-grp-esg-dials grid grid-cols-2 sm:grid-cols-4 gap-6 py-6 text-center">
-                <PillarBreakdownHoverCard
-                  pillarLabel="Environmental"
-                  pillarScore={summary.avgE}
-                  pillarKey="E"
-                  color="#556B55"
-                  scores={summary.subCriteria}
-                >
-                  <div className="flex flex-col items-center space-y-2 p-3 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors group/gauge">
-                    <RadialGauge value={summary.avgE} label="" pillarKey="E" size={95} strokeWidth={9} />
-                    <span className="text-xs font-sans font-semibold text-[#556B55] dark:text-[#7B9B7B]">
-                      Environmental (E1–E6)
-                    </span>
-                    <span className="text-[10px] bg-[#556B55]/10 text-[#556B55] dark:text-[#7B9B7B] px-2 py-0.5 rounded font-mono font-medium">
-                      62.0 / Emerging
-                    </span>
-                  </div>
-                </PillarBreakdownHoverCard>
-
-                <PillarBreakdownHoverCard
-                  pillarLabel="Social"
-                  pillarScore={summary.avgS}
-                  pillarKey="S"
-                  color="#B85333"
-                  scores={summary.subCriteria}
-                >
-                  <div className="flex flex-col items-center space-y-2 p-3 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors group/gauge">
-                    <RadialGauge value={summary.avgS} label="" pillarKey="S" size={95} strokeWidth={9} />
-                    <span className="text-xs font-sans font-semibold text-[#B85333] dark:text-[#D4705A]">
-                      Social (S1–S4)
-                    </span>
-                    <span className="text-[10px] bg-[#B85333]/10 text-[#B85333] dark:text-[#D4705A] px-2 py-0.5 rounded font-mono font-medium">
-                      58.0 / Emerging
-                    </span>
-                  </div>
-                </PillarBreakdownHoverCard>
-
-                <PillarBreakdownHoverCard
-                  pillarLabel="Governance"
-                  pillarScore={summary.avgG}
-                  pillarKey="G"
-                  color="#2A3644"
-                  scores={summary.subCriteria}
-                >
-                  <div className="flex flex-col items-center space-y-2 p-3 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors group/gauge">
-                    <RadialGauge value={summary.avgG} label="" pillarKey="G" size={95} strokeWidth={9} />
-                    <span className="text-xs font-sans font-semibold text-[#2A3644] dark:text-[#96AAB4]">
-                      Governance (G1–G3)
-                    </span>
-                    <span className="text-[10px] bg-[#6F848F]/15 text-[#6F848F] dark:text-[#96AAB4] px-2 py-0.5 rounded font-mono font-medium">
-                      66.0 / Emerging
-                    </span>
-                  </div>
-                </PillarBreakdownHoverCard>
-
-                <PillarBreakdownHoverCard
-                  pillarLabel="Cultural"
-                  pillarScore={summary.avgC || 59}
-                  pillarKey="C"
-                  color="#A89C82"
-                  scores={summary.subCriteria}
-                >
-                  <div className="flex flex-col items-center space-y-2 p-3 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors group/gauge">
-                    <RadialGauge value={summary.avgC || 59} label="" pillarKey="C" size={95} strokeWidth={9} />
-                    <span className="text-xs font-sans font-semibold text-[#A89C82] dark:text-[#C5A059]">
-                      Cultural (C1–C3)
-                    </span>
-                    <span className="text-[10px] bg-[#A89C82]/15 text-[#A89C82] dark:text-[#C5A059] px-2 py-0.5 rounded font-mono font-medium">
-                      59.0 / Emerging
-                    </span>
-                  </div>
-                </PillarBreakdownHoverCard>
+                {pillars.map((p) => {
+                  const body = (
+                    <div className="flex flex-col items-center space-y-2 p-3 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors group/gauge">
+                      {p.score !== null ? (
+                        <RadialGauge value={p.score} label="" pillarKey={p.key} size={95} strokeWidth={9} />
+                      ) : (
+                        <div className="h-[95px] flex items-center justify-center text-xs text-[#6E7781] dark:text-[#8C9DA8]">{NO_DATA}</div>
+                      )}
+                      <span className={`text-xs font-sans font-semibold ${p.text}`}>
+                        {p.label} ({p.range})
+                      </span>
+                      <span className={`text-[10px] ${p.chip} px-2 py-0.5 rounded font-mono font-medium`}>
+                        {pillarLabel(p.score)}
+                      </span>
+                    </div>
+                  );
+                  return p.score === null ? (
+                    <div key={p.key}>{body}</div>
+                  ) : (
+                    <PillarBreakdownHoverCard
+                      key={p.key}
+                      pillarLabel={p.label}
+                      pillarScore={p.score}
+                      pillarKey={p.key}
+                      color={p.color}
+                      scores={summary.subCriteria}
+                    >
+                      {body}
+                    </PillarBreakdownHoverCard>
+                  );
+                })}
               </div>
 
               <div className="text-[10px] text-[#6E7781] dark:text-[#8C9DA8] text-center border-t border-[#EAE5DC] dark:border-[#8C9DA8]/15 pt-3 font-mono">
@@ -708,11 +455,10 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
                 </ResponsiveContainer>
               </div>
 
-              <div className="pt-3 border-t border-[#EAE5DC] dark:border-[#8C9DA8]/15 flex items-center justify-between text-[10px] font-mono text-[#6E7781] dark:text-[#8C9DA8]">
-                <span>Micro A (9)</span>
-                <span>Micro B (6)</span>
-                <span>Small (5)</span>
-                <span>Medium (3)</span>
+              <div className="pt-3 border-t border-[#EAE5DC] dark:border-[#8C9DA8]/15 flex items-center justify-between flex-wrap gap-2 text-[10px] font-mono text-[#6E7781] dark:text-[#8C9DA8]">
+                {tierDistribution.length > 0
+                  ? tierDistribution.map((t) => <span key={t.tier}>{t.tier} ({t.count})</span>)
+                  : <span>{NO_DATA}</span>}
               </div>
             </div>
 
@@ -735,7 +481,7 @@ export default function GroupDashboardClient({ initialData }: GroupDashboardClie
                   VARNA COLLECTIVE
                 </span>
                 <span className="text-[10px] font-mono text-[#6E7781] dark:text-[#8C9DA8]">
-                  GRP-001 Portfolio
+                  {summary.parentGroup}
                 </span>
               </div>
 

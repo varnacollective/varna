@@ -9,6 +9,26 @@ export function toNumberOrNull(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Rupees as "₹12.3L" (₹ in full below one lakh), or "No data yet". */
+export function formatLakhs(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) return NO_DATA;
+  if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
+}
+
+/** A number in Indian grouping, or "No data yet". */
+export function formatCount(value: number | null | undefined): string {
+  return value === null || value === undefined ? NO_DATA : new Intl.NumberFormat("en-IN").format(value);
+}
+
+/** Score band name used on the group pages (Leader 80+, Advanced 70+, Emerging 50+, else Foundational). */
+export function groupBand(score: number): "Leader" | "Advanced" | "Emerging" | "Foundational" {
+  if (score >= 80) return "Leader";
+  if (score >= 70) return "Advanced";
+  if (score >= 50) return "Emerging";
+  return "Foundational";
+}
+
 /** The hotel totals read from a `client_summary` row (missing row or column → null). */
 export function summaryTotals(row: Record<string, unknown> | null | undefined) {
   return {

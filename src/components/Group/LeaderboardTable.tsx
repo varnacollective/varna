@@ -3,11 +3,12 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { type HotelLeaderboardItem } from "@/types/group-dashboard";
+import { formatLakhs as formatLakhsOrNoData } from "@/lib/dashboard-values";
 import { ArrowUpDown, ArrowUp, ArrowDown, ChevronRight, Star, ShieldCheck, ExternalLink } from "lucide-react";
 
 interface LeaderboardTableProps {
   hotels: HotelLeaderboardItem[];
-  groupAvgScore: number;
+  groupAvgScore: number | null;
   onSelectProperty?: (hotel: HotelLeaderboardItem) => void;
 }
 
@@ -81,25 +82,18 @@ export default function LeaderboardTable({
     );
   };
 
-  const formatLakhs = (amount: number) => {
-    if (!amount && amount !== 0) return "₹0";
-    if (amount >= 100000) {
-      const lakhs = (amount / 100000).toFixed(1);
-      return `₹${lakhs}L`;
-    }
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(amount);
-  };
+  // Table cells show "-" for a missing value (title says "No data yet")
+  const formatLakhs = (amount: number | null) => (amount === null ? "-" : formatLakhsOrNoData(amount));
 
   const formatNum = (num: number | null | undefined) => {
     if (num === null || num === undefined) return "-";
     return new Intl.NumberFormat("en-IN").format(num);
   };
 
-  const getTierBadge = (score: number) => {
+  const getTierBadge = (score: number | null) => {
+    if (score === null) {
+      return { label: "No data yet", bg: "bg-black/5 text-[#6E7781] dark:bg-white/10 dark:text-[#8C9DA8] border-black/10" };
+    }
     if (score >= 80) {
       return {
         label: "Leader",
@@ -280,22 +274,22 @@ export default function LeaderboardTable({
                       className={`
                         inline-block px-2.5 py-1 rounded-full text-xs font-sans font-bold shadow-xs border ${tierBadge.bg}
                       `}
-                      title={`Score: ${item.varnaScore.toFixed(1)} (${tierBadge.label} Tier)`}
+                      title={item.varnaScore !== null ? `Score: ${item.varnaScore.toFixed(1)} (${tierBadge.label} Tier)` : "No data yet"}
                     >
-                      {item.varnaScore.toFixed(1)}
+                      {item.varnaScore !== null ? item.varnaScore.toFixed(1) : "-"}
                     </span>
                   </td>
 
                   <td className="py-3.5 px-2 text-center font-mono text-[11px] text-[#6E7781] dark:text-[#8C9DA8]">
-                    {item.eScore}
+                    {item.eScore ?? "-"}
                   </td>
 
                   <td className="py-3.5 px-2 text-center font-mono text-[11px] text-[#6E7781] dark:text-[#8C9DA8]">
-                    {item.sScore}
+                    {item.sScore ?? "-"}
                   </td>
 
                   <td className="py-3.5 px-2 text-center font-mono text-[11px] text-[#6E7781] dark:text-[#8C9DA8]">
-                    {item.gScore}
+                    {item.gScore ?? "-"}
                   </td>
 
                   <td className="py-3.5 px-2 text-center font-mono text-[11px] text-[#6E7781] dark:text-[#8C9DA8]">
@@ -323,7 +317,7 @@ export default function LeaderboardTable({
                   </td>
 
                   <td className="py-3.5 px-3 text-center font-mono text-xs font-semibold text-[#1A1F26] dark:text-[#FAF8F5]">
-                    {item.activeSuppliers}
+                    {item.activeSuppliers ?? "-"}
                   </td>
 
                   <td className="py-3.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
@@ -373,7 +367,7 @@ export default function LeaderboardTable({
                 <span
                   className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-sans font-bold border ${tierBadge.bg}`}
                 >
-                  {item.varnaScore.toFixed(1)} &bull; {tierBadge.label}
+                  {item.varnaScore !== null ? `${item.varnaScore.toFixed(1)} • ` : ""}{tierBadge.label}
                 </span>
               </div>
 
@@ -400,16 +394,16 @@ export default function LeaderboardTable({
                 <div className="bg-[#FAF8F5] dark:bg-[#18191D] p-2 rounded-lg flex items-center justify-between">
                   <span className="text-[10px] text-[#6E7781] dark:text-[#8C9DA8]">Suppliers</span>
                   <span className="font-mono font-bold text-[#1A1F26] dark:text-[#FAF8F5]">
-                    {item.activeSuppliers}
+                    {item.activeSuppliers ?? "-"}
                   </span>
                 </div>
               </div>
 
               {/* Card Pillars Sub-scores */}
               <div className="pt-2 border-t border-[#EAE5DC] dark:border-[#8C9DA8]/15 flex items-center justify-between text-[11px] font-mono text-[#6E7781] dark:text-[#8C9DA8]">
-                <span>E: <strong className="text-[#556B55]">{item.eScore}</strong></span>
-                <span>S: <strong className="text-[#B85333]">{item.sScore}</strong></span>
-                <span>G: <strong className="text-[#2A3644] dark:text-[#96AAB4]">{item.gScore}</strong></span>
+                <span>E: <strong className="text-[#556B55]">{item.eScore ?? "-"}</strong></span>
+                <span>S: <strong className="text-[#B85333]">{item.sScore ?? "-"}</strong></span>
+                <span>G: <strong className="text-[#2A3644] dark:text-[#96AAB4]">{item.gScore ?? "-"}</strong></span>
                 <span>C: <strong>{item.cScore ?? "-"}</strong></span>
               </div>
             </div>

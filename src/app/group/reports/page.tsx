@@ -1,113 +1,52 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { createClient } from "@/utils/supabase/server";
-import GroupReportsClient, {
-  type HotelReportListItem,
-  type GroupReportsSummary,
-} from "./GroupReportsClient";
+import GroupReportsClient, { type HotelReportListItem, type GroupReportsSummary } from "./GroupReportsClient";
 import { scoreBand } from "@/lib/group-reports-data";
+import { NO_DATA } from "@/lib/dashboard-values";
+import { loadGroupDashboard, sumOrNull } from "@/lib/dashboard/load-group-dashboard";
 
 export default async function GroupReportsPage() {
   const session = await getSession();
-  const parentGroup = session?.parentGroup || "Meridian Hospitality Group (DEMO)";
+  if (!session) redirect("/");
 
-  const supabase = await createClient();
+  // Only the signed-in group's hotels (no fallback to other groups' hotels).
+  const { summary, hotels: groupHotels } = await loadGroupDashboard(session.parentGroup);
 
-  try {
-    // 1. Fetch group properties
-    const { data: clientsData } = await supabase
-      .from("client_master")
-      .select("client_id, client_name, property_type, city, country, parent_group")
-      .eq("parent_group", parentGroup);
+  const hotels: HotelReportListItem[] = groupHotels.map((h) => ({
+    clientId: h.clientId,
+    clientName: h.clientName,
+    propertyType: h.propertyType,
+    city: h.city,
+    country: h.country,
+    varnaScore: h.varnaScore,
+    band: h.varnaScore !== null ? scoreBand(h.varnaScore) : NO_DATA,
+    eScore: h.eScore,
+    sScore: h.sScore,
+    gScore: h.gScore,
+    cScore: h.cScore,
+    totalSpend: h.totalSpend,
+    totalOrders: h.totalOrders,
+    co2eAvoidedKg: h.co2eAvoidedKg,
+    treesEquivalent: h.treesEquivalent,
+    activeSuppliersCount: h.activeSuppliers,
+    hasActivity: (h.totalSpend ?? 0) > 0 || (h.totalOrders ?? 0) > 0 || (h.activeSuppliers ?? 0) > 0,
+  }));
 
-    let effectiveClients = clientsData || [];
-    if (effectiveClients.length === 0) {
-      // Fallback: any client with non-null parent_group
-      const { data: fallbackClients } = await supabase
-        .from("client_master")
-        .select("client_id, client_name, property_type, city, country, parent_group")
-        .not("parent_group", "is", null);
-      effectiveClients = fallbackClients || [];
-    }
+  // Hotel-level average, as before (the dashboard's group score averages supplier rows instead)
+  const scores = hotels.map((h) => h.varnaScore).filter((s): s is number => s !== null);
+  const avgVarnaScore = scores.length > 0 ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)) : null;
 
-    const clientMap = new Map<string, any>();
-    effectiveClients.forEach((c) => clientMap.set(c.client_id, c));
+  const groupSummary: GroupReportsSummary = {
+    parentGroup: summary.parentGroup,
+    totalProperties: hotels.length,
+    totalSpend: summary.totalSpend,
+    totalOrders: sumOrNull(hotels.map((h) => h.totalOrders)),
+    totalCo2eAvoidedKg: summary.totalCo2eAvoidedKg,
+    treesEquivalent: summary.treesEquivalent,
+    avgVarnaScore,
+    avgBand: avgVarnaScore !== null ? scoreBand(avgVarnaScore) : NO_DATA,
+  };
 
-    // 2. Fetch summaries for all properties
-    const { data: summariesData } = await supabase
-      .from("client_summary")
-      .select("*");
-
-    const summaries = summariesData || [];
-    const summaryMap = new Map<string, any>();
-    summaries.forEach((s) => summaryMap.set(s.client_id, s));
-
-    // 3. Map hotels list
-    const hotels: HotelReportListItem[] = effectiveClients.map((client) => {
-      const s = summaryMap.get(client.client_id) || {};
-      const score = Number(s.avg_varna_score) || 60;
-      const spend = Number(s.total_spend_inr_auto) || 0;
-      const orders = Number(s.total_orders_auto) || 0;
-      const co2eAvoided = Number(s.total_co2e_avoided_kg_auto) || 0;
-      const trees = Number(s.trees_equivalent) || Math.round(co2eAvoided / 22);
-      const suppliers = Number(s.no_active_suppliers) || 0;
-
-      return {
-        clientId: client.client_id,
-        clientName: client.client_name || s.client_name_auto || client.client_id,
-        propertyType: client.property_type || "Hotel",
-        city: client.city || "Dubai",
-        country: client.country || "UAE",
-        varnaScore: score,
-        band: scoreBand(score),
-        eScore: Number(s.avg_e_score) || 60,
-        sScore: Number(s.avg_s_score) || 60,
-        gScore: Number(s.avg_g_score) || 60,
-        cScore: s.avg_c_score_craft_only != null ? Number(s.avg_c_score_craft_only) : null,
-        totalSpend: spend,
-        totalOrders: orders,
-        co2eAvoidedKg: co2eAvoided,
-        treesEquivalent: trees,
-        activeSuppliersCount: suppliers,
-        hasActivity: spend > 0 || orders > 0 || suppliers > 0,
-      };
-    }).sort((a, b) => b.varnaScore - a.varnaScore);
-
-    // 4. Calculate group summary
-    const totalSpend = hotels.reduce((acc, h) => acc + h.totalSpend, 0) || 1900000;
-    const totalOrders = hotels.reduce((acc, h) => acc + h.totalOrders, 0) || 24;
-    const totalCo2eAvoidedKg = hotels.reduce((acc, h) => acc + h.co2eAvoidedKg, 0) || 16100;
-    const treesEquivalent = hotels.reduce((acc, h) => acc + h.treesEquivalent, 0) || 731;
-    const avgVarnaScore = hotels.length > 0
-      ? Number((hotels.reduce((acc, h) => acc + h.varnaScore, 0) / hotels.length).toFixed(1))
-      : 61.9;
-
-    const groupSummary: GroupReportsSummary = {
-      parentGroup: "Meridian Hotels & Resorts (GRP-001 Portfolio)",
-      totalProperties: hotels.length,
-      totalSpend,
-      totalOrders,
-      totalCo2eAvoidedKg,
-      treesEquivalent,
-      avgVarnaScore,
-      avgBand: scoreBand(avgVarnaScore),
-    };
-
-    return <GroupReportsClient summary={groupSummary} hotels={hotels} />;
-  } catch (error) {
-    console.error("[GroupReportsPage] Server Component load error:", error);
-    // Graceful fallback state with default demo properties
-    const defaultSummary: GroupReportsSummary = {
-      parentGroup: "Meridian Hotels & Resorts (GRP-001 Portfolio)",
-      totalProperties: 8,
-      totalSpend: 1900000,
-      totalOrders: 24,
-      totalCo2eAvoidedKg: 16100,
-      treesEquivalent: 731,
-      avgVarnaScore: 61.9,
-      avgBand: "Emerging",
-    };
-
-    return <GroupReportsClient summary={defaultSummary} hotels={[]} />;
-  }
+  return <GroupReportsClient summary={groupSummary} hotels={hotels} />;
 }
