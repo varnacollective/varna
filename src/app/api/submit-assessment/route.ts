@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleSpreadsheet } from "google-spreadsheet";
 import { JWT } from "google-auth-library";
 import nodemailer from "nodemailer";
-import { createClient } from "@/utils/supabase/server";
+import { getAssessmentLink, markLinkSubmitted } from "@/lib/assessment-links";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 export interface AssessmentPayload {
@@ -492,6 +492,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // ── 0. Check the link on the server before writing anything ──────────────
+    const check = await getAssessmentLink(payload.uuid);
+    if (check.state === "not_found" || check.state === "expired") {
+      return NextResponse.json(
+        { error: "This assessment link is invalid or has expired." },
+        { status: 403 }
+      );
+    }
+    if (check.state === "submitted") {
+      return NextResponse.json(
+        { error: "This assessment has already been submitted." },
+        { status: 409 }
+      );
+    }
+    // The enterprise name comes from the link, not from the form.
+    payload.enterprise_name = check.link.enterprise_name;
+
     payload.submitted_at = new Date().toISOString();
 
     // ── 1. Connect to Google Sheets via google-spreadsheet v4 ─────────────────
@@ -683,11 +700,7 @@ export async function POST(request: NextRequest) {
 
     // ── 5. Update Assessment Link Status in Supabase ───────────────────────────
     try {
-      const supabase = await createClient();
-      await supabase
-        .from("assessment_links")
-        .update({ status: "submitted", submitted_at: payload.submitted_at })
-        .eq("uuid", payload.uuid);
+      await markLinkSubmitted(payload.uuid, payload.submitted_at);
     } catch (supabaseErr) {
       console.warn("Supabase status update failed (non-fatal):", supabaseErr);
     }

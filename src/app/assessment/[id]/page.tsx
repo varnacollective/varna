@@ -1,4 +1,4 @@
-import { createClient } from "@/utils/supabase/server";
+import { getAssessmentLink } from "@/lib/assessment-links";
 import type { Metadata } from "next";
 import AssessmentForm from "@/components/assessment/AssessmentForm";
 
@@ -16,16 +16,11 @@ interface PageProps {
 export default async function AssessmentPage({ params }: PageProps) {
   const { id } = await params;
 
-  // Validate UUID against Supabase
-  const supabase = await createClient();
-  const { data: link, error } = await supabase
-    .from("assessment_links")
-    .select("uuid, enterprise_name, status")
-    .eq("uuid", id)
-    .single();
+  // Checked on the server: the link must exist, not be expired or submitted.
+  const check = await getAssessmentLink(id);
 
-  // ── Invalid / not found ──────────────────────────────────────────────────
-  if (error || !link) {
+  // ── Invalid / not found / expired ────────────────────────────────────────
+  if (check.state === "not_found" || check.state === "expired") {
     return (
       <div className="min-h-screen bg-[#181A1D] flex items-center justify-center px-6">
         <div className="text-center max-w-sm">
@@ -36,7 +31,7 @@ export default async function AssessmentPage({ params }: PageProps) {
             Link Invalid or Expired
           </h1>
           <p className="text-sm text-slate-mist font-light leading-relaxed">
-            This assessment link could not be found. Please contact your Varna Collective
+            This assessment link could not be found or has expired. Please contact your Varna Collective
             representative to request a new link.
           </p>
         </div>
@@ -45,7 +40,8 @@ export default async function AssessmentPage({ params }: PageProps) {
   }
 
   // ── Already submitted ────────────────────────────────────────────────────
-  if (link.status === "submitted") {
+  const { link } = check;
+  if (check.state === "submitted") {
     return (
       <div className="min-h-screen bg-[#181A1D] flex items-center justify-center px-6">
         <div className="text-center max-w-sm">

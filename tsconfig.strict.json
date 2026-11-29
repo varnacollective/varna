@@ -22,6 +22,8 @@
     "src/app/api/superadmin/logins/**/*",
     "src/app/superadmin/credentials/**/*",
     "tests/auth/**/*",
+    "src/lib/assessment-links.ts",
+    "tests/assessment-links/**/*",
     "vitest.config.mts"
   ]
 }

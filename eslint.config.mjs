@@ -21,6 +21,8 @@ const eslintConfig = defineConfig([
       "src/app/api/superadmin/logins/**/*.ts",
       "src/app/superadmin/credentials/**/*.{ts,tsx}",
       "tests/auth/**/*.ts",
+      "src/lib/assessment-links.ts",
+      "tests/assessment-links/**/*.ts",
       "scripts/list-agent/**/*.mts",
     ],
     extends: [tseslint.configs.strictTypeChecked],
