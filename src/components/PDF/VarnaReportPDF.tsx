@@ -15,6 +15,7 @@
  */
 
 import React from "react";
+import { NO_DATA } from "@/lib/dashboard-values";
 import {
   Document,
   Page,
@@ -515,7 +516,14 @@ function getTierStyle(tier: string) {
 }
 
 // ── Band Rating Resolver ──────────────────────────────────────────────────────
-function getBandInfo(score: number) {
+// Missing values: "No data yet" where there is room, a dash in tables.
+const DASH = "–";
+const usd = (v: number | null, empty = NO_DATA) => (v === null ? empty : `$${v.toLocaleString("en-US")}`);
+const fixed = (v: number | null, digits: number, empty = DASH) => (v === null ? empty : v.toFixed(digits));
+const count = (v: number | null, empty = DASH) => (v === null ? empty : v.toLocaleString("en-US"));
+
+function getBandInfo(score: number | null) {
+  if (score === null) return { name: NO_DATA, color: "#8C7F6B", bg: "#F4EFEA" };
   if (score >= 85) return { name: "Leader", color: "#556B55", bg: "#EBF3EC" };
   if (score >= 70) return { name: "Advanced", color: "#2C4A6F", bg: "#EEF3F8" };
   if (score >= 55) return { name: "Emerging", color: "#8C7F6B", bg: "#F4EFEA" };
@@ -524,6 +532,9 @@ function getBandInfo(score: number) {
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
+type N = number | null;
+
+/** Everything the hotel PDF draws. A null value is missing in the database and prints as "No data yet". */
 export interface ReportDataPayload {
   client: {
     clientId: string;
@@ -531,33 +542,31 @@ export interface ReportDataPayload {
     industry: string;
     city: string;
     country: string;
-    reportingPeriod: string;
+    reportingPeriod: string | null;
     logoPath?: string;
   };
   summary: {
-    totalSpendUsd: number;
-    rawSpendInr: number;
-    totalOrders: number;
-    totalUnits: number;
-    varnaScore: number;
+    totalSpendUsd: N;
+    rawSpendInr: N;
+    totalOrders: N;
+    totalUnits: N;
+    varnaScore: N;
     band: string;
-    eScore: number;
-    sScore: number;
-    gScore: number;
-    co2eAvoidedKg: number;
-    treesEquivalent: number;
-    targetCO2eKg: number;
-    progressPercent: number;
-    womenWorkforcePercent: number;
-    wageRatio: number;
+    eScore: N;
+    sScore: N;
+    gScore: N;
+    co2eAvoidedKg: N;
+    treesEquivalent: N;
+    womenWorkforcePercent: N;
+    wageRatio: N;
     totalPartnersCount: number;
   };
   categorySpend: {
     categoryName: string;
-    spendInr: number;
-    spendUsd: number;
-    percentage: number;
-    units: number;
+    spendInr: N;
+    spendUsd: N;
+    percentage: N;
+    units: N;
   }[];
   partners: {
     enterpriseId: string;
@@ -565,17 +574,17 @@ export interface ReportDataPayload {
     city: string;
     state: string;
     tier: string;
-    varnaScore: number;
+    varnaScore: N;
     band: string;
-    eScore: number;
-    sScore: number;
-    gScore: number;
-    confidencePct: number;
-    spendUsd: number;
-    womenPercent: number;
-    wageRatio: number;
+    eScore: N;
+    sScore: N;
+    gScore: N;
+    confidencePct: N;
+    spendUsd: N;
+    womenPercent: N;
+    wageRatio: N;
     roadmapAction1: string | null;
-    action1UpliftPts: number | null;
+    action1UpliftPts: N;
     action1Effort: string | null;
   }[];
   orders: {
@@ -583,15 +592,16 @@ export interface ReportDataPayload {
     orderDate: string;
     enterpriseName: string;
     category: string;
-    valueUsd: number;
-    units: number;
+    valueUsd: N;
+    units: N;
     status: string;
   }[];
   subCriteria: {
-    e: { code: string; name: string; score: number }[];
-    s: { code: string; name: string; score: number }[];
-    g: { code: string; name: string; score: number }[];
+    e: { code: string; name: string; score: N }[];
+    s: { code: string; name: string; score: N }[];
+    g: { code: string; name: string; score: N }[];
   };
+  executiveSummary: string;
   reportDate: string;
 }
 
@@ -624,7 +634,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
             {client.logoPath ? (
               <PDFImage src={client.logoPath} style={S.logoImage} />
             ) : (
-              <Text style={{ color: "#D4AF37", fontFamily: "Times-Bold", fontSize: 18 }}>AD</Text>
+              <Text style={{ color: "#D4AF37", fontFamily: "Times-Bold", fontSize: 18 }}>{client.clientName.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</Text>
             )}
           </View>
 
@@ -633,10 +643,10 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
             <Text style={S.heroTitle}>{client.clientName}</Text>
             <View style={S.heroMetaRow}>
               <Text style={S.heroMetaText}>
-                {client.industry.toUpperCase()} · {client.city.toUpperCase()}, {client.country.toUpperCase()}
+                {[client.industry, [client.city, client.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ").toUpperCase()}
               </Text>
               <Text style={S.heroMetaText}>·</Text>
-              <Text style={S.heroMetaText}>REPORTING PERIOD: {client.reportingPeriod.toUpperCase()}</Text>
+              <Text style={S.heroMetaText}>REPORTING PERIOD: {(client.reportingPeriod ?? NO_DATA).toUpperCase()}</Text>
               <View style={S.heroBadge}>
                 <Text style={S.heroBadgeText}>{band.name} Band</Text>
               </View>
@@ -646,7 +656,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
 
         {/* KPI Row (3 Cards matching KpiRowV2) */}
         <View style={S.kpiRow}>
-          {/* Card 1: Sustainable Spend ($3,773 USD) */}
+          {/* Card 1: Sustainable Spend */}
           <View style={[S.kpiCard, { borderTopWidth: 2, borderTopColor: C.sage }]}>
             <View style={S.kpiTop}>
               <Text style={S.kpiLabel}>Sustainable Spend</Text>
@@ -655,12 +665,12 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
               </View>
             </View>
             <Text style={[S.kpiValue, { color: C.sageText }]}>
-              ${summary.totalSpendUsd.toLocaleString("en-US")}
+              {usd(summary.totalSpendUsd)}
             </Text>
-            <Text style={S.kpiSub}>100% circular &amp; sustainable procurement</Text>
+            <Text style={S.kpiSub}>Total spend with partner enterprises</Text>
           </View>
 
-          {/* Card 2: Total Orders (5 Orders, 8,650 units) */}
+          {/* Card 2: Total Orders */}
           <View style={[S.kpiCard, { borderTopWidth: 2, borderTopColor: C.slateNavy }]}>
             <View style={S.kpiTop}>
               <Text style={S.kpiLabel}>Total Orders</Text>
@@ -669,14 +679,14 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
               </View>
             </View>
             <Text style={[S.kpiValue, { color: C.charcoal }]}>
-              {summary.totalOrders} Orders
+              {summary.totalOrders !== null ? `${summary.totalOrders} Orders` : NO_DATA}
             </Text>
             <Text style={S.kpiSub}>
-              {summary.totalUnits.toLocaleString("en-US")} verified units across {summary.totalPartnersCount} enterprises
+              {count(summary.totalUnits)} units across {summary.totalPartnersCount} enterprises
             </Text>
           </View>
 
-          {/* Card 3: Sutra Verified Score (75.3 / 100) */}
+          {/* Card 3: Sutra Verified Score */}
           <View style={[S.kpiCard, { borderTopWidth: 2, borderTopColor: C.brandBrown }]}>
             <View style={S.kpiTop}>
               <Text style={S.kpiLabel}>Sutra Verified Score</Text>
@@ -686,7 +696,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
             </View>
             <View style={{ flexDirection: "row", alignItems: "baseline", marginVertical: 2 }}>
               <Text style={[S.kpiValue, { color: C.brandBrown, marginVertical: 0 }]}>
-                {summary.varnaScore.toFixed(1)}
+                {fixed(summary.varnaScore, 1, NO_DATA)}
               </Text>
               <Text style={{ fontFamily: "Helvetica", fontSize: 9, color: C.inkSubtle, marginLeft: 2 }}>
                 / 100
@@ -705,7 +715,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
               <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}>
                 <Text style={{ fontFamily: "Helvetica", fontSize: 4.8, color: C.inkSubtle }}>&lt;40 Not Ready</Text>
                 <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 4.8, color: band.color }}>
-                  70–84 {band.name} (Active)
+                  {band.name}
                 </Text>
                 <Text style={{ fontFamily: "Helvetica", fontSize: 4.8, color: C.inkSubtle }}>85+ Leader</Text>
               </View>
@@ -717,16 +727,10 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
         <View style={S.sectionCard}>
           <View style={S.sectionTitleRow}>
             <Text style={S.sectionTitle}>Portfolio Executive Summary</Text>
-            <Text style={S.sectionTag}>Verified Audit Assessment</Text>
+            <Text style={S.sectionTag}>From Varna data</Text>
           </View>
           <Text style={S.bodyText}>
-            {client.clientName} achieved a portfolio-weighted Varna Score of {summary.varnaScore.toFixed(1)}/100,
-            placing the enterprise in the "{band.name}" performance band for the {client.reportingPeriod} cycle.
-            Across {summary.totalOrders} procurement purchase orders totaling ${summary.totalSpendUsd.toLocaleString("en-US")} and{" "}
-            {summary.totalPartnersCount} active verified partner enterprises, the portfolio avoided {summary.co2eAvoidedKg.toLocaleString("en-US")} kg CO2e
-            through circular sourcing (equivalent to {summary.treesEquivalent} mature trees sequestered).
-            Social impact metrics reflect {summary.womenWorkforcePercent}% women workforce representation and a {summary.wageRatio.toFixed(2)}x
-            state minimum wage multiple across verified partner operations.
+            {data.executiveSummary}
           </Text>
         </View>
 
@@ -736,42 +740,33 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
           <View style={[S.sectionCard, { flex: 1, marginBottom: 0 }]}>
             <View style={S.sectionTitleRow}>
               <Text style={S.sectionTitle}>Carbon Footprint Impact</Text>
-              <Text style={[S.sectionTag, { color: C.sage }]}>81.8% of Target</Text>
             </View>
             <Text style={{ fontFamily: "Times-Bold", fontSize: 16, color: C.sageText, marginBottom: 2 }}>
-              {summary.co2eAvoidedKg.toLocaleString("en-US")} kg CO2e Avoided
+              {summary.co2eAvoidedKg !== null ? `${count(summary.co2eAvoidedKg)} kg CO2e Avoided` : NO_DATA}
             </Text>
             <Text style={[S.bodyText, { fontSize: 6.8, marginBottom: 4 }]}>
-              Equivalent to {summary.treesEquivalent} trees planted. Achieved by replacing virgin plastics with circular biopolymers and zero-waste formulations.
+              {summary.treesEquivalent !== null ? `Equivalent to ${summary.treesEquivalent} mature trees a year (EPA factor: 22 kg CO2e per tree).` : ""}
             </Text>
-            {/* Progress Bar */}
-            <View style={{ height: 4, backgroundColor: C.cardBorderLight, borderRadius: 2, overflow: "hidden" }}>
-              <View style={{ width: `${summary.progressPercent}%`, height: 4, backgroundColor: C.sage }} />
-            </View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}>
-              <Text style={{ fontFamily: "Helvetica", fontSize: 5.5, color: C.inkSubtle }}>0 kg baseline</Text>
-              <Text style={{ fontFamily: "Helvetica", fontSize: 5.5, color: C.inkSubtle }}>Target: {summary.targetCO2eKg.toLocaleString()} kg</Text>
-            </View>
           </View>
 
           {/* Social Impact Card */}
           <View style={[S.sectionCard, { flex: 1, marginBottom: 0 }]}>
             <View style={S.sectionTitleRow}>
               <Text style={S.sectionTitle}>Social Livelihood Impact</Text>
-              <Text style={[S.sectionTag, { color: C.brandBrown }]}>Fair Wages Verified</Text>
+              
             </View>
             <Text style={{ fontFamily: "Times-Bold", fontSize: 16, color: C.brandBrown, marginBottom: 2 }}>
-              {summary.womenWorkforcePercent}% Women Workforce
+              {summary.womenWorkforcePercent !== null ? `${summary.womenWorkforcePercent}% Women Workforce` : `Women Workforce: ${NO_DATA}`}
             </Text>
             <Text style={[S.bodyText, { fontSize: 6.8, marginBottom: 4 }]}>
-              {summary.wageRatio.toFixed(2)}x statutory minimum wage multiple verified across all enterprise facilities. {summary.totalUnits.toLocaleString("en-US")} verified units ordered directly sustaining ethical livelihoods.
+              {summary.wageRatio !== null ? `Average wage ${summary.wageRatio.toFixed(2)}x the statutory minimum across partner enterprises.` : `Wage vs statutory minimum: ${NO_DATA}.`}
             </Text>
             <View style={{ height: 4, backgroundColor: C.cardBorderLight, borderRadius: 2, overflow: "hidden" }}>
-              <View style={{ width: `${summary.womenWorkforcePercent}%`, height: 4, backgroundColor: C.brandBrown }} />
+              <View style={{ width: `${summary.womenWorkforcePercent ?? 0}%`, height: 4, backgroundColor: C.brandBrown }} />
             </View>
             <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}>
               <Text style={{ fontFamily: "Helvetica", fontSize: 5.5, color: C.inkSubtle }}>Gender parity benchmark</Text>
-              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 5.5, color: C.brandBrown }}>{summary.womenWorkforcePercent}% Actual</Text>
+              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 5.5, color: C.brandBrown }}>{summary.womenWorkforcePercent !== null ? `${summary.womenWorkforcePercent}% Actual` : NO_DATA}</Text>
             </View>
           </View>
         </View>
@@ -782,18 +777,18 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
             <View>
               <Text style={S.sectionTitle}>Spend by Product Category</Text>
               <Text style={{ fontFamily: "Helvetica", fontSize: 6.5, color: C.inkSubtle, marginTop: 1 }}>
-                Segmented allocation of ${summary.totalSpendUsd.toLocaleString("en-US")} total sustainable spend
+                Segmented allocation of {usd(summary.totalSpendUsd)} total sustainable spend
               </Text>
             </View>
             <Text style={{ fontFamily: "Times-Bold", fontSize: 12, color: C.charcoal }}>
-              ${summary.totalSpendUsd.toLocaleString("en-US")}
+              {usd(summary.totalSpendUsd)}
             </Text>
           </View>
 
           {/* 9px Segmented Horizontal Bar */}
           <View style={S.catBarContainer}>
             {categorySpend.map((cat, idx) => {
-              if (cat.percentage <= 0) return null;
+              if (cat.percentage === null || cat.percentage <= 0) return null;
               return (
                 <View
                   key={cat.categoryName}
@@ -823,17 +818,17 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
 
                   {/* Units */}
                   <Text style={{ fontFamily: "Helvetica", fontSize: 6.8, color: C.inkSubtle, width: 80, textAlign: "right" }}>
-                    {cat.units > 0 ? `${cat.units.toLocaleString("en-US")} units` : "—"}
+                    {cat.units !== null && cat.units > 0 ? `${cat.units.toLocaleString("en-US")} units` : "—"}
                   </Text>
 
                   {/* Amount USD */}
                   <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 7, color: C.charcoal, width: 65, textAlign: "right" }}>
-                    ${cat.spendUsd.toLocaleString("en-US")}
+                    {usd(cat.spendUsd, DASH)}
                   </Text>
 
                   {/* Share % */}
                   <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 7, color: color, width: 45, textAlign: "right" }}>
-                    {cat.percentage.toFixed(1)}%
+                    {cat.percentage !== null ? `${cat.percentage.toFixed(1)}%` : DASH}
                   </Text>
                 </View>
               );
@@ -874,55 +869,36 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
           </View>
         </View>
 
-        {/* 3 ESG Pillar Cards (Circular Gauges + Status Pills) */}
+        {/* 3 ESG Pillar Cards (Circular Gauges + Status Pills), from the hotel's scores */}
         <View style={S.pillarGrid}>
-          {/* Environmental Pillar */}
-          <View style={[S.pillarCard, { borderTopWidth: 2.5, borderTopColor: C.sage }]}>
-            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 7, letterSpacing: 1.2, color: C.charcoal, textTransform: "uppercase" }}>
-              Environmental
-            </Text>
-            <View style={{ marginVertical: 6 }}>
-              <CircularGaugePDF score={summary.eScore} color={C.sage} />
-            </View>
-            <View style={[S.pillarPill, { backgroundColor: "#FEF3C7" }]}>
-              <Text style={[S.pillarPillText, { color: "#D97706" }]}>Foundational (39.1)</Text>
-            </View>
-            <Text style={[S.bodyText, { fontSize: 6.2, textAlign: "center", marginTop: 2 }]}>
-              Circularity (71.3) and pollution control (90.0) lead. Key uplift: SKU-level carbon footprint accounting.
-            </Text>
-          </View>
-
-          {/* Social Pillar */}
-          <View style={[S.pillarCard, { borderTopWidth: 2.5, borderTopColor: C.brandBrown }]}>
-            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 7, letterSpacing: 1.2, color: C.charcoal, textTransform: "uppercase" }}>
-              Social
-            </Text>
-            <View style={{ marginVertical: 6 }}>
-              <CircularGaugePDF score={summary.sScore} color={C.brandBrown} />
-            </View>
-            <View style={[S.pillarPill, { backgroundColor: "#F4EFEA" }]}>
-              <Text style={[S.pillarPillText, { color: "#8C7F6B" }]}>Emerging (65.7)</Text>
-            </View>
-            <Text style={[S.bodyText, { fontSize: 6.2, textAlign: "center", marginTop: 2 }]}>
-              Driven by 78% women workforce representation and verified minimum wage compliance (1.05x ratio).
-            </Text>
-          </View>
-
-          {/* Governance Pillar */}
-          <View style={[S.pillarCard, { borderTopWidth: 2.5, borderTopColor: C.slateNavy }]}>
-            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 7, letterSpacing: 1.2, color: C.charcoal, textTransform: "uppercase" }}>
-              Governance
-            </Text>
-            <View style={{ marginVertical: 6 }}>
-              <CircularGaugePDF score={summary.gScore} color={C.slateNavy} />
-            </View>
-            <View style={[S.pillarPill, { backgroundColor: "#EEF3F8" }]}>
-              <Text style={[S.pillarPillText, { color: "#2C4A6F" }]}>Advanced (80.0)</Text>
-            </View>
-            <Text style={[S.bodyText, { fontSize: 6.2, textAlign: "center", marginTop: 2 }]}>
-              100% legal compliance (GST, Udyam, EPR) and verified certifications (ISO 9001/14001, CIPET lab tests).
-            </Text>
-          </View>
+          {[
+            { label: "Environmental", score: summary.eScore, color: C.sage },
+            { label: "Social", score: summary.sScore, color: C.brandBrown },
+            { label: "Governance", score: summary.gScore, color: C.slateNavy },
+          ].map((pillar) => {
+            const info = getBandInfo(pillar.score);
+            return (
+              <View key={pillar.label} style={[S.pillarCard, { borderTopWidth: 2.5, borderTopColor: pillar.color }]}>
+                <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 7, letterSpacing: 1.2, color: C.charcoal, textTransform: "uppercase" }}>
+                  {pillar.label}
+                </Text>
+                <View style={{ marginVertical: 6 }}>
+                  {pillar.score !== null ? (
+                    <CircularGaugePDF score={pillar.score} color={pillar.color} />
+                  ) : (
+                    <Text style={[S.bodyText, { textAlign: "center" }]}>{NO_DATA}</Text>
+                  )}
+                </View>
+                {pillar.score !== null && (
+                  <View style={[S.pillarPill, { backgroundColor: info.bg }]}>
+                    <Text style={[S.pillarPillText, { color: info.color }]}>
+                      {info.name} ({pillar.score.toFixed(1)})
+                    </Text>
+                  </View>
+                )}
+              </View>
+            );
+          })}
         </View>
 
         {/* Sub-Criteria Diagnostics Grid (E1-E6, S1-S4, G1-G3) */}
@@ -945,11 +921,11 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
                       {item.code}. {item.name}
                     </Text>
                     <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6.2, color: C.sage }}>
-                      {item.score.toFixed(1)}
+                      {fixed(item.score, 1)}
                     </Text>
                   </View>
                   <View style={{ height: 3, backgroundColor: C.cardBorderLight, borderRadius: 1.5, overflow: "hidden" }}>
-                    <View style={{ width: `${item.score}%`, height: 3, backgroundColor: C.sage }} />
+                    <View style={{ width: `${item.score ?? 0}%`, height: 3, backgroundColor: C.sage }} />
                   </View>
                 </View>
               ))}
@@ -967,11 +943,11 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
                       {item.code}. {item.name}
                     </Text>
                     <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6.2, color: C.brandBrown }}>
-                      {item.score.toFixed(1)}
+                      {fixed(item.score, 1)}
                     </Text>
                   </View>
                   <View style={{ height: 3, backgroundColor: C.cardBorderLight, borderRadius: 1.5, overflow: "hidden" }}>
-                    <View style={{ width: `${item.score}%`, height: 3, backgroundColor: C.brandBrown }} />
+                    <View style={{ width: `${item.score ?? 0}%`, height: 3, backgroundColor: C.brandBrown }} />
                   </View>
                 </View>
               ))}
@@ -989,11 +965,11 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
                       {item.code}. {item.name}
                     </Text>
                     <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6.2, color: C.slateNavy }}>
-                      {item.score.toFixed(1)}
+                      {fixed(item.score, 1)}
                     </Text>
                   </View>
                   <View style={{ height: 3, backgroundColor: C.cardBorderLight, borderRadius: 1.5, overflow: "hidden" }}>
-                    <View style={{ width: `${item.score}%`, height: 3, backgroundColor: C.slateNavy }} />
+                    <View style={{ width: `${item.score ?? 0}%`, height: 3, backgroundColor: C.slateNavy }} />
                   </View>
                 </View>
               ))}
@@ -1098,13 +1074,13 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
                 <View style={{ width: "34%" }}>
                   <Text style={S.tableCellBold}>{p.enterpriseName}</Text>
                   <Text style={[S.tableCell, { fontSize: 5.5, color: C.inkSubtle, marginTop: 1 }]}>
-                    Confidence: {p.confidencePct}% · {p.womenPercent}% women · {p.band}
+                    Confidence: {p.confidencePct !== null ? `${p.confidencePct}%` : DASH} · {p.womenPercent !== null ? `${p.womenPercent}%` : DASH} women · {p.band}
                   </Text>
                 </View>
 
                 {/* Location */}
                 <Text style={[S.tableCell, { width: "16%" }]}>
-                  {p.city}, {p.state}
+                  {[p.city, p.state].filter(Boolean).join(", ") || DASH}
                 </Text>
 
                 {/* MSME Tier */}
@@ -1116,23 +1092,23 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
 
                 {/* Varna Score */}
                 <Text style={[S.tableCellBold, { width: "10%", textAlign: "center", color: C.brandBrown }]}>
-                  {p.varnaScore.toFixed(1)}
+                  {fixed(p.varnaScore, 1)}
                 </Text>
 
                 {/* E / S / G */}
                 <Text style={[S.tableCell, { width: "6%", textAlign: "center", color: C.sage }]}>
-                  {p.eScore.toFixed(0)}
+                  {fixed(p.eScore, 0)}
                 </Text>
                 <Text style={[S.tableCell, { width: "6%", textAlign: "center", color: C.brandBrown }]}>
-                  {p.sScore.toFixed(0)}
+                  {fixed(p.sScore, 0)}
                 </Text>
                 <Text style={[S.tableCell, { width: "6%", textAlign: "center", color: C.slateNavy }]}>
-                  {p.gScore.toFixed(0)}
+                  {fixed(p.gScore, 0)}
                 </Text>
 
                 {/* Spend in USD */}
                 <Text style={[S.tableCellBold, { flex: 1, textAlign: "right" }]}>
-                  {p.spendUsd > 0 ? `$${p.spendUsd.toLocaleString("en-US")}` : "$0"}
+                  {usd(p.spendUsd, DASH)}
                 </Text>
               </View>
             );
@@ -1144,19 +1120,19 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
             <Text style={[S.tableHeadCell, { width: "16%" }]} />
             <Text style={[S.tableHeadCell, { width: "12%" }]}>{partners.length} Active</Text>
             <Text style={[S.tableHeadCell, { width: "10%", textAlign: "center", color: "#F4EACF" }]}>
-              {summary.varnaScore.toFixed(1)}
+              {fixed(summary.varnaScore, 1)}
             </Text>
             <Text style={[S.tableHeadCell, { width: "6%", textAlign: "center", color: "#A8D5B0" }]}>
-              {summary.eScore.toFixed(0)}
+              {fixed(summary.eScore, 0)}
             </Text>
             <Text style={[S.tableHeadCell, { width: "6%", textAlign: "center", color: "#E09B75" }]}>
-              {summary.sScore.toFixed(0)}
+              {fixed(summary.sScore, 0)}
             </Text>
             <Text style={[S.tableHeadCell, { width: "6%", textAlign: "center", color: "#AEC8E8" }]}>
-              {summary.gScore.toFixed(0)}
+              {fixed(summary.gScore, 0)}
             </Text>
             <Text style={[S.tableHeadCell, { flex: 1, textAlign: "right", color: "#F4EACF" }]}>
-              ${summary.totalSpendUsd.toLocaleString("en-US")}
+              {usd(summary.totalSpendUsd)}
             </Text>
           </View>
         </View>
@@ -1165,7 +1141,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
         <View style={S.sectionCard}>
           <View style={S.sectionTitleRow}>
             <Text style={S.sectionTitle}>Purchase Order Register</Text>
-            <Text style={S.sectionTag}>5 Verified Transactions (${summary.totalSpendUsd.toLocaleString("en-US")})</Text>
+            <Text style={S.sectionTag}>{orders.length} Orders ({usd(summary.totalSpendUsd)})</Text>
           </View>
 
           <View style={S.table}>
@@ -1188,10 +1164,10 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
                 <Text style={[S.tableCell, { width: "26%" }]}>{o.enterpriseName}</Text>
                 <Text style={[S.tableCell, { width: "18%" }]}>{o.category}</Text>
                 <Text style={[S.tableCell, { width: "12%", textAlign: "right" }]}>
-                  {o.units.toLocaleString("en-US")}
+                  {count(o.units)}
                 </Text>
                 <Text style={[S.tableCellBold, { flex: 1, textAlign: "right" }]}>
-                  ${o.valueUsd.toLocaleString("en-US")}
+                  {usd(o.valueUsd, DASH)}
                 </Text>
               </View>
             ))}
@@ -1203,10 +1179,10 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
               <Text style={[S.tableCell, { width: "26%" }]} />
               <Text style={[S.tableCellBold, { width: "18%", color: C.brandBrownDark }]}>5 Line Items</Text>
               <Text style={[S.tableCellBold, { width: "12%", textAlign: "right", color: C.brandBrownDark }]}>
-                {summary.totalUnits.toLocaleString("en-US")}
+                {count(summary.totalUnits)}
               </Text>
               <Text style={[S.tableCellBold, { flex: 1, textAlign: "right", color: C.brandBrownDark }]}>
-                ${summary.totalSpendUsd.toLocaleString("en-US")}
+                {usd(summary.totalSpendUsd)}
               </Text>
             </View>
           </View>
@@ -1246,7 +1222,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
                     </Text>
                     <View style={{ backgroundColor: "#EBF3EC", paddingHorizontal: 4, paddingVertical: 1, borderRadius: 2 }}>
                       <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 5.8, color: C.sage }}>
-                        +{p.action1UpliftPts ?? 12} pts
+                        {p.action1UpliftPts !== null ? `+${p.action1UpliftPts} pts` : DASH}
                       </Text>
                     </View>
                   </View>
@@ -1254,7 +1230,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
                     {p.roadmapAction1}
                   </Text>
                   <Text style={{ fontFamily: "Helvetica", fontSize: 5.5, color: C.inkSubtle, marginTop: 4 }}>
-                    Effort: {p.action1Effort ?? "Low"} · Target: Documentation / SAQ
+                    Effort: {p.action1Effort ?? DASH}
                   </Text>
                 </View>
               ))}

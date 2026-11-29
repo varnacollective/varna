@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const queryClientId = searchParams.get("clientId");
   const isAllHotels = searchParams.get("all") === "true";
 
-  const parentGroup = session.parentGroup ?? "Meridian Hospitality Group (DEMO)";
+  const parentGroup = session.parentGroup;
 
   const supabase = await createClient();
 
@@ -31,7 +31,8 @@ export async function GET(request: NextRequest) {
   try {
     if (isAllHotels || !queryClientId) {
       // ── Generate Consolidated All Hotels Report ──
-      const groupData = await fetchGroupReportData(supabase, parentGroup);
+      // Only the signed-in group's hotels; an account with no group has none
+      const groupData = parentGroup ? await fetchGroupReportData(supabase, parentGroup) : null;
 
       if (!groupData || groupData.hotels.length === 0) {
         return NextResponse.json(
@@ -46,7 +47,8 @@ export async function GET(request: NextRequest) {
       });
 
       const buffer = await renderToBuffer(element as React.ReactElement<any>);
-      const filename = `varna-group-esg-report-meridian-portfolio-${dateSlug}.pdf`;
+      const groupSlug = groupData.parentGroup.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const filename = `varna-group-esg-report-${groupSlug}-${dateSlug}.pdf`;
 
       return new NextResponse(new Uint8Array(buffer), {
         status: 200,

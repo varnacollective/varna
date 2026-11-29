@@ -1,24 +1,30 @@
-import { SupabaseClient } from "@supabase/supabase-js";
-import { SUB_CRITERIA_DEFINITIONS, PILLAR_SUB_CRITERIA_CONFIG } from "./sub-criteria-labels";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { toNumberOrNull } from "@/lib/dashboard-values";
+
+// Report data for the PDF exports (hotel and group). Every value comes from one hotel's
+// database rows; a missing value stays null and the PDF shows "No data yet". Nothing is invented.
 
 export interface HotelSupplierReportItem {
   enterpriseId: string;
   enterpriseName: string;
   tier: string;
-  varnaScore: number;
+  varnaScore: number | null;
   band: string;
-  eScore: number;
-  sScore: number;
-  gScore: number;
+  eScore: number | null;
+  sScore: number | null;
+  gScore: number | null;
   cScore: number | null;
-  spend: number;
-  units: number;
+  spend: number | null;
+  units: number | null;
   category: string;
-  confidencePct: number;
-  womenPercent: number;
-  wageRatio: number;
+  confidencePct: number | null;
+  womenPercent: number | null;
+  wageRatio: number | null;
   city: string;
   state: string;
+  roadmapAction1: string | null;
+  action1UpliftPts: number | null;
+  action1Effort: string | null;
 }
 
 export interface HotelOrderItem {
@@ -26,16 +32,16 @@ export interface HotelOrderItem {
   orderDate: string;
   enterpriseName: string;
   category: string;
-  valueInr: number;
-  units: number;
+  valueInr: number | null;
+  units: number | null;
   status: string;
 }
 
 export interface HotelCategorySpendItem {
   categoryName: string;
-  spend: number;
-  percentage: number;
-  units?: number;
+  spend: number | null;
+  percentage: number | null;
+  units: number | null;
 }
 
 export interface HotelSubCriterionScore {
@@ -53,24 +59,25 @@ export interface HotelReportData {
     city: string;
     country: string;
     parentGroup: string | null;
-    logoPath?: string | null;
+    logoPath: string | null;
+    reportingPeriod: string | null;
   };
   summary: {
-    varnaScore: number;
+    varnaScore: number | null;
     band: string;
-    eScore: number;
-    sScore: number;
-    gScore: number;
+    eScore: number | null;
+    sScore: number | null;
+    gScore: number | null;
     cScore: number | null;
-    totalSpend: number;
-    totalOrders: number;
-    totalUnits: number;
-    co2eAvoidedKg: number;
-    treesEquivalent: number;
+    totalSpend: number | null;
+    totalOrders: number | null;
+    totalUnits: number | null;
+    co2eAvoidedKg: number | null;
+    treesEquivalent: number | null;
     carKmAvoided: number | null;
     activeSuppliersCount: number;
-    womenWorkforcePercent: number;
-    avgWageRatio: number;
+    womenWorkforcePercent: number | null;
+    avgWageRatio: number | null;
   };
   subCriteria: {
     e: HotelSubCriterionScore[];
@@ -87,17 +94,20 @@ export interface HotelReportData {
 export interface GroupRollupData {
   parentGroup: string;
   totalProperties: number;
-  totalSpend: number;
-  totalOrders: number;
-  totalCo2eAvoidedKg: number;
-  treesEquivalent: number;
-  avgVarnaScore: number;
-  avgE: number;
-  avgS: number;
-  avgG: number;
+  totalSpend: number | null;
+  totalOrders: number | null;
+  totalCo2eAvoidedKg: number | null;
+  treesEquivalent: number | null;
+  avgVarnaScore: number | null;
+  avgE: number | null;
+  avgS: number | null;
+  avgG: number | null;
   avgC: number | null;
   hotels: HotelReportData[];
 }
+
+/** Shown where a value is missing. */
+export const NOT_RATED = "Not rated";
 
 export function scoreBand(score: number): string {
   if (score >= 85) return "Varna Leader";
@@ -115,354 +125,425 @@ export function scoreColor(score: number): string {
   return "#7A3F1E"; // Dark Rust
 }
 
-/**
- * Maps known enterprise defaults for categories, locations, and social metrics
- */
-const ENTERPRISE_METADATA_FALLBACKS: Record<string, { category: string; city: string; state: string; women: number; wage: number; confidence: number }> = {
-  "ENT-001": { category: "Zero-Waste Amenities", city: "Bengaluru", state: "Karnataka", women: 83, wage: 1.05, confidence: 47 },
-  "ENT-002": { category: "Sustainable Packaging", city: "Faridabad", state: "Haryana", women: 37, wage: 1.05, confidence: 63 },
-  "ENT-003": { category: "Natural Wellness", city: "Indore", state: "Madhya Pradesh", women: 40, wage: 1.05, confidence: 24 },
-  "ENT-004": { category: "Circular Textiles", city: "Navi Mumbai", state: "Maharashtra", women: 72, wage: 1.08, confidence: 72 },
-  "ENT-005": { category: "Agricultural Residue Packaging", city: "Trivandrum", state: "Kerala", women: 65, wage: 1.05, confidence: 64 },
-  "ENT-006": { category: "Organic Herbals", city: "Dehradun", state: "Uttarakhand", women: 80, wage: 1.06, confidence: 55 },
-  "ENT-007": { category: "Handloom Textiles", city: "Maheshwar", state: "Madhya Pradesh", women: 88, wage: 1.10, confidence: 58 },
-  "ENT-008": { category: "Plant-Based Packaging", city: "Pune", state: "Maharashtra", women: 45, wage: 1.05, confidence: 45 },
-  "ENT-009": { category: "Eco Amenities", city: "Delhi", state: "Delhi", women: 50, wage: 1.05, confidence: 50 },
-  "ENT-010": { category: "Artisan Ceramic & Clay", city: "Khurja", state: "Uttar Pradesh", women: 60, wage: 1.05, confidence: 40 },
-};
+/** EPA factors the dashboard also uses: kg CO2e absorbed per mature tree per year, km driven per kg CO2e. */
+const KG_CO2E_PER_TREE = 22;
+const CAR_KM_PER_KG_CO2E = 4.1;
+
+// ─── Database rows (the Supabase clients are untyped) ────────────────────────
+
+type Num = number | string | null;
+
+export interface ClientRow {
+  client_id: string;
+  client_name: string | null;
+  property_type: string | null;
+  city: string | null;
+  country: string | null;
+  parent_group: string | null;
+  logo_path: string | null;
+}
+
+export interface ClientSummaryRow {
+  total_spend_inr_auto: Num;
+  total_orders_auto: Num;
+  total_units_auto: Num;
+  avg_varna_score: Num;
+  avg_e_score: Num;
+  avg_s_score: Num;
+  avg_g_score: Num;
+  avg_c_score_craft_only: Num;
+  total_co2e_avoided_kg_auto: Num;
+  trees_equivalent: Num;
+  car_km_avoided: Num;
+  reporting_period: string | null;
+  [subCriterion: string]: Num | undefined;
+}
+
+export interface SupplierLinkRow {
+  enterprise_id: string | null;
+  enterprise_name_auto: string | null;
+  tier_auto: string | null;
+  varna_score_auto: Num;
+  band_auto: string | null;
+  e_score_auto: Num;
+  s_score_auto: Num;
+  g_score_auto: Num;
+  c_score_auto: Num;
+  orders_inr_ytd_auto: Num;
+  units_ytd_auto: Num;
+  evaluation_cluster_auto: string | null;
+}
+
+export interface CategorySpendRow {
+  category_name: string | null;
+  total_spend_inr_auto: Num;
+  pct_of_client_total_spend_auto: Num;
+  total_units_auto: Num;
+}
+
+export interface OrderRow {
+  order_id: string | null;
+  order_date: string | null;
+  enterprise_name_auto: string | null;
+  enterprise_id_auto: string | null;
+  category_auto: string | null;
+  order_value_inr_auto: Num;
+  qty_units: Num;
+  order_status: string | null;
+}
+
+export interface ConfidenceRow {
+  supplier: string | null;
+  confidence_pct: Num;
+}
+
+export interface AssessmentRow {
+  enterprise_id: string | null;
+  s2_gender_input_pct_women: Num;
+  s3_wages_input_wage_ratio: Num;
+  tier_used_auto: string | null;
+}
+
+export interface EnterpriseRow {
+  enterprise_id: string;
+  district: string | null;
+  state: string | null;
+}
+
+export interface ScoreRow {
+  enterprise_id: string;
+  roadmap_action_1: string | null;
+  action_1_uplift_pts: Num;
+  action_1_effort: string | null;
+}
+
+export interface HotelReportRows {
+  client: ClientRow;
+  summary: ClientSummaryRow | null;
+  suppliers: SupplierLinkRow[];
+  categories: CategorySpendRow[];
+  orders: OrderRow[];
+  confidence: ConfidenceRow[];
+  assessments: AssessmentRow[];
+  enterprises: EnterpriseRow[];
+  scores: ScoreRow[];
+}
+
+// ─── Pure helpers ────────────────────────────────────────────────────────────
+
+const round = (value: number, places: number) => Number(value.toFixed(places));
+
+/** Average of the values that exist, or null when none do. */
+export function averageOf(values: (number | null)[], places = 1): number | null {
+  const present = values.filter((v): v is number => v !== null);
+  return present.length > 0 ? round(present.reduce((a, b) => a + b, 0) / present.length, places) : null;
+}
+
+/** Sum of the values that exist, or null when none do. */
+export function sumOf(values: (number | null)[]): number | null {
+  const present = values.filter((v): v is number => v !== null);
+  return present.length > 0 ? present.reduce((a, b) => a + b, 0) : null;
+}
 
 /**
- * Fetch complete report data for a single hotel
+ * Confidence rows are keyed by a short supplier name ("UKHI" for "UKHI India Private Limited").
+ * Same rule as the dashboard: exact match first, else one name contains the other.
  */
-export async function fetchHotelReportData(
-  supabase: SupabaseClient,
-  clientId: string
-): Promise<HotelReportData | null> {
-  // 1. Fetch client master
-  const { data: clientRow } = await supabase
-    .from("client_master")
-    .select("*")
-    .eq("client_id", clientId)
-    .single();
-
-  if (!clientRow) return null;
-
-  // 2. Fetch client summary
-  const { data: summaryRow } = await supabase
-    .from("client_summary")
-    .select("*")
-    .eq("client_id", clientId)
-    .maybeSingle();
-
-  // 3. Fetch supplier details for this client
-  const { data: supplierRows } = await supabase
-    .from("supplier_detail_by_client")
-    .select("*")
-    .eq("client_id", clientId);
-
-  // 4. Fetch category spend
-  const { data: catSpendRows } = await supabase
-    .from("category_spend_by_client")
-    .select("*")
-    .eq("client_id", clientId);
-
-  // 5. Fetch order register
-  const { data: orderRows } = await supabase
-    .from("order_register")
-    .select("*")
-    .eq("client_id", clientId);
-
-  // 6. Fetch confidence summaries
-  const { data: confidenceRows } = await supabase
-    .from("confidence_summary")
-    .select("*");
-
-  // 7. Fetch assessment inputs for social metrics
-  const { data: assessRows } = await supabase
-    .from("assessment_inputs")
-    .select("enterprise_id, enterprise_name_auto, s2_gender_input_pct_women, s3_wages_input_wage_ratio, tier_used_auto");
-
-  // Calculate or map metrics
-  const totalSpend = Number(summaryRow?.total_spend_inr_auto) || 0;
-  const totalOrders = Number(summaryRow?.total_orders_auto) || 0;
-  const totalUnits = Number(summaryRow?.total_units_auto) || 0;
-  const varnaScore = Number(summaryRow?.avg_varna_score) || 60;
-  const eScore = Number(summaryRow?.avg_e_score) || 60;
-  const sScore = Number(summaryRow?.avg_s_score) || 60;
-  const gScore = Number(summaryRow?.avg_g_score) || 60;
-  const cScore =
-    summaryRow?.avg_c_score_craft_only !== null && summaryRow?.avg_c_score_craft_only !== undefined
-      ? Number(summaryRow.avg_c_score_craft_only)
-      : null;
-
-  const co2eAvoidedKg = Number(summaryRow?.total_co2e_avoided_kg_auto) || 0;
-  const treesEquivalent = Number(summaryRow?.trees_equivalent) || Math.round(co2eAvoidedKg / 22);
-  const carKmAvoided = summaryRow?.car_km_avoided ? Number(summaryRow.car_km_avoided) : Math.round(co2eAvoidedKg * 4.1);
-
-  // Map subcriteria
-  const subCriteria = {
-    e: [
-      { code: "E1", name: "Carbon Impact", score: summaryRow?.avg_e1_carbon_auto != null ? Number(summaryRow.avg_e1_carbon_auto) : null, pillar: "E" as const },
-      { code: "E2", name: "Material Sustainability", score: summaryRow?.avg_e2_material_pct_auto != null ? Number(summaryRow.avg_e2_material_pct_auto) : null, pillar: "E" as const },
-      { code: "E3", name: "Circularity", score: summaryRow?.avg_e3_circularity_auto != null ? Number(summaryRow.avg_e3_circularity_auto) : null, pillar: "E" as const },
-      { code: "E4", name: "Water Management", score: summaryRow?.avg_e4_water_auto != null ? Number(summaryRow.avg_e4_water_auto) : null, pillar: "E" as const },
-      { code: "E5", name: "Pollution Control", score: summaryRow?.avg_e5_pollution_auto != null ? Number(summaryRow.avg_e5_pollution_auto) : null, pillar: "E" as const },
-      { code: "E6", name: "Packaging", score: summaryRow?.avg_e6_packaging_auto != null ? Number(summaryRow.avg_e6_packaging_auto) : null, pillar: "E" as const },
-    ],
-    s: [
-      { code: "S1", name: "Employment & Livelihood Impact", score: summaryRow?.avg_s1_employment_auto != null ? Number(summaryRow.avg_s1_employment_auto) : null, pillar: "S" as const },
-      { code: "S2", name: "Gender Inclusion", score: summaryRow?.avg_s2_gender_auto != null ? Number(summaryRow.avg_s2_gender_auto) : null, pillar: "S" as const },
-      { code: "S3", name: "Working Conditions & Fair Wages", score: summaryRow?.avg_s3_wages_auto != null ? Number(summaryRow.avg_s3_wages_auto) : null, pillar: "S" as const },
-      { code: "S4", name: "Health, Safety & Wellbeing", score: summaryRow?.avg_s4_health_auto != null ? Number(summaryRow.avg_s4_health_auto) : null, pillar: "S" as const },
-    ],
-    g: [
-      { code: "G1", name: "Legal & Regulatory Compliance", score: summaryRow?.avg_g1_legal_auto != null ? Number(summaryRow.avg_g1_legal_auto) : null, pillar: "G" as const },
-      { code: "G2", name: "Business Ethics & Honest Dealing", score: summaryRow?.avg_g2_ethics_auto != null ? Number(summaryRow.avg_g2_ethics_auto) : null, pillar: "G" as const },
-      { code: "G3", name: "Responsible Sourcing Basics", score: summaryRow?.avg_g3_sourcing_auto != null ? Number(summaryRow.avg_g3_sourcing_auto) : null, pillar: "G" as const },
-    ],
-    c: [
-      { code: "C1", name: "Craft Authenticity & Process Integrity", score: summaryRow?.avg_c1_craft_auth_auto != null ? Number(summaryRow.avg_c1_craft_auth_auto) : null, pillar: "C" as const },
-      { code: "C2", name: "Skill Rarity & GI Status", score: summaryRow?.avg_c2_skill_rarity_auto != null ? Number(summaryRow.avg_c2_skill_rarity_auto) : null, pillar: "C" as const },
-      { code: "C3", name: "Climate-Vulnerable Community Context", score: summaryRow?.avg_c3_climatevulnerable_auto != null ? Number(summaryRow.avg_c3_climatevulnerable_auto) : null, pillar: "C" as const },
-    ],
-  };
-
-  // Build suppliers list
-  const suppliers: HotelSupplierReportItem[] = (supplierRows || []).map((sRow: any) => {
-    const eid = sRow.enterprise_id || "";
-    const name = sRow.enterprise_name_auto || eid;
-    const lower = name.toLowerCase();
-
-    // Find confidence
-    const confItem = (confidenceRows || []).find((c: any) => {
-      if (!c.supplier) return false;
-      const sName = c.supplier.toLowerCase();
-      return lower.includes(sName) || sName.includes(lower);
+export function confidenceFor(name: string, rows: ConfidenceRow[]): number | null {
+  const key = name.trim().toLowerCase();
+  if (!key) return null;
+  const named = rows.filter((c) => c.supplier?.trim());
+  const row =
+    named.find((c) => c.supplier?.trim().toLowerCase() === key) ??
+    named.find((c) => {
+      const other = (c.supplier ?? "").trim().toLowerCase();
+      return key.includes(other) || other.includes(key);
     });
+  return row ? toNumberOrNull(row.confidence_pct) : null;
+}
 
-    // Find assessment input
-    const assessItem = (assessRows || []).find((a: any) => {
-      if (a.enterprise_id && a.enterprise_id === eid) return true;
-      if (!a.enterprise_name_auto) return false;
-      const aName = a.enterprise_name_auto.toLowerCase();
-      return lower.includes(aName) || aName.includes(lower);
-    });
+function formatOrderDate(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
 
-    const fallback = ENTERPRISE_METADATA_FALLBACKS[eid] || {
-      category: sRow.evaluation_cluster_auto || "General Sustainable Supplies",
-      city: "India",
-      state: "",
-      women: 60,
-      wage: 1.05,
-      confidence: 50,
-    };
+const SUB_CRITERIA: { pillar: "E" | "S" | "G" | "C"; code: string; name: string; column: string }[] = [
+  { pillar: "E", code: "E1", name: "Carbon Impact", column: "avg_e1_carbon_auto" },
+  { pillar: "E", code: "E2", name: "Material Sustainability", column: "avg_e2_material_pct_auto" },
+  { pillar: "E", code: "E3", name: "Circularity", column: "avg_e3_circularity_auto" },
+  { pillar: "E", code: "E4", name: "Water Management", column: "avg_e4_water_auto" },
+  { pillar: "E", code: "E5", name: "Pollution Control", column: "avg_e5_pollution_auto" },
+  { pillar: "E", code: "E6", name: "Packaging", column: "avg_e6_packaging_auto" },
+  { pillar: "S", code: "S1", name: "Employment & Livelihood Impact", column: "avg_s1_employment_auto" },
+  { pillar: "S", code: "S2", name: "Gender Inclusion", column: "avg_s2_gender_auto" },
+  { pillar: "S", code: "S3", name: "Working Conditions & Fair Wages", column: "avg_s3_wages_auto" },
+  { pillar: "S", code: "S4", name: "Health, Safety & Wellbeing", column: "avg_s4_health_auto" },
+  { pillar: "G", code: "G1", name: "Legal & Regulatory Compliance", column: "avg_g1_legal_auto" },
+  { pillar: "G", code: "G2", name: "Business Ethics & Honest Dealing", column: "avg_g2_ethics_auto" },
+  { pillar: "G", code: "G3", name: "Responsible Sourcing Basics", column: "avg_g3_sourcing_auto" },
+  { pillar: "C", code: "C1", name: "Craft Authenticity & Process Integrity", column: "avg_c1_craft_auth_auto" },
+  { pillar: "C", code: "C2", name: "Skill Rarity & GI Status", column: "avg_c2_skill_rarity_auto" },
+  { pillar: "C", code: "C3", name: "Climate-Vulnerable Community Context", column: "avg_c3_climatevulnerable_auto" },
+];
 
-    const women = assessItem?.s2_gender_input_pct_women != null ? Number(assessItem.s2_gender_input_pct_women) : fallback.women;
-    const wage = assessItem?.s3_wages_input_wage_ratio != null ? Number(assessItem.s3_wages_input_wage_ratio) : fallback.wage;
-    const confidence = confItem?.confidence_pct != null ? Number(confItem.confidence_pct) : fallback.confidence;
+/** Builds one hotel's report from its rows. Pure: no database access. */
+export function buildHotelReport(rows: HotelReportRows): HotelReportData {
+  const { client, summary: s } = rows;
+  const varnaScore = toNumberOrNull(s?.avg_varna_score);
+  const cScore = toNumberOrNull(s?.avg_c_score_craft_only);
+  const totalSpend = toNumberOrNull(s?.total_spend_inr_auto);
+  const totalOrders = toNumberOrNull(s?.total_orders_auto);
+  const co2eAvoidedKg = toNumberOrNull(s?.total_co2e_avoided_kg_auto);
+  const treesEquivalent =
+    toNumberOrNull(s?.trees_equivalent) ?? (co2eAvoidedKg !== null ? Math.round(co2eAvoidedKg / KG_CO2E_PER_TREE) : null);
+  const carKmAvoided =
+    toNumberOrNull(s?.car_km_avoided) ?? (co2eAvoidedKg !== null ? Math.round(co2eAvoidedKg * CAR_KM_PER_KG_CO2E) : null);
 
+  const subCriteria: HotelReportData["subCriteria"] = { e: [], s: [], g: [], c: [] };
+  for (const c of SUB_CRITERIA) {
+    const key = c.pillar.toLowerCase() as "e" | "s" | "g" | "c";
+    subCriteria[key].push({ code: c.code, name: c.name, pillar: c.pillar, score: toNumberOrNull(s?.[c.column]) });
+  }
+
+  const suppliers: HotelSupplierReportItem[] = rows.suppliers.map((row) => {
+    const id = row.enterprise_id ?? "";
+    const name = row.enterprise_name_auto || id;
+    const assessment = id ? rows.assessments.find((a) => a.enterprise_id === id) : undefined;
+    const enterprise = id ? rows.enterprises.find((e) => e.enterprise_id === id) : undefined;
+    const score = id ? rows.scores.find((r) => r.enterprise_id === id) : undefined;
+    const varna = toNumberOrNull(row.varna_score_auto);
     return {
-      enterpriseId: eid,
+      enterpriseId: id,
       enterpriseName: name,
-      tier: sRow.tier_auto || assessItem?.tier_used_auto || "Micro B",
-      varnaScore: Number(sRow.varna_score_auto) || 65,
-      band: sRow.band_auto || scoreBand(Number(sRow.varna_score_auto) || 65),
-      eScore: Number(sRow.e_score_auto) || 60,
-      sScore: Number(sRow.s_score_auto) || 60,
-      gScore: Number(sRow.g_score_auto) || 60,
-      cScore: sRow.c_score_auto != null ? Number(sRow.c_score_auto) : null,
-      spend: Number(sRow.orders_inr_ytd_auto) || 0,
-      units: Number(sRow.units_ytd_auto) || 0,
-      category: sRow.evaluation_cluster_auto || fallback.category,
-      confidencePct: confidence,
-      womenPercent: women,
-      wageRatio: wage,
-      city: fallback.city,
-      state: fallback.state,
+      tier: row.tier_auto || assessment?.tier_used_auto || "",
+      varnaScore: varna,
+      band: row.band_auto || (varna !== null ? scoreBand(varna) : NOT_RATED),
+      eScore: toNumberOrNull(row.e_score_auto),
+      sScore: toNumberOrNull(row.s_score_auto),
+      gScore: toNumberOrNull(row.g_score_auto),
+      cScore: toNumberOrNull(row.c_score_auto),
+      spend: toNumberOrNull(row.orders_inr_ytd_auto),
+      units: toNumberOrNull(row.units_ytd_auto),
+      category: row.evaluation_cluster_auto || "",
+      confidencePct: confidenceFor(name, rows.confidence),
+      womenPercent: toNumberOrNull(assessment?.s2_gender_input_pct_women),
+      wageRatio: toNumberOrNull(assessment?.s3_wages_input_wage_ratio),
+      city: enterprise?.district || "",
+      state: enterprise?.state || "",
+      roadmapAction1: score?.roadmap_action_1 || null,
+      action1UpliftPts: toNumberOrNull(score?.action_1_uplift_pts),
+      action1Effort: score?.action_1_effort || null,
     };
   });
 
-  // Calculate social livelihood averages
-  const validWomen = suppliers.map((s) => s.womenPercent).filter((w) => w > 0);
-  const avgWomen = validWomen.length > 0 ? Math.round(validWomen.reduce((a, b) => a + b, 0) / validWomen.length) : 65;
-  const validWages = suppliers.map((s) => s.wageRatio).filter((w) => w > 0);
-  const avgWage = validWages.length > 0 ? Number((validWages.reduce((a, b) => a + b, 0) / validWages.length).toFixed(2)) : 1.05;
+  const womenWorkforcePercent = averageOf(suppliers.map((x) => x.womenPercent), 0);
+  const avgWageRatio = averageOf(suppliers.map((x) => x.wageRatio), 2);
 
-  // Build category spend
-  let categorySpend: HotelCategorySpendItem[] = [];
-  if (catSpendRows && catSpendRows.length > 0) {
-    categorySpend = catSpendRows.map((r: any) => ({
-      categoryName: r.category_name,
-      spend: Number(r.total_spend_inr_auto) || 0,
-      percentage: Number(r.pct_of_client_total_spend_auto) || 0,
-      units: Number(r.total_units_auto) || 0,
+  const categorySpend: HotelCategorySpendItem[] = rows.categories
+    .filter((r) => r.category_name)
+    .map((r) => ({
+      categoryName: r.category_name ?? "",
+      spend: toNumberOrNull(r.total_spend_inr_auto),
+      percentage: toNumberOrNull(r.pct_of_client_total_spend_auto),
+      units: toNumberOrNull(r.total_units_auto),
     }));
-  } else if (suppliers.length > 0 && totalSpend > 0) {
-    // Derive from active suppliers
-    const catMap = new Map<string, number>();
-    suppliers.forEach((s) => {
-      const cat = s.category;
-      catMap.set(cat, (catMap.get(cat) || 0) + s.spend);
-    });
 
-    categorySpend = Array.from(catMap.entries()).map(([name, spend]) => ({
-      categoryName: name,
-      spend,
-      percentage: Number(((spend / totalSpend) * 100).toFixed(1)),
-    }));
-  }
+  const orders: HotelOrderItem[] = rows.orders.map((o) => ({
+    orderId: o.order_id || "",
+    orderDate: formatOrderDate(o.order_date),
+    enterpriseName: o.enterprise_name_auto || o.enterprise_id_auto || "",
+    category: o.category_auto || "",
+    valueInr: toNumberOrNull(o.order_value_inr_auto),
+    units: toNumberOrNull(o.qty_units),
+    status: o.order_status || "",
+  }));
 
-  // Build orders list
-  let orders: HotelOrderItem[] = [];
-  if (orderRows && orderRows.length > 0) {
-    orders = orderRows.map((o: any) => ({
-      orderId: o.order_id || `ORD-${o.id}`,
-      orderDate: o.order_date ? new Date(o.order_date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "May 2026",
-      enterpriseName: o.enterprise_name_auto || o.enterprise_id_auto || "Partner Enterprise",
-      category: o.category_auto || "Sustainable Products",
-      valueInr: Number(o.order_value_inr_auto) || 0,
-      units: Number(o.qty_units) || 0,
-      status: o.order_status || "Delivered",
-    }));
-  } else if (suppliers.length > 0) {
-    // Construct verifiable PO rows matching summary's 3 orders
-    let remainingOrders = totalOrders || suppliers.length;
-    orders = suppliers.map((s, idx) => {
-      const poNum = `PO-2026-${clientId.replace("CLT-", "")}0${idx + 1}`;
-      return {
-        orderId: poNum,
-        orderDate: idx === 0 ? "15 Apr 2026" : idx === 1 ? "02 May 2026" : "28 May 2026",
-        enterpriseName: s.enterpriseName,
-        category: s.category,
-        valueInr: s.spend,
-        units: Math.round(s.spend / 185) || 500,
-        status: "Fulfilled & Audited",
-      };
-    });
-  }
-
-  // Executive summary text
-  const hotelName = clientRow.client_name || clientId;
-  const band = scoreBand(varnaScore);
-  const topSupplier = suppliers.length > 0 ? suppliers.reduce((best, s) => (s.varnaScore > best.varnaScore ? s : best), suppliers[0]) : null;
-
-  const execSummary =
-    `${hotelName} achieved a portfolio-weighted Varna Score of ${varnaScore.toFixed(1)}/100, ` +
-    `qualifying for the "${band}" ESG performance tier for this reporting cycle. ` +
-    `Across ₹${(totalSpend / 100000).toFixed(2)} Lakhs in cumulative procurement spend and ${totalOrders} orders with ` +
-    `${suppliers.length} active verified partner enterprises, this property avoided ${co2eAvoidedKg.toLocaleString("en-IN")} kg CO2e ` +
-    `relative to conventional hospitality supply baselines (equivalent to ${treesEquivalent} mature trees annually). ` +
-    `Supply chain social indicators reflect ${avgWomen}% women workforce representation and an average ${avgWage}× statutory living wage multiple. ` +
-    (topSupplier ? `${topSupplier.enterpriseName} was the highest performing partner enterprise (${topSupplier.varnaScore}/100, ${topSupplier.band}). ` : "") +
-    (cScore ? `Cultural & craft preservation scoring is actively tracked at ${cScore.toFixed(0)}/100.` : `Cultural pillar scoring is classified as Not Applicable (N/A) for this non-craft portfolio.`);
+  const hotelName = client.client_name || client.client_id;
+  const band = varnaScore !== null ? scoreBand(varnaScore) : NOT_RATED;
 
   return {
     client: {
-      clientId,
+      clientId: client.client_id,
       clientName: hotelName,
-      propertyType: clientRow.property_type || "Hotel",
-      city: clientRow.city || "Dubai",
-      country: clientRow.country || "UAE",
-      parentGroup: clientRow.parent_group || null,
-      logoPath: clientRow.logo_path || null,
+      propertyType: client.property_type || "",
+      city: client.city || "",
+      country: client.country || "",
+      parentGroup: client.parent_group || null,
+      logoPath: client.logo_path || null,
+      reportingPeriod: s?.reporting_period || null,
     },
     summary: {
       varnaScore,
       band,
-      eScore,
-      sScore,
-      gScore,
+      eScore: toNumberOrNull(s?.avg_e_score),
+      sScore: toNumberOrNull(s?.avg_s_score),
+      gScore: toNumberOrNull(s?.avg_g_score),
       cScore,
       totalSpend,
       totalOrders,
-      totalUnits,
+      totalUnits: toNumberOrNull(s?.total_units_auto),
       co2eAvoidedKg,
       treesEquivalent,
       carKmAvoided,
-      activeSuppliersCount: suppliers.length || Number(summaryRow?.no_active_suppliers) || 0,
-      womenWorkforcePercent: avgWomen,
-      avgWageRatio: avgWage,
+      activeSuppliersCount: suppliers.length,
+      womenWorkforcePercent,
+      avgWageRatio,
     },
     subCriteria,
     categorySpend,
     suppliers,
     orders,
-    executiveSummary: execSummary,
+    executiveSummary: executiveSummary(hotelName, band, varnaScore, totalSpend, totalOrders, suppliers, co2eAvoidedKg, treesEquivalent, womenWorkforcePercent, avgWageRatio),
   };
 }
 
+/** A plain summary made only of the facts that exist; sentences without data are left out. */
+function executiveSummary(
+  hotelName: string,
+  band: string,
+  varnaScore: number | null,
+  totalSpend: number | null,
+  totalOrders: number | null,
+  suppliers: HotelSupplierReportItem[],
+  co2eAvoidedKg: number | null,
+  treesEquivalent: number | null,
+  womenPercent: number | null,
+  wageRatio: number | null,
+): string {
+  const parts: string[] = [];
+  parts.push(
+    varnaScore !== null
+      ? `${hotelName} has a Varna Score of ${varnaScore.toFixed(1)}/100 ("${band}" band).`
+      : `${hotelName} has no Varna Score yet.`,
+  );
+  const activity: string[] = [];
+  if (totalSpend !== null) activity.push(`₹${(totalSpend / 100000).toFixed(2)} lakh of procurement`);
+  if (totalOrders !== null) activity.push(`${totalOrders} orders`);
+  if (suppliers.length > 0) activity.push(`${suppliers.length} partner enterprises`);
+  if (activity.length > 0) parts.push(`This report covers ${activity.join(", ")}.`);
+  if (co2eAvoidedKg !== null) {
+    parts.push(
+      `Estimated CO2e avoided: ${co2eAvoidedKg.toLocaleString("en-IN")} kg` +
+        (treesEquivalent !== null ? ` (about ${treesEquivalent} mature trees a year).` : "."),
+    );
+  }
+  if (womenPercent !== null) parts.push(`Women make up ${womenPercent}% of partner workforces on average.`);
+  if (wageRatio !== null) parts.push(`Average wage is ${wageRatio}× the statutory minimum.`);
+  const rated = suppliers.filter((x): x is HotelSupplierReportItem & { varnaScore: number } => x.varnaScore !== null);
+  if (rated.length > 0) {
+    const top = rated.reduce((best, x) => (x.varnaScore > best.varnaScore ? x : best));
+    parts.push(`Highest-scoring partner: ${top.enterpriseName} (${top.varnaScore}/100).`);
+  }
+  return parts.join(" ");
+}
+
+/** Rolls hotel reports up to a group. Pure: no database access. */
+export function buildGroupReport(parentGroup: string, hotels: HotelReportData[]): GroupRollupData {
+  const sorted = [...hotels].sort((a, b) => (b.summary.varnaScore ?? -1) - (a.summary.varnaScore ?? -1));
+  const pick = (f: (h: HotelReportData) => number | null) => sorted.map(f);
+  return {
+    parentGroup,
+    totalProperties: sorted.length,
+    totalSpend: sumOf(pick((h) => h.summary.totalSpend)),
+    totalOrders: sumOf(pick((h) => h.summary.totalOrders)),
+    totalCo2eAvoidedKg: sumOf(pick((h) => h.summary.co2eAvoidedKg)),
+    treesEquivalent: sumOf(pick((h) => h.summary.treesEquivalent)),
+    avgVarnaScore: averageOf(pick((h) => h.summary.varnaScore)),
+    avgE: averageOf(pick((h) => h.summary.eScore)),
+    avgS: averageOf(pick((h) => h.summary.sScore)),
+    avgG: averageOf(pick((h) => h.summary.gScore)),
+    avgC: averageOf(pick((h) => h.summary.cScore)),
+    hotels: sorted,
+  };
+}
+
+// ─── Database access ─────────────────────────────────────────────────────────
+
 /**
- * Fetch group rollup data covering all hotels in the parent group
+ * Reads one hotel's rows and builds its report; null when the hotel doesn't exist.
+ * The caller must already have checked that the user may see `clientId`.
  */
-export async function fetchGroupReportData(
-  supabase: SupabaseClient,
-  parentGroup: string = "Meridian Hospitality Group (DEMO)"
-): Promise<GroupRollupData> {
-  const { data: clients } = await supabase
+export async function fetchHotelReportData(supabase: SupabaseClient, clientId: string): Promise<HotelReportData | null> {
+  const [client, summary, suppliers, categories, orders] = await Promise.all([
+    supabase
+      .from("client_master")
+      .select("client_id, client_name, property_type, city, country, parent_group, logo_path")
+      .eq("client_id", clientId)
+      .maybeSingle<ClientRow>(),
+    supabase.from("client_summary").select("*").eq("client_id", clientId).maybeSingle<ClientSummaryRow>(),
+    supabase
+      .from("supplier_detail_by_client")
+      .select("*")
+      .eq("client_id", clientId)
+      .overrideTypes<SupplierLinkRow[], { merge: false }>(),
+    supabase
+      .from("category_spend_by_client")
+      .select("*")
+      .eq("client_id", clientId)
+      .overrideTypes<CategorySpendRow[], { merge: false }>(),
+    supabase.from("order_register").select("*").eq("client_id", clientId).overrideTypes<OrderRow[], { merge: false }>(),
+  ]);
+  for (const [table, result] of Object.entries({ client, summary, suppliers, categories, orders })) {
+    if (result.error) console.error(`[report] ${table} read failed:`, result.error.message);
+  }
+  if (!client.data) return null;
+
+  // Supplier facts, only for this hotel's own suppliers
+  const supplierRows = suppliers.data ?? [];
+  const ids = supplierRows.map((r) => r.enterprise_id).filter((id): id is string => Boolean(id));
+  const none = { data: [], error: null };
+  const [confidence, assessments, enterprises, scores] = await Promise.all([
+    // Supplier-level table keyed by short names; only rows matching this hotel's suppliers are used
+    supplierRows.length > 0
+      ? supabase.from("confidence_summary").select("supplier, confidence_pct").overrideTypes<ConfidenceRow[], { merge: false }>()
+      : none,
+    ids.length > 0
+      ? supabase
+          .from("assessment_inputs")
+          .select("enterprise_id, s2_gender_input_pct_women, s3_wages_input_wage_ratio, tier_used_auto")
+          .in("enterprise_id", ids)
+          .overrideTypes<AssessmentRow[], { merge: false }>()
+      : none,
+    ids.length > 0
+      ? supabase.from("enterprise_master").select("enterprise_id, district, state").in("enterprise_id", ids).overrideTypes<EnterpriseRow[], { merge: false }>()
+      : none,
+    ids.length > 0
+      ? supabase
+          .from("scores_summary")
+          .select("enterprise_id, roadmap_action_1, action_1_uplift_pts, action_1_effort")
+          .in("enterprise_id", ids)
+          .overrideTypes<ScoreRow[], { merge: false }>()
+      : none,
+  ]);
+  for (const [table, result] of Object.entries({ confidence, assessments, enterprises, scores })) {
+    if (result.error) console.error(`[report] ${table} read failed:`, result.error.message);
+  }
+
+  return buildHotelReport({
+    client: client.data,
+    summary: summary.data,
+    suppliers: supplierRows,
+    categories: categories.data ?? [],
+    orders: orders.data ?? [],
+    confidence: confidence.data ?? [],
+    assessments: assessments.data ?? [],
+    enterprises: enterprises.data ?? [],
+    scores: scores.data ?? [],
+  });
+}
+
+/** All of one group's hotels, loaded in parallel. No fallback to other groups. */
+export async function fetchGroupReportData(supabase: SupabaseClient, parentGroup: string): Promise<GroupRollupData> {
+  const { data, error } = await supabase
     .from("client_master")
     .select("client_id")
-    .eq("parent_group", parentGroup);
+    .eq("parent_group", parentGroup)
+    .overrideTypes<{ client_id: string }[], { merge: false }>();
+  if (error) console.error("[report] client_master read failed:", error.message);
 
-  const clientIds = (clients || []).map((c) => c.client_id);
-
-  // If no group clients found with exact string, try any with parent_group not null
-  let effectiveIds = clientIds;
-  if (effectiveIds.length === 0) {
-    const { data: fallbackClients } = await supabase
-      .from("client_master")
-      .select("client_id")
-      .not("parent_group", "is", null);
-    effectiveIds = (fallbackClients || []).map((c) => c.client_id);
-  }
-
-  // Fetch report data for each hotel
-  const hotelReports: HotelReportData[] = [];
-  for (const cid of effectiveIds) {
-    const rep = await fetchHotelReportData(supabase, cid);
-    if (rep) {
-      hotelReports.push(rep);
-    }
-  }
-
-  // Sort hotels by Varna score descending
-  hotelReports.sort((a, b) => b.summary.varnaScore - a.summary.varnaScore);
-
-  const totalSpend = hotelReports.reduce((acc, h) => acc + h.summary.totalSpend, 0);
-  const totalOrders = hotelReports.reduce((acc, h) => acc + h.summary.totalOrders, 0);
-  const totalCo2eAvoidedKg = hotelReports.reduce((acc, h) => acc + h.summary.co2eAvoidedKg, 0);
-  const treesEquivalent = hotelReports.reduce((acc, h) => acc + h.summary.treesEquivalent, 0);
-
-  const avgVarnaScore = hotelReports.length > 0
-    ? Number((hotelReports.reduce((acc, h) => acc + h.summary.varnaScore, 0) / hotelReports.length).toFixed(1))
-    : 61.9;
-
-  const avgE = hotelReports.length > 0
-    ? Number((hotelReports.reduce((acc, h) => acc + h.summary.eScore, 0) / hotelReports.length).toFixed(1))
-    : 62;
-
-  const avgS = hotelReports.length > 0
-    ? Number((hotelReports.reduce((acc, h) => acc + h.summary.sScore, 0) / hotelReports.length).toFixed(1))
-    : 58;
-
-  const avgG = hotelReports.length > 0
-    ? Number((hotelReports.reduce((acc, h) => acc + h.summary.gScore, 0) / hotelReports.length).toFixed(1))
-    : 66;
-
-  const cVals = hotelReports.map((h) => h.summary.cScore).filter((c) => c !== null) as number[];
-  const avgC = cVals.length > 0 ? Number((cVals.reduce((a, b) => a + b, 0) / cVals.length).toFixed(1)) : null;
-
-  return {
-    parentGroup: "Meridian Hotels & Resorts (GRP-001 Portfolio)",
-    totalProperties: hotelReports.length,
-    totalSpend,
-    totalOrders,
-    totalCo2eAvoidedKg,
-    treesEquivalent,
-    avgVarnaScore,
-    avgE,
-    avgS,
-    avgG,
-    avgC,
-    hotels: hotelReports,
-  };
+  const reports = await Promise.all((data ?? []).map((c) => fetchHotelReportData(supabase, c.client_id)));
+  return buildGroupReport(parentGroup, reports.filter((r): r is HotelReportData => r !== null));
 }

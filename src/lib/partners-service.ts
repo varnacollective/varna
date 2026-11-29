@@ -323,7 +323,7 @@ export async function getAuthoritativePartnersForClient(
       ? { city: "Faridabad", state: "Haryana", lat: 28.4031478, lng: 77.3105561, country: "India" }
       : lowerSupplier.includes("kheoni")
       ? { city: "Indore", state: "Madhya Pradesh", lat: 22.7203616, lng: 75.8681996, country: "India" }
-      : { city: "Bengaluru", state: "Karnataka", lat: 12.9767936, lng: 77.590082, country: "India" };
+      : { city: "", state: "", lat: null, lng: null, country: "" }; // unknown location: never guess one
 
     const city = masterRow?.district || fallback.city;
     const state = masterRow?.state || fallback.state;
