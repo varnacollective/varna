@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { z } from "zod/v4";
+import { sendQueuedEmails } from "@/lib/email-outbox/run";
 import { createInvitation } from "@/lib/invitations/create-invitation";
 import { badRequest, superadminId, unauthorized } from "@/lib/list-uploads/auth";
 import { getUpload, getReviewSupplier } from "@/lib/list-uploads/queries";
@@ -6,9 +8,14 @@ import { greetingName } from "@/lib/list-uploads/review-row";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
- * Preview or send the invitation for one approved supplier. One per request:
- * the page sends them one after another, within the email limit.
+ * Preview or send the invitation for one approved supplier. "send" queues
+ * the email and starts the outbox worker after the response, so the page
+ * doesn't wait for the email and can be closed.
  */
+
+/** Room for the worker that starts after the response. */
+export const maxDuration = 300;
+const WORKER_BUDGET_MS = 280_000;
 
 const Body = z.strictObject({
   supplierId: z.uuid(),
@@ -61,5 +68,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/superadmin/
   }
 
   if (!outcome.ok) return Response.json(outcome.body, { status: outcome.status });
+  if (action === "send") after(() => sendQueuedEmails(WORKER_BUDGET_MS));
   return Response.json(outcome.body);
 }

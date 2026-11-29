@@ -33,8 +33,8 @@ function query(table: string) {
 
 vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => ({ from: query }) }));
 
-const sendInvitationEmail = vi.fn();
-vi.mock("@/lib/email/send-email", () => ({ sendInvitationEmail }));
+const queueEmail = vi.fn();
+vi.mock("@/lib/email-outbox/queue", () => ({ queueEmail }));
 
 const { createInvitation } = await import("@/lib/invitations/create-invitation");
 
@@ -53,7 +53,7 @@ beforeEach(() => {
   answers.client_master = { data: { client_name: "Example Hotel" }, error: null };
   answers.partner_suppliers = { data: { id: "supplier-1" }, error: null };
   answers.partner_invitations = { data: { id: "invitation-1" }, error: null };
-  sendInvitationEmail.mockReset().mockResolvedValue({ success: true, messageId: "msg-1" });
+  queueEmail.mockReset().mockResolvedValue({ ok: true, id: "email-1" });
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
   vi.stubEnv("SITE_URL", "");
 });
@@ -68,7 +68,7 @@ describe("createInvitation: checks", () => {
     const outcome = await createInvitation(bad, context);
     expect(outcome).toEqual({ ok: false, status: 400, body: { error } });
     expect(writes).toEqual([]);
-    expect(sendInvitationEmail).not.toHaveBeenCalled();
+    expect(queueEmail).not.toHaveBeenCalled();
   });
 });
 
@@ -85,19 +85,18 @@ describe("createInvitation: preview", () => {
 });
 
 describe("createInvitation: send", () => {
-  it("creates the supplier, link, invitation, pipeline entry and audit record, then emails", async () => {
+  it("creates the supplier, link, invitation, pipeline entry and audit record, and queues the email", async () => {
     const outcome = await createInvitation(input, context);
 
     expect(outcome).toMatchObject({
       ok: true,
       kind: "created",
-      body: { status: "sent", supplier_id: "supplier-1", invitation_id: "invitation-1", email_sent: true, message_id: "msg-1" },
+      body: { status: "queued", supplier_id: "supplier-1", invitation_id: "invitation-1" },
     });
     expect(writes.map((w) => `${w.op} ${w.table}`)).toEqual([
       "insert partner_suppliers",
       "insert partner_client_supplier_links",
       "insert partner_invitations",
-      "update partner_invitations",
       "insert assessment_pipeline",
       "insert audit_log",
     ]);
@@ -106,27 +105,37 @@ describe("createInvitation: send", () => {
       contact_email: "asha@example.com",
       source: "manual",
     });
-    expect(writes[2]?.values).toMatchObject({ status: "sent", validity_days: 30, created_by: "admin-1" });
-    expect(sendInvitationEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ to: "asha@example.com", client_name: "Example Hotel", invitation_id: "invitation-1" }),
+    // Only the outbox marks it "sent", once the mail server has accepted it.
+    expect(writes[2]?.values).toMatchObject({ status: "pending", sent_at: null, validity_days: 30, created_by: "admin-1" });
+    expect(queueEmail).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        invitation_id: "invitation-1",
+        client_id: "CLT-001",
+        to_email: "asha@example.com",
+        created_by: "admin-1",
+        html_body: expect.stringContaining("Example Hotel") as unknown,
+        text_body: expect.stringContaining("Asha Rao") as unknown,
+      }),
     );
   });
 
   it("saves without emailing, and skips the hotel link when there is no hotel", async () => {
     const outcome = await createInvitation({ ...input, client_id: "none" }, { ...context, action: "save" });
-    expect(outcome).toMatchObject({ ok: true, body: { status: "pending", email_sent: false, message_id: null } });
+    expect(outcome).toMatchObject({ ok: true, body: { status: "pending" } });
     expect(writes.map((w) => w.table)).not.toContain("partner_client_supplier_links");
     expect(writes.find((w) => w.table === "partner_invitations")?.values).toMatchObject({ client_id: null, sent_at: null });
-    expect(sendInvitationEmail).not.toHaveBeenCalled();
+    expect(queueEmail).not.toHaveBeenCalled();
   });
 
-  it("reports a failed email and keeps the saved invitation's details", async () => {
-    sendInvitationEmail.mockResolvedValue({ success: false, error: "SMTP down" });
+  it("reports an email that couldn't be queued and keeps the saved invitation's details", async () => {
+    queueEmail.mockResolvedValue({ ok: false, error: "db down" });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     const outcome = await createInvitation(input, context);
     expect(outcome).toMatchObject({
       ok: false,
       status: 500,
-      body: { error: "Invitation saved but email failed to send: SMTP down", invitation_id: "invitation-1" },
+      body: { error: "Invitation saved but the email could not be queued: db down", invitation_id: "invitation-1" },
     });
   });
 
@@ -136,6 +145,6 @@ describe("createInvitation: send", () => {
     const outcome = await createInvitation(input, context);
     expect(outcome).toEqual({ ok: false, status: 500, body: { error: "Failed to create partner supplier: duplicate key" } });
     expect(writes.map((w) => w.table)).toEqual(["partner_suppliers"]);
-    expect(sendInvitationEmail).not.toHaveBeenCalled();
+    expect(queueEmail).not.toHaveBeenCalled();
   });
 });

@@ -2,15 +2,16 @@ import "server-only";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { generatePartnerSlug } from "@/lib/slug";
 import { generateInvitationEmail } from "@/lib/email/invitation-template";
-import { sendInvitationEmail } from "@/lib/email/send-email";
+import { queueEmail } from "@/lib/email-outbox/queue";
 
 /**
  * Invite one supplier: create the supplier, link it to the hotel, create the
- * invitation, send the email, and record it. Every supplier comes this way,
+ * invitation, queue the email, and record it. Every supplier comes this way,
  * after review, whether it was in an uploaded list or added by hand.
  *
  * "preview" only renders the email; "save" stores it unsent; "send" also
- * emails it.
+ * queues the email. The outbox worker sends it and marks the invitation
+ * "sent" only once the mail server has accepted it.
  */
 
 export type InvitationAction = "send" | "preview" | "save";
@@ -48,11 +49,10 @@ export interface InvitationPreview {
 export interface InvitationCreated {
   slug: string;
   invitation_url: string;
-  status: "sent" | "pending";
+  /** "queued": the email is waiting in the outbox; "pending": saved, no email. */
+  status: "queued" | "pending";
   supplier_id: string;
   invitation_id: string;
-  email_sent: boolean;
-  message_id: string | null;
 }
 
 export type InvitationOutcome =
@@ -130,8 +130,6 @@ export async function createInvitation(
     };
   }
 
-  const status = action === "send" ? "sent" : "pending";
-  const nowIso = new Date().toISOString();
   const expiresAt = new Date(Date.now() + validity * 86400000).toISOString();
 
   const { data: supplier, error: supplierError } = await supabase
@@ -178,10 +176,10 @@ export async function createInvitation(
       category: category || null,
       personal_note: personal_note?.trim() || null,
       validity_days: validity,
-      status,
+      status: "pending",
       invitation_url,
       created_by: createdBy,
-      sent_at: action === "send" ? nowIso : null,
+      sent_at: null,
       expires_at: expiresAt,
     })
     .select("id")
@@ -192,33 +190,26 @@ export async function createInvitation(
   }
   const invitationId = invitation.id;
 
-  let emailResult: Awaited<ReturnType<typeof sendInvitationEmail>> | null = null;
   if (action === "send") {
-    emailResult = await sendInvitationEmail({
-      to: contact_email.trim().toLowerCase(),
-      contact_person: contact_person.trim(),
-      enterprise_name: enterprise_name.trim(),
-      invitation_url,
-      client_name: clientName,
-      personal_note: personal_note?.trim() || null,
-      validity_days: validity,
+    const queued = await queueEmail(supabase, {
       invitation_id: invitationId,
+      client_id: cleanClientId,
+      to_email: contact_email.trim().toLowerCase(),
+      subject: emailData.subject,
+      html_body: emailData.html,
+      text_body: emailData.text,
+      created_by: createdBy,
     });
-    if (!emailResult.success) {
-      console.error("Failed to send invitation email:", emailResult.error);
-      return failure(500, `Invitation saved but email failed to send: ${emailResult.error ?? "unknown error"}`, {
+    if (!queued.ok) {
+      console.error("Failed to queue invitation email:", queued.error);
+      return failure(500, `Invitation saved but the email could not be queued: ${queued.error}`, {
         invitation_url,
         slug,
         invitation_id: invitationId,
       });
     }
-    if (emailResult.messageId) {
-      await supabase
-        .from("partner_invitations")
-        .update({ provider_message_id: emailResult.messageId })
-        .eq("id", invitationId);
-    }
   }
+  const status = action === "send" ? "queued" : "pending";
 
   await supabase.from("assessment_pipeline").insert({
     supplier_id: supplierId,
@@ -253,8 +244,6 @@ export async function createInvitation(
       status,
       supplier_id: supplierId,
       invitation_id: invitationId,
-      email_sent: action === "send" ? (emailResult?.success ?? false) : false,
-      message_id: emailResult?.messageId || null,
     },
   };
 }
