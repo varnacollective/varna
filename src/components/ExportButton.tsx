@@ -9,7 +9,7 @@
 
 import { useState } from "react";
 import { Download, FileText, Loader2 } from "lucide-react";
-import type { DashboardData } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 import { useDateRange } from "@/context/DateRangeContext";
 
 interface ExportButtonProps {

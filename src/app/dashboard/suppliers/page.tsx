@@ -3,8 +3,8 @@ import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import SuppliersClient from "./SuppliersClient";
-import { getClientLogoFallback } from "@/lib/mock-data";
-import { resolveHotelProperty } from "@/lib/properties-data";
+import { getClientLogoFallback } from "@/lib/dashboard-types";
+import { toNumberOrNull } from "@/lib/dashboard-values";
 import { getAuthoritativePartnersForClient } from "@/lib/partners-service";
 
 interface PageProps {
@@ -28,7 +28,6 @@ export default async function SuppliersServerPage({ searchParams }: PageProps) {
   }
 
   const clientId = await allowedClientId(session, queryClientId);
-  const fallbackHotel = resolveHotelProperty(clientId);
 
   const supabase = await createClient();
 
@@ -74,29 +73,25 @@ export default async function SuppliersServerPage({ searchParams }: PageProps) {
       liveConfidenceData,
     } = await getAuthoritativePartnersForClient(clientId, clientSuppliersData || []);
 
-    const clientName = clientData?.client_name || fallbackHotel.clientName || session?.clientName || "The Astor Dubai";
+    const clientName = clientData?.client_name || session?.clientName || clientId;
     const logoPath = clientData?.logo_path || getClientLogoFallback(clientName);
 
     const dashboardData = {
       client: {
         clientId,
         clientName,
-        industry: clientData?.property_type || fallbackHotel.propertyType || "Luxury Hospitality",
-        city: fallbackHotel.city || "Dubai",
-        state: fallbackHotel.country || "UAE",
-        onboardingDate: "2024-01-15",
-        status: "Active",
+        industry: clientData?.property_type || undefined,
         logoPath,
       },
       summary: {
         clientId,
         clientName,
-        totalSpend: summaryData?.total_spend_inr_auto != null ? Number(summaryData.total_spend_inr_auto) : fallbackHotel.totalSpendInr,
-        totalOrders: summaryData?.total_orders_auto != null ? Number(summaryData.total_orders_auto) : fallbackHotel.totalOrders,
-        avgVarnaScore: summaryData?.avg_varna_score != null ? Number(summaryData.avg_varna_score) : 67.6,
-        avgEScore: summaryData?.avg_e_score != null ? Number(summaryData.avg_e_score) : 34.5,
-        avgSScore: summaryData?.avg_s_score != null ? Number(summaryData.avg_s_score) : 63.5,
-        avgGScore: summaryData?.avg_g_score != null ? Number(summaryData.avg_g_score) : 80.0,
+        totalSpend: toNumberOrNull(summaryData?.total_spend_inr_auto),
+        totalOrders: toNumberOrNull(summaryData?.total_orders_auto),
+        avgVarnaScore: toNumberOrNull(summaryData?.avg_varna_score),
+        avgEScore: toNumberOrNull(summaryData?.avg_e_score),
+        avgSScore: toNumberOrNull(summaryData?.avg_s_score),
+        avgGScore: toNumberOrNull(summaryData?.avg_g_score),
         avgCScore: 0,
         totalSuppliers: totalPartners,
       },

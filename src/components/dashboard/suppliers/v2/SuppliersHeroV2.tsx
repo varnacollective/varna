@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import Image from "next/image";
-import type { DashboardData } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 
 interface SuppliersHeroV2Props {
   dateRangeText?: string;

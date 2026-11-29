@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Users, Scale, Filter, RotateCcw, ChevronDown } from "lucide-react";
+import NoData from "@/components/ui/NoData";
 
 export interface SupplierImpactData {
   name: string;
@@ -13,16 +14,16 @@ export interface SupplierImpactData {
 }
 
 interface SocialImpactV2Props {
-  artisansSupported: number;
-  womenWorkforcePercent: number;
-  wageRatio?: number;
+  artisansSupported: number | null;
+  womenWorkforcePercent: number | null;
+  wageRatio: number | null;
   supplierImpactData?: SupplierImpactData[];
 }
 
 export default function SocialImpactV2({
   artisansSupported,
   womenWorkforcePercent: defaultWomenPct,
-  wageRatio: defaultWageRatio = 1.05,
+  wageRatio: defaultWageRatio,
   supplierImpactData = [],
 }: SocialImpactV2Props) {
   // Filters state
@@ -241,12 +242,14 @@ export default function SocialImpactV2({
                   Women in the workforce
                 </span>
                 <div className="font-serif text-3xl lg:text-[42px] font-light text-[#1C1917] dark:text-[#F7F5F0] tracking-tight leading-none mt-1.5 tabular-nums transition-all duration-200">
-                  {filteredAvgWomen}%
+                  {filteredAvgWomen !== null ? `${filteredAvgWomen}%` : <NoData />}
                 </div>
-                <p className="text-xs text-[#78716C] dark:text-[#A8A29E] font-normal mt-1.5">
-                  Average of {filteredCount} partner {filteredCount === 1 ? "enterprise" : "enterprises"}
-                  {artisansSupported > 0 ? ` (${artisansSupported} artisans supported)` : ""}
-                </p>
+                {filteredAvgWomen !== null && (
+                  <p className="text-xs text-[#78716C] dark:text-[#A8A29E] font-normal mt-1.5">
+                    Average of {filteredCount} partner {filteredCount === 1 ? "enterprise" : "enterprises"}
+                    {artisansSupported ? ` (${artisansSupported} artisans supported)` : ""}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -261,11 +264,13 @@ export default function SocialImpactV2({
                   Wage vs statutory minimum
                 </span>
                 <div className="font-serif text-3xl lg:text-[42px] font-light text-[#1C1917] dark:text-[#F7F5F0] tracking-tight leading-none mt-1.5 tabular-nums transition-all duration-200">
-                  {filteredAvgWageRatio.toFixed(2)}×
+                  {filteredAvgWageRatio !== null ? `${filteredAvgWageRatio.toFixed(2)}×` : <NoData />}
                 </div>
-                <p className="text-xs text-[#78716C] dark:text-[#A8A29E] font-normal mt-1.5">
-                  {wageCaption}
-                </p>
+                {filteredAvgWageRatio !== null && (
+                  <p className="text-xs text-[#78716C] dark:text-[#A8A29E] font-normal mt-1.5">
+                    {wageCaption}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -277,7 +282,7 @@ export default function SocialImpactV2({
                 Women employed, by enterprise
               </span>
               <span className="text-xs font-normal text-[#78716C] dark:text-[#A8A29E] tabular-nums">
-                Average {filteredAvgWomen}%
+                {filteredAvgWomen !== null ? `Average ${filteredAvgWomen}%` : ""}
               </span>
             </div>
 
@@ -323,7 +328,7 @@ export default function SocialImpactV2({
                 Wage multiple vs statutory minimum
               </span>
               <span className="text-xs font-normal text-[#78716C] dark:text-[#A8A29E] tabular-nums">
-                {allSameRatio ? "benchmark multiplier" : `Avg ${filteredAvgWageRatio.toFixed(2)}× benchmark`}
+                {filteredAvgWageRatio === null ? "" : allSameRatio ? "benchmark multiplier" : `Avg ${filteredAvgWageRatio.toFixed(2)}× benchmark`}
               </span>
             </div>
 

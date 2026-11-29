@@ -1,7 +1,7 @@
 import React from "react";
 import { createClient } from "@/utils/supabase/server";
 import SuppliersCarousel from "@/components/dashboard/SuppliersCarousel";
-import { getSupplierLogoFallback } from "@/lib/mock-data";
+import { getSupplierLogoFallback } from "@/lib/dashboard-types";
 import { Users, ShieldCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";

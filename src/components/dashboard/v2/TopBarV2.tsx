@@ -6,7 +6,7 @@ import { useTheme } from "next-themes";
 import { useState, useEffect } from "react";
 import BrandLogo from "@/components/ui/BrandLogo";
 import DateRangeFilter from "@/components/ui/DateRangeFilter";
-import type { DashboardData } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 
 interface TopBarV2Props {
   clientName: string;

@@ -8,7 +8,7 @@ import Image from "next/image";
 
 import BrandLogo from "@/components/ui/BrandLogo";
 import ExportButton from "@/components/ExportButton";
-import type { DashboardData } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 
 interface TopBarProps {
   clientName: string;

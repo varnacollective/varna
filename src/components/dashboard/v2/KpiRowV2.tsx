@@ -4,24 +4,23 @@ import { motion } from "framer-motion";
 import { Wallet, ShoppingBag, Award, Quote } from "lucide-react";
 import VarnaScoreHoverCard, { type VarnaScoreData } from "@/components/ui/VarnaScoreHoverCard";
 import AnimatedCounter from "@/components/ui/AnimatedCounter";
-import VarnaScoreBandScale, { SCORE_BANDS, getActiveBandId, PerformanceBandsLegend } from "@/components/ui/VarnaScoreBandScale";
+import VarnaScoreBandScale, { PerformanceBandsLegend } from "@/components/ui/VarnaScoreBandScale";
+import NoData from "@/components/ui/NoData";
 
 interface KpiRowV2Props {
-  totalSpend: number;
-  totalOrders: number;
-  avgVarnaScore: number;
+  totalSpend: number | null;
+  totalOrders: number | null;
+  avgVarnaScore: number | null;
   totalSuppliers: number;
-  varnaScoreData: VarnaScoreData;
+  varnaScoreData: VarnaScoreData | null;
 }
 
 export default function KpiRowV2({
   totalSpend,
   totalOrders,
   avgVarnaScore,
-  totalSuppliers,
   varnaScoreData,
 }: KpiRowV2Props) {
-  const activeBandId = getActiveBandId(avgVarnaScore);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6 items-stretch">
@@ -53,15 +52,15 @@ export default function KpiRowV2({
           </div>
 
           {/* Display Number */}
-          <div className="text-xl lg:text-2xl font-serif font-light text-[#3A5A40] dark:text-[#9DB4A0] tracking-tight leading-none my-1.5 tabular-nums" aria-label={`Total spend $${Math.round(totalSpend / 83).toLocaleString('en-US')}`}>
-            {totalOrders === 0 ? (
+          <div className="text-xl lg:text-2xl font-serif font-light text-[#3A5A40] dark:text-[#9DB4A0] tracking-tight leading-none my-1.5 tabular-nums">
+            {totalSpend === null ? (
+              <NoData />
+            ) : totalSpend === 0 ? (
               <span className="text-lg text-[#6F6A61] dark:text-[#9A948A] font-medium font-serif">$0</span>
             ) : (
-              <AnimatedCounter
-                value={Math.round(totalSpend / 83)}
-                prefix="$"
-                delay={0.2}
-              />
+              <span aria-label={`Total spend $${Math.round(totalSpend / 83).toLocaleString("en-US")}`}>
+                <AnimatedCounter value={Math.round(totalSpend / 83)} prefix="$" delay={0.2} />
+              </span>
             )}
           </div>
         </motion.div>
@@ -93,7 +92,9 @@ export default function KpiRowV2({
 
           {/* Display Number */}
           <div className="text-xl lg:text-2xl font-serif font-light text-[#3A5A40] dark:text-[#9DB4A0] tracking-tight leading-none my-1.5 tabular-nums">
-            {totalOrders === 0 ? (
+            {totalOrders === null ? (
+              <NoData />
+            ) : totalOrders === 0 ? (
               <span className="text-lg text-[#6F6A61] dark:text-[#9A948A] font-medium font-serif">0</span>
             ) : (
               <AnimatedCounter value={totalOrders} delay={0.25} />
@@ -109,6 +110,12 @@ export default function KpiRowV2({
         transition={{ duration: 0.45, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
         className="col-span-12 lg:col-span-6 h-full flex flex-col"
       >
+        {avgVarnaScore === null || !varnaScoreData ? (
+          <div className="bg-white dark:bg-[#20242B] border border-[#E8E3DA] dark:border-white/[0.08] p-5 lg:p-6 rounded-[24px] flex flex-col justify-between h-full">
+            <span className="text-xs uppercase tracking-[0.14em] font-medium text-[#6F6A61] dark:text-[#9A948A]">Sutra Verified Score</span>
+            <NoData className="mt-2" />
+          </div>
+        ) : (
         <VarnaScoreHoverCard {...varnaScoreData} className="h-full w-full flex flex-col">
           <div
             className="
@@ -159,6 +166,7 @@ export default function KpiRowV2({
             </div>
           </div>
         </VarnaScoreHoverCard>
+        )}
       </motion.div>
 
       {/* 3) Col 3: Quote Box (col-span-12 lg:col-span-3) */}

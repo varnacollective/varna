@@ -10,8 +10,7 @@ import ChatWidget from "@/components/ChatWidget";
 import Card from "@/components/ui/Card";
 import VarnaScoreHoverCard from "@/components/ui/VarnaScoreHoverCard";
 import AnimatedCounter from "@/components/ui/AnimatedCounter";
-import type { SupplierConfidenceData } from "@/lib/mock-data";
-import { SUPPLIER_CONFIDENCE_CHECKLISTS } from "@/lib/mock-data";
+import type { SupplierConfidenceData } from "@/lib/dashboard-types";
 import SupplierProfileCard from "./SupplierProfileCard";
 import {
   Calendar,
@@ -23,18 +22,6 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-
-// Category spend dataset matching requested spec (Brand Palette only)
-const CATEGORY_DATA = [
-  { name: "Organic Toiletries", value: 16800, percentage: 42, color: "#7A3F1E" }, // deep-clay
-  { name: "Artisan Ceramics", value: 9600, percentage: 24, color: "#738678" },  // sage-mineral
-  { name: "Handmade Soap", value: 8000, percentage: 20, color: "#6F848F" },     // slate-mist
-  { name: "Eco-Packaging", value: 5600, percentage: 14, color: "#2F3C52" },     // midnight-blue
-];
-
-function formatSpend(val: number): string {
-  return `$${(val / 1000).toFixed(1)}K`;
-}
 
 
 

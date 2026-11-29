@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import type { DashboardData } from "@/lib/mock-data";
-import { getClientLogoFallback } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
+import { getClientLogoFallback } from "@/lib/dashboard-types";
 import TopBarV2 from "@/components/dashboard/v2/TopBarV2";
 import ImpactHeroV2 from "./ImpactHeroV2";
 import EsgPillarsV2 from "./EsgPillarsV2";
@@ -21,34 +21,29 @@ export default function ClientImpactV2({
   dashboardData,
   supplierImpactData,
 }: ClientImpactV2Props) {
-  // Client info fallbacks
-  const clientName = dashboardData?.client?.clientName || "The Astor Dubai";
-  const industry = dashboardData?.client?.industry || "Hospitality";
+  // Client info (database values only)
+  const clientName = dashboardData?.client?.clientName || "";
+  const industry = dashboardData?.client?.industry || "";
   const logoPath = dashboardData?.client?.logoPath || getClientLogoFallback(clientName);
 
   const summary = dashboardData?.summary;
-  const eScore = summary?.avgEScore ?? 39;
-  const sScore = summary?.avgSScore ?? 66;
-  const gScore = summary?.avgGScore ?? 80;
+  const eScore = summary?.avgEScore ?? null;
+  const sScore = summary?.avgSScore ?? null;
+  const gScore = summary?.avgGScore ?? null;
   const pillarBreakdown = summary?.pillarBreakdown;
 
-  const totalCO2eAvoidedKg = summary?.totalCO2eAvoidedKg ?? 2160;
-  const womenWorkforcePercent = summary?.womenWorkforcePercent ?? 78;
-  // REMOVED: wageRatio = supplierImpactData?.[0]?.wageRatio — was only first partner's value.
-  // avgWageRatio below replaces it (portfolio mean, computed after this line).
+  const totalCO2eAvoidedKg = summary?.totalCO2eAvoidedKg ?? null;
+  const womenWorkforcePercent = summary?.womenWorkforcePercent ?? null;
   const suppliers = dashboardData?.suppliers ?? [];
-  const totalSpend = summary?.totalSpend ?? 0;
+  const totalSpend = summary?.totalSpend ?? null;
 
-  // D01/D02 FIX: compute portfolio-level average wage ratio across ALL partners,
-  // not just supplierImpactData[0]. All 5 authoritative partners have
-  // s3_wages_input_wage_ratio = 1.05 (confirmed in Supabase), giving avg = 1.05.
-  // If data is partial or mixed, this still produces the correct aggregate.
+  // Portfolio average wage ratio across partners that reported one; null when none did.
   const avgWageRatio = useMemo(() => {
-    if (!supplierImpactData || supplierImpactData.length === 0) return 1.05;
+    if (!supplierImpactData || supplierImpactData.length === 0) return null;
     const valid = supplierImpactData.filter(
-      (s: any) => typeof s.wageRatio === "number" && !isNaN(s.wageRatio)
+      (s: any) => typeof s.wageRatio === "number" && !isNaN(s.wageRatio) && s.wageRatio > 0
     );
-    if (valid.length === 0) return 1.05;
+    if (valid.length === 0) return null;
     const sum = valid.reduce((acc: number, s: any) => acc + s.wageRatio, 0);
     return Math.round((sum / valid.length) * 100) / 100;
   }, [supplierImpactData]);
@@ -73,21 +68,18 @@ export default function ClientImpactV2({
         eScore={eScore}
         sScore={sScore}
         gScore={gScore}
-        cScore={summary?.avgCScore ?? 0}
+        cScore={summary?.avgCScore ?? null}
         pillarBreakdown={pillarBreakdown}
         womenWorkforcePercent={womenWorkforcePercent}
       />
 
       {/* 4. Visual + Carbon Impact Row */}
-      <CarbonRowV2
-        totalCO2eAvoidedKg={totalCO2eAvoidedKg}
-        targetCO2eKg={2640}
-      />
+      <CarbonRowV2 totalCO2eAvoidedKg={totalCO2eAvoidedKg} />
 
       {/* 4b. SME Spend Card */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
         <div className="lg:col-span-5">
-          <SMESpendCard suppliers={suppliers} totalSpend={totalSpend} />
+          <SMESpendCard suppliers={suppliers} totalSpend={totalSpend ?? 0} />
         </div>
         <div className="lg:col-span-7 flex flex-col gap-4 p-6 lg:p-7 bg-white dark:bg-[#20242B] border border-black/[0.07] dark:border-white/[0.08] rounded-[24px] shadow-sm justify-center">
           <h3 className="text-lg font-medium text-[#1F1B16] dark:text-[#F3EFE7]">Why SME Sourcing Matters</h3>

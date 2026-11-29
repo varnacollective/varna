@@ -5,14 +5,13 @@ import { motion } from "framer-motion";
 import ImpactPillars from "@/components/dashboard/ImpactPillars";
 import { SCORE_BANDS, PerformanceBandsLegend } from "@/components/ui/VarnaScoreBandScale";
 import CategoryChartV2 from "./CategoryChartV2";
-import type { CategorySpend, ProductSpendItem } from "@/lib/mock-data";
-import { MOCK_PRODUCTS_LIST } from "@/lib/mock-data";
+import type { CategorySpend, ProductSpendItem } from "@/lib/dashboard-types";
 
 interface PillarsAndCategoryV2Props {
-  eScore: number;
-  sScore: number;
-  gScore: number;
-  cScore: number;
+  eScore: number | null;
+  sScore: number | null;
+  gScore: number | null;
+  cScore: number | null;
   pillarBreakdown?: Record<string, any>;
   categorySpend: CategorySpend[];
   products?: ProductSpendItem[];
@@ -30,10 +29,7 @@ export default function PillarsAndCategoryV2({
   orderRegister,
 }: PillarsAndCategoryV2Props) {
   // Action 1, 2, 3: Product-level mapping
-  const effectiveProducts = useMemo(() => {
-    if (products && products.length > 0) return products;
-    return MOCK_PRODUCTS_LIST.filter((p) => p.clientId === "CLT001" || !p.clientId);
-  }, [products]);
+  const effectiveProducts = useMemo(() => products ?? [], [products]);
 
   const totalProductSpendInr = useMemo(() => {
     return effectiveProducts.reduce((sum, p) => sum + p.totalSpend, 0);

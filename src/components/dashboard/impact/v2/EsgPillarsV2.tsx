@@ -4,16 +4,18 @@ import { motion } from "framer-motion";
 import RadialGauge from "@/components/ui/RadialGauge";
 import PillarBreakdownHoverCard from "@/components/ui/PillarBreakdownHoverCard";
 import { Check } from "lucide-react";
-import { PILLAR_CRITERIA_BREAKDOWN } from "@/lib/mock-data";
+import NoData from "@/components/ui/NoData";
 
 interface EsgPillarsV2Props {
-  eScore?: number;
-  sScore?: number;
-  gScore?: number;
-  cScore?: number;
+  eScore: number | null;
+  sScore: number | null;
+  gScore: number | null;
+  cScore: number | null;
   pillarBreakdown?: Record<string, any>;
-  womenWorkforcePercent?: number;
+  womenWorkforcePercent: number | null;
 }
+
+const NO_SCORE_BAND = { label: "No data yet", bg: "bg-black/5 dark:bg-white/10", text: "text-[#6F6A61] dark:text-[#9A948A]", border: "border-black/10 dark:border-white/10" };
 
 function getBandLabel(score: number, isCultural?: boolean): { label: string; bg: string; text: string; border: string } {
   if (isCultural && score === 0) return { label: "To Be Assessed", bg: "bg-black/5 dark:bg-white/10", text: "text-[#6F6A61] dark:text-[#9A948A]", border: "border-black/10 dark:border-white/10" };
@@ -47,22 +49,15 @@ const PILLARS_DATA = [
   },
 ];
 
-const PILLAR_METER_VALUES: Record<string, number> = {
-  Environmental: 39,
-  Social: 66,
-  Governance: 80,
-  Cultural: 0,
-};
-
 export default function EsgPillarsV2({
-  eScore = 39,
-  sScore = 66,
-  gScore = 80,
-  cScore = 0,
+  eScore,
+  sScore,
+  gScore,
+  cScore,
   pillarBreakdown,
-  womenWorkforcePercent = 78,
+  womenWorkforcePercent,
 }: EsgPillarsV2Props) {
-  const scores: Record<string, number> = {
+  const scores: Record<string, number | null> = {
     Environmental: eScore,
     Social: sScore,
     Governance: gScore,
@@ -70,10 +65,10 @@ export default function EsgPillarsV2({
   };
 
   // Determine highest scoring pillar for D3 insight
-  let highestPillarName = "Governance";
+  let highestPillarName: string | null = null;
   let highestScoreVal = 0;
   Object.entries(scores).forEach(([name, val]) => {
-    if (val > highestScoreVal) {
+    if (val !== null && val > highestScoreVal) {
       highestScoreVal = val;
       highestPillarName = name;
     }
@@ -100,11 +95,10 @@ export default function EsgPillarsV2({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
         {PILLARS_DATA.map((p, idx) => {
           const isCultural = p.key === "C";
-          const score = scores[p.label] ?? 0;
-          const band = getBandLabel(score, isCultural);
-          const breakdown = pillarBreakdown?.[p.label] ?? PILLAR_CRITERIA_BREAKDOWN[p.label];
+          const score = scores[p.label] ?? null;
+          const band = score === null ? NO_SCORE_BAND : getBandLabel(score, isCultural);
+          const breakdown = pillarBreakdown?.[p.label];
           const isHighest = p.label === highestPillarName;
-          const meterValue = PILLAR_METER_VALUES[p.label] ?? score;
 
           return (
             <motion.div
@@ -136,59 +130,40 @@ export default function EsgPillarsV2({
                 </div>
 
                 <div className="py-4 flex flex-col items-center justify-center">
-                  <PillarBreakdownHoverCard
-                    pillarLabel={p.label}
-                    pillarScore={breakdown?.pillarScore ?? Math.round(score)}
-                    criteria={breakdown?.criteria ?? []}
-                    color={score >= 80 ? "#738678" : score >= 70 ? "#6F848F" : "#7A3F1E"}
-                  >
-                    <div className="cursor-pointer transition-transform duration-200 hover:scale-[1.02]">
-                      <RadialGauge
-                        value={score}
-                        size={176}
-                        strokeWidth={12}
-                        pillarKey={p.key}
-                      />
+                  {score === null ? (
+                    <div className="h-[176px] flex items-center justify-center">
+                      <NoData />
                     </div>
-                  </PillarBreakdownHoverCard>
-
-                  {/*                   
-                  <div className="w-full max-w-[200px] mt-5" aria-hidden="true" data-value={meterValue}>
-                    <div className="flex items-center gap-1 h-1.5 w-full rounded-full bg-black/5 dark:bg-white/10 p-0.5 relative">
-                      <div className="h-full w-[40%] bg-[#7A3F1E]/40 rounded-l-full" />
-                      <div className="h-full w-[15%] bg-[#6F8391]/40" />
-                      <div className="h-full w-[15%] bg-[#6E8471]/40" />
-                      <div className="h-full w-[15%] bg-[#7D3F1E]/40" />
-                      <div className="h-full w-[15%] bg-[#55705A]/40 rounded-r-full" />
-
-                      <div
-                        className="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#7D3F1E] dark:bg-[#E07A57] border-2 border-white dark:border-[#20242B] shadow-xs"
-                        style={{ left: `${meterValue}%` }}
-                      />
-                    </div>
-
-                    <div className="flex justify-between text-[10px] text-[#6F6A61] dark:text-[#9A948A] mt-1 font-mono">
-                      <span>0</span>
-                      <span>40</span>
-                      <span>55</span>
-                      <span>70</span>
-                      <span>85</span>
-                      <span>100</span>
-                    </div>
-                  </div>*/}
+                  ) : (
+                    <PillarBreakdownHoverCard
+                      pillarLabel={p.label}
+                      pillarScore={breakdown?.pillarScore ?? Math.round(score)}
+                      criteria={breakdown?.criteria ?? []}
+                      color={score >= 80 ? "#738678" : score >= 70 ? "#6F848F" : "#7A3F1E"}
+                    >
+                      <div className="cursor-pointer transition-transform duration-200 hover:scale-[1.02]">
+                        <RadialGauge
+                          value={score}
+                          size={176}
+                          strokeWidth={12}
+                          pillarKey={p.key}
+                        />
+                      </div>
+                    </PillarBreakdownHoverCard>
+                  )}
                 </div>
 
                 {/* Description & D3 Derived Sentences */}
                 <div className="space-y-1.5 pt-2 text-xs lg:text-[13px] text-[#5B564E] dark:text-[#C2BCB0] font-normal leading-relaxed">
                   <p>{p.def}</p>
 
-                  {p.label === "Social" && (
+                  {p.label === "Social" && womenWorkforcePercent !== null && (
                     <p className="text-[#55705A] dark:text-[#9DB4A0] font-medium">
                       Women make up {womenWorkforcePercent}% of partner workforces.
                     </p>
                   )}
 
-                  {isHighest && (
+                  {isHighest && score !== null && (
                     <p className="text-[#7D3F1E] dark:text-[#E07A57] font-medium">
                       Your strongest pillar ({score.toFixed(1)}).
                     </p>

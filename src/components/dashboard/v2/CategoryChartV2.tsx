@@ -12,7 +12,7 @@ import {
   Cell,
 } from "recharts";
 import { CalendarX } from "lucide-react";
-import type { CategorySpend, ProductSpendItem } from "@/lib/mock-data";
+import type { CategorySpend, ProductSpendItem } from "@/lib/dashboard-types";
 import { useDateRange } from "@/context/DateRangeContext";
 
 export interface OrderRegisterItem {
@@ -41,339 +41,6 @@ const BRAND_CHART_COLORS = [
   "#6F8391", // Slate Mist
   "#D4C5A9", // Muted Champagne Gold
   "#1C1917", // Deep Espresso
-];
-
-const DEFAULT_CATEGORY_ESG: Record<string, { E: number; S: number; G: number }> = {
-  "Bathroom Amenities": { E: 32, S: 64, G: 82 },
-  "Amenity Accessories": { E: 25, S: 59, G: 77 },
-  "Disposables": { E: 46, S: 68, G: 78 },
-  "Packaging": { E: 46, S: 68, G: 78 },
-  "Spa & Wellness": { E: 40, S: 62, G: 74 },
-  "Organic Toiletries": { E: 75, S: 80, G: 70 },
-  "Artisan Ceramics": { E: 65, S: 70, G: 68 },
-  "Handmade Soap": { E: 72, S: 76, G: 74 },
-  "Eco-Packaging": { E: 68, S: 65, G: 62 },
-};
-
-const DEFAULT_CATEGORIES = [
-  { category_name: "Bathroom Amenities", total_spend: 268000, total_orders: 1300, E: 32, S: 64, G: 82 },
-  { category_name: "Amenity Accessories", total_spend: 33250, total_orders: 350, E: 25, S: 59, G: 77 },
-  { category_name: "Disposables", total_spend: 7500, total_orders: 5000, E: 46, S: 68, G: 78 },
-  { category_name: "Packaging", total_spend: 4400, total_orders: 2000, E: 46, S: 68, G: 78 },
-];
-
-/**
- * Historical order register seed data covering verified products with chronological timestamps
- * in DD/MM/YYYY format and real CO2 reduction percentages.
- * Synchronized with CLIENT_ORDERS_LIST:
- * - #1: 18/01/2026 Kheoni Wooden Comb ₹26,000
- * - #2: 02/02/2026 UKHI Straws ₹33,450 & Bags ₹15,000
- * - #3: 14/03/2026 UKHI Straws ₹66,000 & Bags ₹30,000
- * - #4: 28/04/2026 Bare Necessities Conditioner ₹64,200
- * - #5: 12/05/2026 Bare Necessities Liquid Soap ₹78,500 ($946)
- */
-export const DEFAULT_ORDER_REGISTER: OrderRegisterItem[] = [
-  // 1. Liquid Soap (Fresh Lime Shower Gel)
-  {
-    order_id: "ORD-001-A",
-    sku_id: "SKU-001",
-    product_name_auto: "Liquid Soap (Fresh Lime Shower Gel)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "12/01/2026",
-    order_value_inr_auto: 98000,
-    co2_reduction_pct: 88.5,
-  },
-  {
-    order_id: "ORD-001-B",
-    sku_id: "SKU-001",
-    product_name_auto: "Liquid Soap (Fresh Lime Shower Gel)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "05/02/2026",
-    order_value_inr_auto: 124000,
-    co2_reduction_pct: 91.2,
-  },
-  {
-    order_id: "ORD-001",
-    sku_id: "SKU-001",
-    product_name_auto: "Liquid Soap (Fresh Lime Shower Gel)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "01/03/2026",
-    order_value_inr_auto: 148000,
-    co2_reduction_pct: 95.6,
-  },
-  {
-    order_id: "ORD-001-C",
-    sku_id: "SKU-001",
-    product_name_auto: "Liquid Soap (Fresh Lime Shower Gel)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "25/03/2026",
-    order_value_inr_auto: 165000,
-    co2_reduction_pct: 96.4,
-  },
-  {
-    order_id: "ORD-005",
-    sku_id: "SKU-001",
-    product_name_auto: "Liquid Soap (Fresh Lime Shower Gel)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "12/05/2026",
-    order_value_inr_auto: 78500,
-    co2_reduction_pct: 95.8,
-  },
-
-  // 2. Liquid Conditioner (Jojoba Aloevera)
-  {
-    order_id: "ORD-004-A",
-    sku_id: "SKU-003",
-    product_name_auto: "Liquid Conditioner (Jojoba Aloevera)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "15/01/2026",
-    order_value_inr_auto: 75000,
-    co2_reduction_pct: 21.0,
-  },
-  {
-    order_id: "ORD-004-B",
-    sku_id: "SKU-003",
-    product_name_auto: "Liquid Conditioner (Jojoba Aloevera)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "18/02/2026",
-    order_value_inr_auto: 92000,
-    co2_reduction_pct: 23.5,
-  },
-  {
-    order_id: "ORD-004-C",
-    sku_id: "SKU-003",
-    product_name_auto: "Liquid Conditioner (Jojoba Aloevera)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "12/03/2026",
-    order_value_inr_auto: 105000,
-    co2_reduction_pct: 24.8,
-  },
-  {
-    order_id: "ORD-004",
-    sku_id: "SKU-003",
-    product_name_auto: "Liquid Conditioner (Jojoba Aloevera)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "10/04/2026",
-    order_value_inr_auto: 120000,
-    co2_reduction_pct: 25.8,
-  },
-  {
-    order_id: "ORD-004-X",
-    sku_id: "SKU-003",
-    product_name_auto: "Liquid Conditioner (Jojoba Aloevera)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "28/04/2026",
-    order_value_inr_auto: 64200,
-    co2_reduction_pct: 26.5,
-  },
-
-  // 3. Handcrafted Wooden Comb
-  {
-    order_id: "ORD-004-D",
-    sku_id: "SKU-012",
-    product_name_auto: "Handcrafted Wooden Comb",
-    category_auto: "Amenity Accessories",
-    enterprise_name_auto: "Kheoni Ventures Pvt Ltd",
-    order_date: "10/01/2026",
-    order_value_inr_auto: 18000,
-    co2_reduction_pct: 35.0,
-  },
-  {
-    order_id: "ORD-001-KHEONI",
-    sku_id: "SKU-012",
-    product_name_auto: "Handcrafted Wooden Comb",
-    category_auto: "Amenity Accessories",
-    enterprise_name_auto: "Kheoni Ventures Pvt Ltd",
-    order_date: "18/01/2026",
-    order_value_inr_auto: 26000,
-    co2_reduction_pct: 37.0,
-  },
-  {
-    order_id: "ORD-004-E",
-    sku_id: "SKU-012",
-    product_name_auto: "Handcrafted Wooden Comb",
-    category_auto: "Amenity Accessories",
-    enterprise_name_auto: "Kheoni Ventures Pvt Ltd",
-    order_date: "14/02/2026",
-    order_value_inr_auto: 24500,
-    co2_reduction_pct: 38.2,
-  },
-  {
-    order_id: "ORD-004-F",
-    sku_id: "SKU-012",
-    product_name_auto: "Handcrafted Wooden Comb",
-    category_auto: "Amenity Accessories",
-    enterprise_name_auto: "Kheoni Ventures Pvt Ltd",
-    order_date: "16/03/2026",
-    order_value_inr_auto: 29000,
-    co2_reduction_pct: 40.5,
-  },
-  {
-    order_id: "ORD-004-COMB",
-    sku_id: "SKU-012",
-    product_name_auto: "Handcrafted Wooden Comb",
-    category_auto: "Amenity Accessories",
-    enterprise_name_auto: "Kheoni Ventures Pvt Ltd",
-    order_date: "10/04/2026",
-    order_value_inr_auto: 33250,
-    co2_reduction_pct: 42.0,
-  },
-
-  // 4. Drinking Straws
-  {
-    order_id: "ORD-001-D",
-    sku_id: "SKU-005",
-    product_name_auto: "Drinking Straws",
-    category_auto: "Disposables",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "08/01/2026",
-    order_value_inr_auto: 4200,
-    co2_reduction_pct: 18.0,
-  },
-  {
-    order_id: "ORD-002-UKHI-STRAWS",
-    sku_id: "SKU-005",
-    product_name_auto: "Drinking Straws",
-    category_auto: "Disposables",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "02/02/2026",
-    order_value_inr_auto: 33450,
-    co2_reduction_pct: 22.0,
-  },
-  {
-    order_id: "ORD-001-STRAWS",
-    sku_id: "SKU-005",
-    product_name_auto: "Drinking Straws",
-    category_auto: "Disposables",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "01/03/2026",
-    order_value_inr_auto: 7500,
-    co2_reduction_pct: 24.5,
-  },
-  {
-    order_id: "ORD-003-UKHI-STRAWS",
-    sku_id: "SKU-005",
-    product_name_auto: "Drinking Straws",
-    category_auto: "Disposables",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "14/03/2026",
-    order_value_inr_auto: 66000,
-    co2_reduction_pct: 25.0,
-  },
-  {
-    order_id: "ORD-001-F",
-    sku_id: "SKU-005",
-    product_name_auto: "Drinking Straws",
-    category_auto: "Disposables",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "05/04/2026",
-    order_value_inr_auto: 8400,
-    co2_reduction_pct: 26.2,
-  },
-
-  // 5. Garbage Bags (Flat)
-  {
-    order_id: "ORD-001-G",
-    sku_id: "SKU-007",
-    product_name_auto: "Garbage Bags (Flat)",
-    category_auto: "Packaging",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "14/01/2026",
-    order_value_inr_auto: 2800,
-    co2_reduction_pct: 19.5,
-  },
-  {
-    order_id: "ORD-002-UKHI-BAGS",
-    sku_id: "SKU-007",
-    product_name_auto: "Garbage Bags (Flat)",
-    category_auto: "Packaging",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "02/02/2026",
-    order_value_inr_auto: 15000,
-    co2_reduction_pct: 21.0,
-  },
-  {
-    order_id: "ORD-001-H",
-    sku_id: "SKU-007",
-    product_name_auto: "Garbage Bags (Flat)",
-    category_auto: "Packaging",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "12/02/2026",
-    order_value_inr_auto: 3600,
-    co2_reduction_pct: 22.0,
-  },
-  {
-    order_id: "ORD-001-BAGS",
-    sku_id: "SKU-007",
-    product_name_auto: "Garbage Bags (Flat)",
-    category_auto: "Packaging",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "01/03/2026",
-    order_value_inr_auto: 4400,
-    co2_reduction_pct: 24.5,
-  },
-  {
-    order_id: "ORD-003-UKHI-BAGS",
-    sku_id: "SKU-007",
-    product_name_auto: "Garbage Bags (Flat)",
-    category_auto: "Packaging",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "14/03/2026",
-    order_value_inr_auto: 30000,
-    co2_reduction_pct: 24.5,
-  },
-  {
-    order_id: "ORD-001-I",
-    sku_id: "SKU-007",
-    product_name_auto: "Garbage Bags (Flat)",
-    category_auto: "Packaging",
-    enterprise_name_auto: "UKHI India Private Limited",
-    order_date: "08/04/2026",
-    order_value_inr_auto: 5100,
-    co2_reduction_pct: 25.8,
-  },
-
-  // 6. Liquid Shampoo (Amla Shikakai)
-  {
-    order_id: "ORD-002-A",
-    sku_id: "SKU-002",
-    product_name_auto: "Liquid Shampoo (Amla Shikakai)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "10/01/2026",
-    order_value_inr_auto: 85000,
-    co2_reduction_pct: 82.0,
-  },
-  {
-    order_id: "ORD-002-B",
-    sku_id: "SKU-002",
-    product_name_auto: "Liquid Shampoo (Amla Shikakai)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "12/02/2026",
-    order_value_inr_auto: 108000,
-    co2_reduction_pct: 86.5,
-  },
-  {
-    order_id: "ORD-002",
-    sku_id: "SKU-002",
-    product_name_auto: "Liquid Shampoo (Amla Shikakai)",
-    category_auto: "Bathroom Amenities",
-    enterprise_name_auto: "Bare Necessities Zero Waste Solutions Pvt. Ltd.",
-    order_date: "15/03/2026",
-    order_value_inr_auto: 126000,
-    co2_reduction_pct: 90.0,
-  },
 ];
 
 /**
@@ -464,9 +131,7 @@ export default function CategoryChartV2({
     const rawList =
       categorySpend && categorySpend.length > 0
         ? categorySpend
-        : data && data.length > 0
-          ? data
-          : DEFAULT_CATEGORIES;
+        : data ?? [];
 
     return rawList.map((cat: any, idx: number) => {
       const name: string =
@@ -477,16 +142,9 @@ export default function CategoryChartV2({
       const orders: number = Number(
         cat.total_orders ?? cat.totalOrders ?? cat.total_units_auto ?? 0
       );
-      const fallbackEsg = DEFAULT_CATEGORY_ESG[name] || { E: 65, S: 70, G: 75 };
-      const E: number = Number(
-        cat.E ?? cat.eScore ?? cat.e_score ?? cat.e_pillar_score ?? fallbackEsg.E
-      );
-      const S: number = Number(
-        cat.S ?? cat.sScore ?? cat.s_score ?? cat.s_pillar_score ?? fallbackEsg.S
-      );
-      const G: number = Number(
-        cat.G ?? cat.gScore ?? cat.g_score ?? cat.g_pillar_score ?? fallbackEsg.G
-      );
+      const E: number = Number(cat.E ?? cat.eScore ?? cat.e_score ?? cat.e_pillar_score ?? 0);
+      const S: number = Number(cat.S ?? cat.sScore ?? cat.s_score ?? cat.s_pillar_score ?? 0);
+      const G: number = Number(cat.G ?? cat.gScore ?? cat.g_score ?? cat.g_pillar_score ?? 0);
 
       return {
         category_name: name,
@@ -506,24 +164,8 @@ export default function CategoryChartV2({
     return categories.reduce((sum, c) => sum + c.total_spend, 0);
   }, [categories]);
 
-  // Combine live orderRegister prop with default order_register records
-  const allOrderRegisterData = useMemo<OrderRegisterItem[]>(() => {
-    if (orderRegister && orderRegister.length > 0) {
-      const combined = [...orderRegister];
-      DEFAULT_ORDER_REGISTER.forEach((defRow) => {
-        const exists = orderRegister.some(
-          (r) =>
-            (r.sku_id === defRow.sku_id || r.product_name_auto === defRow.product_name_auto) &&
-            r.order_date === defRow.order_date
-        );
-        if (!exists) {
-          combined.push(defRow);
-        }
-      });
-      return combined;
-    }
-    return DEFAULT_ORDER_REGISTER;
-  }, [orderRegister]);
+  // Real order_register rows only
+  const allOrderRegisterData = useMemo<OrderRegisterItem[]>(() => orderRegister ?? [], [orderRegister]);
 
   // Populate unique products dynamically from current data context
   const productOptions = useMemo(() => {

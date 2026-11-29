@@ -12,8 +12,8 @@ import FooterDisclaimerV2 from "@/components/dashboard/v2/FooterDisclaimerV2";
 import SuppliersHeroV2 from "./SuppliersHeroV2";
 import SuppliersKpiV2 from "./SuppliersKpiV2";
 import SupplierCardV2 from "./SupplierCardV2";
-import type { DashboardData, SupplierConfidenceData } from "@/lib/mock-data";
-import { SUPPLIER_CONFIDENCE_CHECKLISTS, getClientLogoFallback } from "@/lib/mock-data";
+import type { DashboardData, SupplierConfidenceData } from "@/lib/dashboard-types";
+import { getClientLogoFallback } from "@/lib/dashboard-types";
 import { classifyScoreBand, SCORE_BAND_COLORS, type ScoreBandName } from "@/lib/portfolioCalc";
 
 const RealPartnerMapView = dynamic(
@@ -388,11 +388,13 @@ function StatusDropdown({
 export default function ClientSuppliersV2({
   suppliersData = [],
   liveConfidenceData = {},
-  clientName = "The Astor Dubai",
-  industry = "Luxury Hospitality",
+  clientName: clientNameProp,
+  industry: industryProp,
   logoPath,
   dashboardData,
 }: ClientSuppliersV2Props) {
+  const clientName = clientNameProp || dashboardData?.client?.clientName || "";
+  const industry = industryProp || dashboardData?.client?.industry || "";
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [currentPage, setCurrentPage] = useState(0);
   const [cardsPerPage, setCardsPerPage] = useState(2);
@@ -463,9 +465,7 @@ export default function ClientSuppliersV2({
   const allStates = useMemo(() => {
     const states = new Set<string>();
     suppliersData.forEach((s) => {
-      const name = (s.enterprise_name || s.enterpriseName || s.name || "").toLowerCase();
-      const st = s.state || (name.includes("ukhi") ? "Haryana" : name.includes("bare") ? "Karnataka" : name.includes("kheoni") ? "Madhya Pradesh" : "");
-      if (st) states.add(st);
+      if (s.state) states.add(s.state);
     });
     return Array.from(states).sort();
   }, [suppliersData]);
@@ -478,7 +478,7 @@ export default function ClientSuppliersV2({
   const bandOptions = useMemo(() => {
     return BAND_OPTIONS.map((band) => {
       const count = suppliersData.filter((s) => {
-        const score = s.final_varna_score ?? s.varnaScore ?? 72;
+        const score = s.final_varna_score ?? s.varnaScore ?? 0;
         return getVarnaBand(score) === band;
       }).length;
       return {
@@ -492,11 +492,7 @@ export default function ClientSuppliersV2({
 
   const stateOptions = useMemo(() => {
     return allStates.map((st) => {
-      const count = suppliersData.filter((s) => {
-        const name = (s.enterprise_name || s.enterpriseName || s.name || "").toLowerCase();
-        const stateName = s.state || (name.includes("ukhi") ? "Haryana" : name.includes("bare") ? "Karnataka" : "Madhya Pradesh");
-        return stateName === st;
-      }).length;
+      const count = suppliersData.filter((s) => s.state === st).length;
       return {
         id: st,
         label: st,
@@ -519,24 +515,20 @@ export default function ClientSuppliersV2({
     // Apply band filter
     if (filterBand.length > 0) {
       result = result.filter((s) => {
-        const score = s.final_varna_score ?? s.varnaScore ?? 72;
+        const score = s.final_varna_score ?? s.varnaScore ?? 0;
         return filterBand.includes(getVarnaBand(score));
       });
     }
 
     // Apply state filter
     if (filterState.length > 0) {
-      result = result.filter((s) => {
-        const name = (s.enterprise_name || s.enterpriseName || s.name || "").toLowerCase();
-        const st = s.state || (name.includes("ukhi") ? "Haryana" : name.includes("bare") ? "Karnataka" : "Madhya Pradesh");
-        return filterState.includes(st);
-      });
+      result = result.filter((s) => Boolean(s.state) && filterState.includes(s.state));
     }
 
     // Apply sort
     result.sort((a, b) => {
-      const aScore = a.final_varna_score ?? a.varnaScore ?? 72;
-      const bScore = b.final_varna_score ?? b.varnaScore ?? 72;
+      const aScore = a.final_varna_score ?? a.varnaScore ?? 0;
+      const bScore = b.final_varna_score ?? b.varnaScore ?? 0;
       const aSpend = a.totalSpend ?? a.spend ?? 0;
       const bSpend = b.totalSpend ?? b.spend ?? 0;
       const aName = (a.enterprise_name || a.enterpriseName || a.name || "").toLowerCase();
@@ -627,25 +619,23 @@ export default function ClientSuppliersV2({
   const canScrollPrev = currentPage > 0;
   const canScrollNext = currentPage < totalPages - 1;
 
-  const summaryScore = dashboardData?.summary?.avgVarnaScore ?? 67.6;
-  const summaryEScore = dashboardData?.summary?.avgEScore ?? 34.5;
-  const summarySScore = dashboardData?.summary?.avgSScore ?? 63.5;
-  const summaryGScore = dashboardData?.summary?.avgGScore ?? 80.0;
-  const summaryCScore = dashboardData?.summary?.avgCScore ?? 0;
-  const summaryTotalSpend = dashboardData?.summary?.totalSpend != null
-    ? Math.round(dashboardData.summary.totalSpend / 83)
-    : 3773;
-  const summaryTotalOrders = dashboardData?.summary?.totalOrders ?? 5;
-  const summaryTotalSuppliers = dashboardData?.summary?.totalSuppliers ?? suppliersData.length;
+  const summary = dashboardData?.summary;
+  const summaryScore = summary?.avgVarnaScore ?? null;
+  const summaryTotalSpend = summary?.totalSpend != null ? Math.round(summary.totalSpend / 83) : null;
+  const summaryTotalOrders = summary?.totalOrders ?? null;
+  const summaryTotalSuppliers = summary?.totalSuppliers ?? suppliersData.length;
 
-  const varnaScoreData = {
-    score: summaryScore,
-    eScore: summaryEScore,
-    sScore: summarySScore,
-    gScore: summaryGScore,
-    cScore: summaryCScore,
-    supplierName: "Simple arithmetic average across your active purchasing partners",
-  };
+  const varnaScoreData =
+    summaryScore !== null
+      ? {
+          score: summaryScore,
+          eScore: summary?.avgEScore ?? 0,
+          sScore: summary?.avgSScore ?? 0,
+          gScore: summary?.avgGScore ?? 0,
+          cScore: summary?.avgCScore ?? 0,
+          supplierName: "Simple arithmetic average across your active purchasing partners",
+        }
+      : null;
 
   return (
     <div className="client-suppliers-v2 w-full max-w-[1760px] mx-auto space-y-6 pb-32">
@@ -819,37 +809,20 @@ export default function ClientSuppliersV2({
             >
               {processedSuppliers.map((supplier) => {
                 const name = supplier.enterprise_name || supplier.enterpriseName || supplier.name || "";
-                const isUKHI = name.toLowerCase().includes("ukhi");
-                const isBare = name.toLowerCase().includes("bare");
-                const isKheoni = name.toLowerCase().includes("kheoni");
-                const confidenceEntry =
-                  (liveConfidenceData && liveConfidenceData[name]) ||
-                  SUPPLIER_CONFIDENCE_CHECKLISTS[name] ||
-                  (isUKHI ? SUPPLIER_CONFIDENCE_CHECKLISTS["UKHI India Private Limited"] : null);
-                const confidencePct = confidenceEntry?.score ?? supplier.confidence_pct ?? (isUKHI ? 63 : isBare ? 47 : isKheoni ? 24 : 50);
-                const isVerified = confidencePct >= 60;
-                const location = isBare
-                  ? "Bengaluru, Karnataka"
-                  : isUKHI
-                  ? "Faridabad, Haryana"
-                  : isKheoni
-                  ? "Indore, Madhya Pradesh"
-                  : supplier.city && supplier.state
-                  ? `${supplier.city}, ${supplier.state}`
-                  : supplier.city || supplier.state || "Bengaluru, Karnataka";
-                const legalName = isBare
-                  ? "Bare Necessities Zero Waste Solutions Pvt. Ltd."
-                  : isUKHI
-                  ? "UKHI India Private Limited"
-                  : isKheoni
-                  ? "Kheoni Ventures Pvt Ltd"
-                  : supplier.legal_name || supplier.legalName || name;
+                const confidenceEntry = (liveConfidenceData && liveConfidenceData[name]) || null;
+                const confidencePct: number | undefined = confidenceEntry?.score ?? supplier.confidence_pct ?? undefined;
+                const isVerified = confidencePct !== undefined && confidencePct >= 60;
+                const location =
+                  supplier.city && supplier.state
+                    ? `${supplier.city}, ${supplier.state}`
+                    : supplier.city || supplier.state || undefined;
+                const legalName = supplier.legal_name || supplier.legalName || name;
                 const enterpriseId = supplier.enterprise_id || supplier.enterpriseId || name;
                 const logoPath = supplier.logo_path || supplier.logoPath;
-                const varnaScore = supplier.final_varna_score ?? supplier.varnaScore ?? (isUKHI ? 56 : isBare ? 78 : 42);
-                const eScore = supplier.e_pillar_score ?? supplier.eScore ?? 60;
-                const sScore = supplier.s_pillar_score ?? supplier.sScore ?? 55;
-                const gScore = supplier.g_pillar_score ?? supplier.gScore ?? 50;
+                const varnaScore = supplier.final_varna_score ?? supplier.varnaScore ?? 0;
+                const eScore = supplier.e_pillar_score ?? supplier.eScore ?? 0;
+                const sScore = supplier.s_pillar_score ?? supplier.sScore ?? 0;
+                const gScore = supplier.g_pillar_score ?? supplier.gScore ?? 0;
                 const cScore = supplier.c_pillar_score ?? supplier.cScore ?? 0;
 
                 return (
@@ -870,8 +843,8 @@ export default function ClientSuppliersV2({
                       gScore={gScore}
                       cScore={cScore}
                       carbonScore={cScore}
-                      skuCount={supplier.skuCount ?? (isUKHI ? 4 : 2)}
-                      totalUnits={supplier.totalOrders ?? supplier.totalUnits ?? (isUKHI ? 2400 : 1200)}
+                      skuCount={supplier.skuCount ?? undefined}
+                      totalUnits={supplier.totalOrders ?? supplier.totalUnits ?? undefined}
                       confidenceScore={confidencePct}
                       confidenceColor={isVerified ? "#55705A" : "#7D3F1E"}
                       badges={supplier.badges || []}

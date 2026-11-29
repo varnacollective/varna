@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useMemo } from "react";
-import type { ClientOrderItem } from "@/lib/mock-data";
+import type { ClientOrderItem } from "@/lib/dashboard-types";
 import BrandLogo from "@/components/ui/BrandLogo";
 import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
@@ -11,7 +11,7 @@ interface AllOrdersTableV2Props {
   onSelectOrder: (order: ClientOrderItem) => void;
   activeFilter: "all" | "awaiting";
   onFilterChange: (filter: "all" | "awaiting") => void;
-  totalSpend: number;
+  totalSpend: number | null;
 }
 
 export default function AllOrdersTableV2({
@@ -135,7 +135,7 @@ export default function AllOrdersTableV2({
             {filteredOrders.length > 0 ? (
               filteredOrders.map((order, idx) => {
                 const isSelected = order.orderNumber === selectedOrderNumber;
-                const spendPct = Math.min(100, Math.round((order.orderValue / totalSpend) * 100));
+                const spendPct = totalSpend ? Math.min(100, Math.round((order.orderValue / totalSpend) * 100)) : 0;
 
                 const isAwaiting = order.evidenceStatus === "Awaiting certificate";
                 const isVerified = order.evidenceStatus === "Verified";
@@ -244,9 +244,11 @@ export default function AllOrdersTableV2({
       {/* Footer Summary Row */}
       <div className="pt-4 mt-auto border-t border-black/[0.07] dark:border-white/[0.08] flex items-center justify-between text-xs text-[#6F6A61] dark:text-[#9A948A] font-normal">
         <span>Showing {filteredOrders.length} of {orders.length} orders</span>
-        <div className="font-semibold text-[#1F1B16] dark:text-[#F3EFE7]">
-          Total <span className="font-semibold ml-1">$</span>{Math.round(totalSpend > 10000 ? totalSpend / 83 : totalSpend).toLocaleString("en-US")}
-        </div>
+        {totalSpend !== null && (
+          <div className="font-semibold text-[#1F1B16] dark:text-[#F3EFE7]">
+            Total <span className="font-semibold ml-1">$</span>{Math.round(totalSpend / 83).toLocaleString("en-US")}
+          </div>
+        )}
       </div>
     </div>
   );

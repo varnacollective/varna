@@ -5,15 +5,16 @@ import { Building, ShoppingBag, Wallet, Award } from "lucide-react";
 import VarnaScoreHoverCard, { type VarnaScoreData } from "@/components/ui/VarnaScoreHoverCard";
 import AnimatedCounter from "@/components/ui/AnimatedCounter";
 import VarnaScoreBandScale, { PerformanceBandsLegend } from "@/components/ui/VarnaScoreBandScale";
+import NoData from "@/components/ui/NoData";
 
 interface SuppliersKpiV2Props {
   totalSuppliers: number;
   directoryCount?: number;
-  totalOrders: number;
-  totalSpend: number;
-  avgVarnaScore: number;
+  totalOrders: number | null;
+  totalSpend: number | null;
+  avgVarnaScore: number | null;
   supplierNames?: string[];
-  varnaScoreData: VarnaScoreData;
+  varnaScoreData: VarnaScoreData | null;
 }
 
 function getBandLabel(score: number): string {
@@ -25,15 +26,14 @@ function getBandLabel(score: number): string {
 }
 
 export default function SuppliersKpiV2({
-  totalSuppliers = 3,
-  directoryCount = 10,
-  totalOrders = 5,
-  totalSpend = 3773,
-  avgVarnaScore = 67.6,
-  supplierNames = ["Bare Necessities", "Kheoni Ventures", "UKHI India"],
+  totalSuppliers,
+  totalOrders,
+  totalSpend,
+  avgVarnaScore,
+  supplierNames = [],
   varnaScoreData,
 }: SuppliersKpiV2Props) {
-  const bandLabel = getBandLabel(avgVarnaScore);
+  const bandLabel = avgVarnaScore !== null ? getBandLabel(avgVarnaScore) : null;
 
   // D3 Derived Insight: Format list of supplier names cleanly using Intl.ListFormat
   let supplierNamesCaption = "Across verified artisanal partners";
@@ -120,7 +120,7 @@ export default function SuppliersKpiV2({
           </div>
 
           <div className="text-2xl font-light text-[#55705A] dark:text-[#9DB4A0] tracking-tight leading-none mt-1.5 tabular-nums">
-            <AnimatedCounter value={totalOrders} delay={0.25} />
+            {totalOrders !== null ? <AnimatedCounter value={totalOrders} delay={0.25} /> : <NoData />}
           </div>
         </motion.div>
       </div>
@@ -156,9 +156,13 @@ export default function SuppliersKpiV2({
             </div>
           </div>
 
-          <div className="text-2xl sm:text-[26px] font-light text-[#55705A] dark:text-[#9DB4A0] tracking-tight leading-none tabular-nums" aria-label={`Total spend $${Math.round(totalSpend).toLocaleString('en-US')}`}>
-            <AnimatedCounter value={Math.round(totalSpend)} prefix="$" delay={0.3} />
-          </div>
+          {totalSpend !== null ? (
+            <div className="text-2xl sm:text-[26px] font-light text-[#55705A] dark:text-[#9DB4A0] tracking-tight leading-none tabular-nums" aria-label={`Total spend $${Math.round(totalSpend).toLocaleString('en-US')}`}>
+              <AnimatedCounter value={Math.round(totalSpend)} prefix="$" delay={0.3} />
+            </div>
+          ) : (
+            <NoData />
+          )}
         </motion.div>
 
         {/* KPI 4: Sutra Verified Score */}
@@ -168,6 +172,12 @@ export default function SuppliersKpiV2({
           transition={{ duration: 0.45, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
           className="flex-1 flex flex-col min-h-0"
         >
+          {avgVarnaScore === null || !varnaScoreData ? (
+            <div className="bg-white dark:bg-[#20242B] border border-black/[0.07] dark:border-white/[0.08] py-3 px-4 rounded-[20px] flex items-center justify-between h-full">
+              <span className="text-lg font-bold text-gray-900 dark:text-white tracking-wide uppercase">Sutra Verified Score</span>
+              <NoData />
+            </div>
+          ) : (
           <VarnaScoreHoverCard {...varnaScoreData} className="h-full w-full flex flex-col">
             <div
               className="
@@ -216,6 +226,7 @@ export default function SuppliersKpiV2({
               </div>
             </div>
           </VarnaScoreHoverCard>
+          )}
         </motion.div>
       </div>
     </div>

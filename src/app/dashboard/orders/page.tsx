@@ -3,8 +3,8 @@ import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import OrdersClient from "./OrdersClient";
-import type { DashboardData } from "@/lib/mock-data";
-import { resolveHotelProperty } from "@/lib/properties-data";
+import type { DashboardData } from "@/lib/dashboard-types";
+import { summaryTotals, toNumberOrNull } from "@/lib/dashboard-values";
 
 interface PageProps {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -28,7 +28,6 @@ export default async function OrdersServerPage({ searchParams }: PageProps) {
 
   const clientId = await allowedClientId(session, queryClientId);
 
-  const fallbackHotel = resolveHotelProperty(clientId);
   const supabase = await createClient();
 
   try {
@@ -44,37 +43,27 @@ export default async function OrdersServerPage({ searchParams }: PageProps) {
       .eq("client_id", clientId)
       .maybeSingle();
 
-    const resolvedClientName = clientData?.client_name || fallbackHotel.clientName || session?.clientName || "The Astor Dubai";
+    const resolvedClientName = clientData?.client_name || session?.clientName || clientId;
 
     const dashboardData: DashboardData = {
       client: {
         clientId,
         clientName: resolvedClientName,
-        industry: clientData?.industry || fallbackHotel.propertyType || "Hospitality",
-        city: clientData?.city || fallbackHotel.city || "Dubai",
-        state: clientData?.state || fallbackHotel.country || "UAE",
-        onboardingDate: clientData?.onboarding_date || "2024-01-01",
-        status: clientData?.status || "Active",
+        industry: clientData?.industry || undefined,
+        city: clientData?.city || undefined,
+        state: clientData?.state || undefined,
+        onboardingDate: clientData?.onboarding_date || undefined,
+        status: clientData?.status || undefined,
         logoPath: clientData?.logo_path || undefined,
       },
       summary: {
         clientId,
         clientName: resolvedClientName,
-        totalSpend: summaryData?.total_spend_inr_auto ?? fallbackHotel.totalSpendInr,
-        totalOrders: summaryData?.total_orders_auto ?? fallbackHotel.totalOrders,
-        avgVarnaScore: summaryData?.avg_varna_score ?? fallbackHotel.varnaScore,
-        avgEScore: summaryData?.avg_e_score ?? fallbackHotel.eScore,
-        avgSScore: summaryData?.avg_s_score ?? fallbackHotel.sScore,
-        avgGScore: summaryData?.avg_g_score ?? fallbackHotel.gScore,
-        avgCScore: summaryData?.avg_c_score_craft_only ?? fallbackHotel.cScore,
-        totalCO2eAvoidedKg: summaryData?.total_co2e_avoided_kg_auto ?? fallbackHotel.co2eAvoidedKg,
-        totalArtisansSupported: summaryData?.total_artisans_supported ?? (fallbackHotel.activeSuppliers * 320),
-        womenWorkforcePercent: 78,
-        totalSuppliers: summaryData?.no_active_suppliers ?? fallbackHotel.activeSuppliers,
-        avgLeadTimeDays: 14,
-        pillarBreakdown: {} as any,
-        sdgImpact: [],
-      } as any,
+        ...summaryTotals(summaryData),
+        avgCScore: toNumberOrNull(summaryData?.avg_c_score_craft_only),
+        womenWorkforcePercent: null,
+        totalSuppliers: toNumberOrNull(summaryData?.no_active_suppliers) ?? 0,
+      },
       suppliers: [],
       categorySpend: [],
       tierDistribution: [],

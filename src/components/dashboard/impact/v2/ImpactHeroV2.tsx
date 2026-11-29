@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Calendar } from "lucide-react";
 import DateRangeFilter from "@/components/ui/DateRangeFilter";
 import ExportButton from "@/components/ExportButton";
-import type { DashboardData } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 
 interface ImpactHeroV2Props {
   dateRangeText?: string;

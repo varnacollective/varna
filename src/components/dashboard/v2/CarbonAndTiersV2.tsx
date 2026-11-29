@@ -11,11 +11,11 @@ import {
 } from "@/components/dashboard/impact/v2/SMESpendCard";
 
 interface CarbonAndTiersV2Props {
-  totalCO2eAvoidedKg: number;
+  totalCO2eAvoidedKg: number | null;
   totalSuppliers: number;
   tierDistribution: { tier: string; count: number; color: string }[];
   suppliers?: any[];
-  totalSpend?: number;
+  totalSpend?: number | null;
   carKmAvoided?: number;
   carEquivalent?: number;
 }
@@ -46,17 +46,17 @@ const TIER_CONFIG = [
 
 export default function CarbonAndTiersV2({
   totalCO2eAvoidedKg,
-  totalSuppliers = 3,
+  totalSuppliers,
   tierDistribution,
   suppliers = [],
-  totalSpend = 0,
+  totalSpend,
   carKmAvoided,
   carEquivalent,
 }: CarbonAndTiersV2Props) {
   const [tierViewMode, setTierViewMode] = useState<"count" | "spend">("count");
 
-  // Target CO2e user editable state with localStorage persistence
-  const [targetCo2Input, setTargetCo2Input] = useState<string>("2640");
+  // Target CO2e: set by the user (saved in this browser); empty until they enter one
+  const [targetCo2Input, setTargetCo2Input] = useState<string>("");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -76,29 +76,26 @@ export default function CarbonAndTiersV2({
   };
 
   const parsedTarget = Number(targetCo2Input);
-  const targetCO2e = !isNaN(parsedTarget) && parsedTarget > 0 ? parsedTarget : 2640;
+  const targetCO2e = !isNaN(parsedTarget) && parsedTarget > 0 ? parsedTarget : null;
 
   const smeData = useMemo(() => {
-    return computeSmeSpendData(suppliers, totalSpend);
+    return computeSmeSpendData(suppliers, totalSpend ?? 0);
   }, [suppliers, totalSpend]);
 
-  // Tree calculations
-  const treesEquivalent = Math.round(totalCO2eAvoidedKg / KG_PER_TREE); // 98 trees
-  const targetTrees = Math.ceil(targetCO2e / KG_PER_TREE);
+  // Tree calculations (null CO₂e = no data yet; the "> 0" checks below show the empty state)
+  const co2Kg = totalCO2eAvoidedKg ?? 0;
+  const treesEquivalent = Math.round(co2Kg / KG_PER_TREE);
+  const targetTrees = targetCO2e !== null ? Math.ceil(targetCO2e / KG_PER_TREE) : 0;
   const remainingTrees = Math.max(0, targetTrees - treesEquivalent);
-  const remainingKg = Math.max(0, targetCO2e - totalCO2eAvoidedKg);
-  const progressPercent = Math.min(100, Math.round((totalCO2eAvoidedKg / targetCO2e) * 100));
+  const remainingKg = targetCO2e !== null ? Math.max(0, targetCO2e - co2Kg) : 0;
+  const progressPercent = targetCO2e !== null ? Math.min(100, Math.round((co2Kg / targetCO2e) * 100)) : 0;
 
   // Car Equivalent calculation: check if Supabase has explicit value, otherwise derive using EPA factor
   const carYearsEquivalent =
     carEquivalent ??
-    (totalCO2eAvoidedKg > 0
-      ? Number((totalCO2eAvoidedKg / KG_CO2E_PER_PASSENGER_VEHICLE_YEAR).toFixed(2))
-      : 0);
+    (co2Kg > 0 ? Number((co2Kg / KG_CO2E_PER_PASSENGER_VEHICLE_YEAR).toFixed(2)) : 0);
 
-  const carKmsAvoided =
-    carKmAvoided ??
-    (totalCO2eAvoidedKg > 0 ? Math.round(totalCO2eAvoidedKg * KM_PER_KG_CO2E) : 0);
+  const carKmsAvoided = carKmAvoided ?? (co2Kg > 0 ? Math.round(co2Kg * KM_PER_KG_CO2E) : 0);
 
   // Fixed 120-pill matrix representing target ratio
   const TOTAL_GRID_NODES = 120;
@@ -183,9 +180,9 @@ export default function CarbonAndTiersV2({
                   <span className="text-[11px] uppercase tracking-[0.14em] font-medium text-[#8C827A] dark:text-[#9A948A] block">
                     CO₂e emissions avoided
                   </span>
-                  {totalCO2eAvoidedKg > 0 ? (
+                  {co2Kg > 0 ? (
                     <div className="text-2xl lg:text-3xl font-serif font-light text-[#1C1917] dark:text-[#F3EFE7] tracking-tight leading-none mt-1 tabular-nums">
-                      {totalCO2eAvoidedKg.toLocaleString("en-US")}{" "}
+                      {co2Kg.toLocaleString("en-US")}{" "}
                       <span className="text-xs font-sans font-normal uppercase text-[#8C827A] dark:text-[#9A948A]">
                         KG
                       </span>
@@ -213,7 +210,7 @@ export default function CarbonAndTiersV2({
                   <span className="text-[11px] uppercase tracking-[0.14em] font-medium text-[#8C827A] dark:text-[#9A948A] block">
                     Tree equivalent
                   </span>
-                  {totalCO2eAvoidedKg > 0 ? (
+                  {co2Kg > 0 ? (
                     <div className="text-2xl lg:text-3xl font-serif font-light text-[#1C1917] dark:text-[#F3EFE7] tracking-tight leading-none mt-1 tabular-nums">
                       {treesEquivalent}{" "}
                       <span className="text-xs font-sans font-normal text-[#8C827A] dark:text-[#9A948A]">
@@ -240,7 +237,7 @@ export default function CarbonAndTiersV2({
                   <span className="text-[11px] uppercase tracking-[0.14em] font-medium text-[#8C827A] dark:text-[#9A948A] block">
                     Car equivalent
                   </span>
-                  {totalCO2eAvoidedKg > 0 ? (
+                  {co2Kg > 0 ? (
                     <>
                       <div className="text-2xl lg:text-3xl font-serif font-light text-[#1C1917] dark:text-[#F3EFE7] tracking-tight leading-none mt-1 tabular-nums">
                         {carYearsEquivalent}{" "}
@@ -305,7 +302,7 @@ export default function CarbonAndTiersV2({
                   Progress to annual target
                 </span>
                 <div className="flex items-center gap-1.5 text-xs text-[#8C827A] dark:text-[#9A948A] font-normal mt-1.5 flex-wrap">
-                  <span>{totalCO2eAvoidedKg.toLocaleString("en-US")} of</span>
+                  <span>{co2Kg.toLocaleString("en-US")} of</span>
                   <div className="relative inline-flex items-center">
                     <input
                       type="number"
@@ -369,15 +366,21 @@ export default function CarbonAndTiersV2({
         {/* D5 Derived Insight Footer */}
         <div className="pt-3 border-t border-[#F0EDE6] dark:border-white/[0.08]">
           <div className="text-xs text-[#57534E] dark:text-[#C2BCB0] flex items-center justify-between flex-wrap gap-1">
-            <span className="font-medium text-[#9A4A2E] dark:text-[#E07A57]">
-              {remainingKg.toLocaleString("en-US")} kg CO₂e ({remainingTrees} trees) remaining to annual target
-            </span>
-            <span className="text-[#8C827A] dark:text-[#9A948A] tabular-nums">
-              {progressPercent}% of target achieved
-            </span>
+            {targetCO2e !== null ? (
+              <>
+                <span className="font-medium text-[#9A4A2E] dark:text-[#E07A57]">
+                  {remainingKg.toLocaleString("en-US")} kg CO₂e ({remainingTrees} trees) remaining to annual target
+                </span>
+                <span className="text-[#8C827A] dark:text-[#9A948A] tabular-nums">
+                  {progressPercent}% of target achieved
+                </span>
+              </>
+            ) : (
+              <span className="text-[#8C827A] dark:text-[#9A948A]">Enter an annual target above to track progress.</span>
+            )}
           </div>
           <p className="text-[10px] text-[#A8A29E] mt-1 leading-tight font-normal">
-            Estimated from circular procurement baseline · Partial coverage: 3 purchasing partners verified (remaining 7 directory partners pending full lifecycle LCA disclosures). EPA factor: 22 kg CO₂e/tree/yr.
+            Estimated from circular procurement baseline. EPA factor: 22 kg CO₂e/tree/yr.
           </p>
         </div>
       </motion.div>

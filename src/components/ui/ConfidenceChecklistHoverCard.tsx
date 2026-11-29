@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useSpring, useTransform } from "framer-motion";
 import { CheckCircle2, AlertTriangle, Minus, X, ShieldCheck } from "lucide-react";
-import type { ConfidenceChecklistItem, ConfidenceStatus } from "@/lib/mock-data";
+import type { ConfidenceChecklistItem, ConfidenceStatus } from "@/lib/dashboard-types";
 import { DRAWER_TRANSITION, STAGGER_FAST, EASE_SMOOTH } from "@/lib/motion";
 
 // ─── Canonical Varna 18-Point Framework ─────────────────────────────────────

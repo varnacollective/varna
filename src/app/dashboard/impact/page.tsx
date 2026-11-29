@@ -3,8 +3,8 @@ import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import ImpactClient from "./ImpactClient";
-import type { DashboardData } from "@/lib/mock-data";
-import { resolveHotelProperty } from "@/lib/properties-data";
+import type { DashboardData } from "@/lib/dashboard-types";
+import { summaryTotals } from "@/lib/dashboard-values";
 import { getAuthoritativePartnersForClient } from "@/lib/partners-service";
 
 interface PageProps {
@@ -29,7 +29,6 @@ export default async function ImpactServerPage({ searchParams }: PageProps) {
 
   const clientId = await allowedClientId(session, queryClientId);
 
-  const fallbackHotel = resolveHotelProperty(clientId);
   const supabase = await createClient();
 
   try {
@@ -62,7 +61,7 @@ export default async function ImpactServerPage({ searchParams }: PageProps) {
       gScore: p.g_pillar_score,
       cScore: p.c_pillar_score,
       totalSpend: p.totalSpend || 0,
-      totalOrders: p.totalOrders || 5,
+      totalOrders: p.totalOrders || 0,
       totalCo2eKg: p.totalCo2eKg || 0,
       co2eAvoidedKg: p.co2eAvoidedKg || 0,
       hasClientOrders: p.hasClientOrders,
@@ -70,41 +69,27 @@ export default async function ImpactServerPage({ searchParams }: PageProps) {
       activeStatus: p.active_status,
       city: p.city,
       state: p.state,
-      artisansEmployed: p.artisansEmployed || 30,
-      womenPercent: p.womenPercent || 70,
+      artisansEmployed: p.artisansEmployed || 0,
+      womenPercent: p.womenPercent || 0,
     }));
 
-    const resolvedClientName = clientData?.client_name || fallbackHotel.clientName || session?.clientName || "The Astor Dubai";
+    const resolvedClientName = clientData?.client_name || session?.clientName || clientId;
 
     const dashboardData: DashboardData = {
       client: {
         clientId,
         clientName: resolvedClientName,
-        industry: clientData?.property_type || fallbackHotel.propertyType || "Hospitality",
-        city: fallbackHotel.city || "Dubai",
-        state: fallbackHotel.country || "UAE",
-        onboardingDate: "2024-01-01",
-        status: "Active",
+        industry: clientData?.property_type || undefined,
         logoPath: clientData?.logo_path || undefined,
       },
       summary: {
         clientId,
         clientName: resolvedClientName,
-        totalSpend: summaryData?.total_spend_inr_auto ?? fallbackHotel.totalSpendInr,
-        totalOrders: summaryData?.total_orders_auto ?? fallbackHotel.totalOrders,
-        avgVarnaScore: summaryData?.avg_varna_score ?? fallbackHotel.varnaScore,
-        avgEScore: summaryData?.avg_e_score ?? fallbackHotel.eScore,
-        avgSScore: summaryData?.avg_s_score ?? fallbackHotel.sScore,
-        avgGScore: summaryData?.avg_g_score ?? fallbackHotel.gScore,
-        avgCScore: fallbackHotel.cScore,
-        totalCO2eAvoidedKg: summaryData?.total_co2e_avoided_kg_auto ?? fallbackHotel.co2eAvoidedKg,
-        totalArtisansSupported: summaryData?.total_artisans_supported ?? (totalPartners * 32),
+        ...summaryTotals(summaryData),
+        avgCScore: 0,
         womenWorkforcePercent: avgGenderPct,
         totalSuppliers: totalPartners,
-        avgLeadTimeDays: 14,
-        pillarBreakdown: {} as any,
-        sdgImpact: [],
-      } as any,
+      },
       suppliers: suppliersList as any,
       categorySpend: [],
       tierDistribution,
