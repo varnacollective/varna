@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import type { DashboardData, ClientOrderItem } from "@/lib/mock-data";
-import { CLIENT_ORDERS_LIST, getClientLogoFallback } from "@/lib/mock-data";
+import type { DashboardData, ClientOrderItem } from "@/lib/dashboard-types";
+import { getClientLogoFallback } from "@/lib/dashboard-types";
 import { useDateRange } from "@/context/DateRangeContext";
 import TopBarV2 from "@/components/dashboard/v2/TopBarV2";
 import OrdersHeroV2 from "./OrdersHeroV2";
@@ -11,6 +11,8 @@ import AllOrdersTableV2 from "./AllOrdersTableV2";
 import OrderDetailPanel from "./OrderDetailPanel";
 import FooterDisclaimerV2 from "./FooterDisclaimerV2";
 import { X } from "lucide-react";
+
+const NO_ORDERS: ClientOrderItem[] = [];
 
 interface ClientOrdersV2Props {
   dashboardData?: DashboardData | null;
@@ -22,13 +24,18 @@ export default function ClientOrdersV2({
   evidencePanel,
 }: ClientOrdersV2Props) {
   const { state: dateState } = useDateRange();
+  const isPeriodFiltered = Boolean(dateState.startDate || dateState.endDate);
+
+  // Order rows with evidence status and checklist aren't in the database yet, so the list is empty
+  // until that source is connected. Never fill it with sample orders.
+  const orders = NO_ORDERS;
 
   const filteredOrders = useMemo(() => {
-    if (!dateState.startDate && !dateState.endDate) return CLIENT_ORDERS_LIST;
+    if (!isPeriodFiltered) return orders;
     const start = dateState.startDate ? new Date(dateState.startDate + "T00:00:00") : null;
     const end = dateState.endDate ? new Date(dateState.endDate + "T23:59:59") : null;
 
-    return CLIENT_ORDERS_LIST.filter((order) => {
+    return orders.filter((order) => {
       if (!order.orderDate) return true;
       const orderDate = new Date(order.orderDate);
       if (isNaN(orderDate.getTime())) return true;
@@ -36,22 +43,29 @@ export default function ClientOrdersV2({
       if (end && orderDate > end) return false;
       return true;
     });
-  }, [dateState.startDate, dateState.endDate]);
+  }, [orders, isPeriodFiltered, dateState.startDate, dateState.endDate]);
 
-  const [selectedOrderNumber, setSelectedOrderNumber] = useState<string>("#5");
+  const [selectedOrderNumber, setSelectedOrderNumber] = useState<string>("");
   const [activeFilter, setActiveFilter] = useState<"all" | "awaiting">("all");
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
-  // Client info fallbacks
-  const clientName = dashboardData?.client?.clientName || "The Astor Dubai";
-  const industry = dashboardData?.client?.industry || "Hospitality";
+  // Client info (database values only)
+  const clientName = dashboardData?.client?.clientName || "";
+  const industry = dashboardData?.client?.industry || "";
   const logoPath = dashboardData?.client?.logoPath || getClientLogoFallback(clientName);
 
-  const totalOrders = filteredOrders.length;
-  const totalSpend = filteredOrders.reduce((acc, o) => acc + o.orderValue, 0);
-  const vettedSuppliersCount = new Set(filteredOrders.map(o => o.supplierName)).size;
-  const awaitingCount = filteredOrders.filter((o) => o.evidenceStatus === "Awaiting certificate").length;
+  // Totals: from the order rows when there are any, otherwise from the hotel summary
+  // (which can't be split by date, so a date filter shows "No data yet").
+  const summary = dashboardData?.summary;
+  const hasOrderRows = filteredOrders.length > 0;
+  const totalOrders = hasOrderRows ? filteredOrders.length : isPeriodFiltered ? null : summary?.totalOrders ?? null;
+  const totalSpend = hasOrderRows
+    ? filteredOrders.reduce((acc, o) => acc + o.orderValue, 0)
+    : isPeriodFiltered ? null : summary?.totalSpend ?? null;
+  const vettedSuppliersCount = hasOrderRows
+    ? new Set(filteredOrders.map((o) => o.supplierName)).size
+    : isPeriodFiltered ? null : summary?.totalSuppliers || null;
 
   // Keep selected order in sync when filtered orders change
   useEffect(() => {

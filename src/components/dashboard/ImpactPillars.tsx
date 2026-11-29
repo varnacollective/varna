@@ -3,16 +3,14 @@
 import RadialGauge from "@/components/ui/RadialGauge";
 import PillarTooltip from "@/components/ui/PillarTooltip";
 import PillarBreakdownHoverCard from "@/components/ui/PillarBreakdownHoverCard";
-import {
-  PILLAR_DEFINITIONS,
-  PILLAR_CRITERIA_BREAKDOWN,
-} from "@/lib/mock-data";
+import NoData from "@/components/ui/NoData";
+import { PILLAR_DEFINITIONS } from "@/lib/dashboard-types";
 
 interface ImpactPillarsProps {
-  eScore: number;
-  sScore: number;
-  gScore: number;
-  cScore?: number;
+  eScore: number | null;
+  sScore: number | null;
+  gScore: number | null;
+  cScore?: number | null;
   pillarBreakdown?: Record<string, any>;
   delay?: number;
   compact?: boolean;
@@ -40,11 +38,11 @@ export default function ImpactPillars({
   gapClassName,
   className,
 }: ImpactPillarsProps) {
-  const scores: Record<string, number> = {
+  const scores: Record<string, number | null> = {
     Environmental: eScore,
     Social: sScore,
     Governance: gScore,
-    Cultural: cScore ?? 0,
+    Cultural: cScore,
   };
 
   const effectiveGaugeSize = gaugeSize ?? (compact ? 126 : 124);
@@ -53,13 +51,18 @@ export default function ImpactPillars({
   return (
     <div className={`varna-pillars-container grid grid-cols-2 ${effectiveGap} w-full justify-items-center ${compact ? "py-1 max-w-[340px] mx-auto" : "py-2"} ${className || ""}`}>
       {PILLAR_CONFIG.map((pillar, idx) => {
-        const score = scores[pillar.label] ?? 0;
-        const breakdown = pillarBreakdown?.[pillar.label] ?? PILLAR_CRITERIA_BREAKDOWN[pillar.label];
+        const score = scores[pillar.label] ?? null;
+        const breakdown = pillarBreakdown?.[pillar.label];
         const definition = PILLAR_DEFINITIONS[pillar.label];
 
         return (
           <div key={pillar.key} className="flex flex-col items-center gap-2">
             {/* Radial Gauge: hover shows sub-pillar breakdown */}
+            {score === null ? (
+              <div className="flex items-center justify-center text-center" style={{ width: effectiveGaugeSize, height: effectiveGaugeSize }}>
+                <NoData className="text-xs" />
+              </div>
+            ) : (
             <PillarBreakdownHoverCard
               pillarLabel={pillar.label}
               pillarKey={pillar.key}
@@ -77,6 +80,7 @@ export default function ImpactPillars({
                 />
               </div>
             </PillarBreakdownHoverCard>
+            )}
 
             {/* Label: hover shows educational tooltip */}
             <PillarTooltip content={definition ?? pillar.label}>

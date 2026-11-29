@@ -2,21 +2,21 @@
 
 import { motion } from "framer-motion";
 import { ShoppingBag, Coins, Users } from "lucide-react";
+import NoData from "@/components/ui/NoData";
 
 interface OrdersKpiV2Props {
-  totalOrders?: number;
-  totalSpend?: number;
-  vettedSuppliersCount?: number;
-  awaitingCount?: number;
-  awaitingCaption?: string;
-  onSelectAwaitingFilter?: () => void;
+  totalOrders: number | null;
+  /** Spend in INR; shown in USD. */
+  totalSpend: number | null;
+  vettedSuppliersCount: number | null;
 }
 
 export default function OrdersKpiV2({
-  totalOrders = 5,
-  totalSpend = 313150,
-  vettedSuppliersCount = 2,
+  totalOrders,
+  totalSpend,
+  vettedSuppliersCount,
 }: OrdersKpiV2Props) {
+  const spendUsd = totalSpend !== null ? Math.round(totalSpend / 83).toLocaleString("en-US") : null;
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 items-stretch">
       {/* KPI 1: Total Orders */}
@@ -44,7 +44,7 @@ export default function OrdersKpiV2({
         </div>
 
         <div className="text-2xl lg:text-[32px] font-light text-[#1F1B16] dark:text-[#F3EFE7] tracking-tight leading-none mt-2 tabular-nums">
-          {totalOrders}
+          {totalOrders ?? <NoData />}
         </div>
       </motion.div>
 
@@ -72,11 +72,8 @@ export default function OrdersKpiV2({
           </div>
         </div>
 
-        <div
-          className="text-2xl lg:text-[32px] font-light text-[#55705A] dark:text-[#9DB4A0] tracking-tight leading-none mt-2 tabular-nums flex items-baseline gap-1"
-          aria-label={`Total spend $${Math.round(totalSpend > 10000 ? totalSpend / 83 : totalSpend).toLocaleString("en-US")}`}
-        >
-          <span>${Math.round(totalSpend > 10000 ? totalSpend / 83 : totalSpend).toLocaleString("en-US")}</span>
+        <div className="text-2xl lg:text-[32px] font-light text-[#55705A] dark:text-[#9DB4A0] tracking-tight leading-none mt-2 tabular-nums flex items-baseline gap-1">
+          {spendUsd !== null ? <span aria-label={`Total spend $${spendUsd}`}>${spendUsd}</span> : <NoData />}
         </div>
       </motion.div>
 
@@ -105,7 +102,7 @@ export default function OrdersKpiV2({
         </div>
 
         <div className="text-2xl lg:text-[32px] font-light text-[#1F1B16] dark:text-[#F3EFE7] tracking-tight leading-none mt-2 tabular-nums">
-          {vettedSuppliersCount}
+          {vettedSuppliersCount ?? <NoData />}
         </div>
       </motion.div>
     </div>

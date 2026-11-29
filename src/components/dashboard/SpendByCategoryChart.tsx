@@ -9,7 +9,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
-import type { CategorySpend, ProductSpendItem } from "@/lib/mock-data";
+import type { CategorySpend, ProductSpendItem } from "@/lib/dashboard-types";
 import { PieChart as PieIcon } from "lucide-react";
 
 interface SpendByCategoryChartProps {

@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import type { DashboardData } from "@/lib/mock-data";
-import { CLIENT_ORDERS_LIST } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 import { useDateRange } from "@/context/DateRangeContext";
 import TopBarV2 from "./TopBarV2";
 import WelcomeCardV2 from "./WelcomeCardV2";
@@ -20,118 +19,82 @@ export default function ClientOverviewV2({ data }: ClientOverviewV2Props) {
   const { state: dateState } = useDateRange();
   const { client, summary, categorySpend, products, tierDistribution, supplierImpactData } = data;
 
+  const isPeriodFiltered = Boolean(dateState.startDate || dateState.endDate);
+
+  // Real order rows (order_register) within the chosen period; null when no period is chosen.
   const filteredOrders = useMemo(() => {
-    if (!dateState.startDate && !dateState.endDate) return null;
+    if (!isPeriodFiltered) return null;
     const start = dateState.startDate ? new Date(dateState.startDate + "T00:00:00") : null;
     const end = dateState.endDate ? new Date(dateState.endDate + "T23:59:59") : null;
 
-    return CLIENT_ORDERS_LIST.filter((order) => {
-      if (!order.orderDate) return true;
-      const orderDate = new Date(order.orderDate);
-      if (isNaN(orderDate.getTime())) return true;
-      if (start && orderDate < start) return false;
-      if (end && orderDate > end) return false;
-      return true;
-    });
-  }, [dateState.startDate, dateState.endDate]);
+    return (data.orderRegister ?? [])
+      .map((row) => ({
+        orderDate: row.order_date ? new Date(row.order_date) : null,
+        orderValue: Number(row.order_value_inr_auto) || 0,
+        category: (row.category_auto as string | null) || null,
+      }))
+      .filter((order) => {
+        if (!order.orderDate || isNaN(order.orderDate.getTime())) return false;
+        if (start && order.orderDate < start) return false;
+        if (end && order.orderDate > end) return false;
+        return true;
+      });
+  }, [isPeriodFiltered, dateState.startDate, dateState.endDate, data.orderRegister]);
 
-  const isPeriodFiltered = Boolean(dateState.startDate || dateState.endDate);
   const currentTotalOrders = filteredOrders ? filteredOrders.length : summary.totalOrders;
-  const currentTotalSpend = filteredOrders ? filteredOrders.reduce((acc, o) => acc + o.orderValue, 0) : summary.totalSpend;
+  const currentTotalSpend = filteredOrders
+    ? filteredOrders.reduce((acc, o) => acc + o.orderValue, 0)
+    : summary.totalSpend;
 
-  // Dynamic Category Spend based on filtered period orders
+  // Category spend for the period, grouped from the real order rows
   const currentCategorySpend = useMemo(() => {
-    if (!isPeriodFiltered) return categorySpend;
-    if (filteredOrders && filteredOrders.length === 0) {
-      return categorySpend.map((c) => ({
-        ...c,
-        totalSpend: 0,
-        total_spend: 0,
-        totalOrders: 0,
-        percentage: 0,
-      }));
-    }
-
-    // Map each filtered order to its corresponding category spend
-    const spendByCategory: Record<string, { spend: number; orders: number }> = {
-      "Bathroom Amenities": { spend: 0, orders: 0 },
-      "Amenity Accessories": { spend: 0, orders: 0 },
-      "Disposables": { spend: 0, orders: 0 },
-      "Packaging": { spend: 0, orders: 0 },
-    };
-
-    // Ensure all categories from prop exist
-    categorySpend.forEach((c) => {
-      const name = c.categoryName || c.category_name;
-      if (name && !spendByCategory[name]) {
-        spendByCategory[name] = { spend: 0, orders: 0 };
-      }
+    if (!filteredOrders) return categorySpend;
+    const byCategory = new Map<string, { spend: number; orders: number }>();
+    filteredOrders.forEach((order) => {
+      if (!order.category) return;
+      const stats = byCategory.get(order.category) ?? { spend: 0, orders: 0 };
+      stats.spend += order.orderValue;
+      stats.orders += 1;
+      byCategory.set(order.category, stats);
     });
+    return Array.from(byCategory, ([name, stats]) => ({
+      clientId: client.clientId,
+      categoryName: name,
+      category_name: name,
+      totalSpend: stats.spend,
+      total_spend: stats.spend,
+      totalOrders: stats.orders,
+      avgVarnaScore: 0,
+    }));
+  }, [filteredOrders, categorySpend, client.clientId]);
 
-    (filteredOrders || []).forEach((order) => {
-      const supp = (order.supplierName || "").toLowerCase();
-      const val = order.orderValue || 0;
+  // CO₂e avoided can't be split by date (it isn't stored per order), so a period shows "No data yet".
+  const currentCO2eAvoidedKg = isPeriodFiltered ? null : summary.totalCO2eAvoidedKg;
 
-      if (supp.includes("bare")) {
-        spendByCategory["Bathroom Amenities"].spend += val;
-        spendByCategory["Bathroom Amenities"].orders += 1;
-      } else if (supp.includes("kheoni")) {
-        spendByCategory["Amenity Accessories"].spend += val;
-        spendByCategory["Amenity Accessories"].orders += 1;
-      } else if (supp.includes("ukhi")) {
-        // UKHI provides both Disposables (69%) and Packaging (31%)
-        const dispVal = Math.round(val * 0.69);
-        const packVal = val - dispVal;
-        spendByCategory["Disposables"].spend += dispVal;
-        spendByCategory["Disposables"].orders += 1;
-        spendByCategory["Packaging"].spend += packVal;
-        spendByCategory["Packaging"].orders += 1;
-      } else {
-        // Fallback to first category
-        const firstCat = Object.keys(spendByCategory)[0] || "Bathroom Amenities";
-        spendByCategory[firstCat].spend += val;
-        spendByCategory[firstCat].orders += 1;
-      }
-    });
-
-    return categorySpend.map((cat) => {
-      const name = cat.categoryName || cat.category_name || "";
-      const stats = spendByCategory[name] || { spend: 0, orders: 0 };
-      return {
-        ...cat,
-        totalSpend: stats.spend,
-        total_spend: stats.spend,
-        totalOrders: stats.orders,
-      };
-    });
-  }, [isPeriodFiltered, filteredOrders, categorySpend]);
-
-  // Carbon avoided in this period: 0 kg if no orders in period; all-time baseline otherwise
-  const currentCO2eAvoidedKg = useMemo(() => {
-    if (!isPeriodFiltered) return summary.totalCO2eAvoidedKg;
-    if (filteredOrders && filteredOrders.length === 0) return 0;
-    return summary.totalCO2eAvoidedKg;
-  }, [isPeriodFiltered, filteredOrders, summary.totalCO2eAvoidedKg]);
-
-  // D01/D02 Portfolio average wage ratio
+  // Portfolio average wage ratio across partners that reported one; null when none did.
   const avgWageRatio = useMemo(() => {
-    if (!supplierImpactData || supplierImpactData.length === 0) return 1.05;
-    const valid = supplierImpactData.filter((s) => typeof s.wageRatio === "number" && !isNaN(s.wageRatio));
-    if (valid.length === 0) return 1.05;
+    const valid = (supplierImpactData ?? []).filter((s) => typeof s.wageRatio === "number" && s.wageRatio > 0);
+    if (valid.length === 0) return null;
     return Math.round((valid.reduce((acc, s) => acc + s.wageRatio, 0) / valid.length) * 100) / 100;
   }, [supplierImpactData]);
 
   // D06 Single authoritative portfolio score description
-  const varnaScoreData = {
-    score: summary.avgVarnaScore,
-    eScore: summary.avgEScore,
-    sScore: summary.avgSScore,
-    gScore: summary.avgGScore,
-    cScore: summary.avgCScore,
-    supplierName: "Simple arithmetic average across your active purchasing partners",
-  };
+  const varnaScoreData =
+    summary.avgVarnaScore !== null
+      ? {
+          score: summary.avgVarnaScore,
+          eScore: summary.avgEScore ?? 0,
+          sScore: summary.avgSScore ?? 0,
+          gScore: summary.avgGScore ?? 0,
+          cScore: summary.avgCScore ?? 0,
+          supplierName: "Simple arithmetic average across your active purchasing partners",
+        }
+      : null;
 
-  const ratingBand = summary.avgVarnaScore >= 85 ? "Leader band" : summary.avgVarnaScore >= 70 ? "Advanced band" : "Emerging band";
+  const ratingBand =
+    summary.avgVarnaScore === null
+      ? null
+      : summary.avgVarnaScore >= 85 ? "Leader band" : summary.avgVarnaScore >= 70 ? "Advanced band" : "Emerging band";
 
   return (
     <div className="client-overview-v2 w-full max-w-[1760px] mx-auto space-y-6 pb-32">

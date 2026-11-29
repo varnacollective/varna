@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import type { ClientOrderItem } from "@/lib/mock-data";
+import type { ClientOrderItem } from "@/lib/dashboard-types";
 import BrandLogo from "@/components/ui/BrandLogo";
 import { CheckCircle2, Clock, AlertCircle, ShieldAlert, FileText, Check } from "lucide-react";
 

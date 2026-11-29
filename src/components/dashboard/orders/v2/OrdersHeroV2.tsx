@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import Image from "next/image";
 import ExportButton from "@/components/ExportButton";
-import type { DashboardData } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 
 interface OrdersHeroV2Props {
   dateRangeText?: string;

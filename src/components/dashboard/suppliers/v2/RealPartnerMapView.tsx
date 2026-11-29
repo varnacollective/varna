@@ -217,7 +217,7 @@ export default function RealPartnerMapView({
 
       validCoords.push([lat, lng]);
 
-      const score = supplier.final_varna_score ?? supplier.varnaScore ?? 72;
+      const score = supplier.final_varna_score ?? supplier.varnaScore ?? 0;
       const band = getVarnaBand(score);
       const pinColor = BAND_COLORS[band] || "#7D3F1E";
       const name = supplier.enterprise_name || supplier.enterpriseName || supplier.name || "Partner";

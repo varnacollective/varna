@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/utils/supabase/admin";
-import { getSupplierLogoFallback } from "@/lib/mock-data";
+import { getSupplierLogoFallback } from "@/lib/dashboard-types";
 
 export interface AuthoritativePartner {
   enterprise_id: string;
@@ -52,7 +52,8 @@ export interface AuthoritativePartnersResult {
   totalPartners: number;
   tierDistribution: PartnerTierCount[];
   supplierImpactData: { name: string; womenPct: number; wageRatio: number; tier?: string; enterpriseId?: string }[];
-  avgGenderPct: number;
+  /** Average share of women among suppliers that reported it; null when none did. */
+  avgGenderPct: number | null;
   liveConfidenceData: Record<string, any>;
 }
 
@@ -437,12 +438,14 @@ export async function getAuthoritativePartnersForClient(
   // Build supplierImpactData for Social Livelihood Impact widget
   const supplierImpactData = (assessmentData && assessmentData.length > 0
     ? assessmentData
-    : partners.map(p => ({
-        enterprise_name_auto: p.enterprise_name,
-        enterprise_id: p.enterprise_id,
-        s2_gender_input_pct_women: p.womenPercent || 50,
-        s3_wages_input_wage_ratio: p.wageRatio || 1.05,
-      }))
+    : partners
+        .filter(p => p.womenPercent || p.wageRatio)
+        .map(p => ({
+          enterprise_name_auto: p.enterprise_name,
+          enterprise_id: p.enterprise_id,
+          s2_gender_input_pct_women: p.womenPercent,
+          s3_wages_input_wage_ratio: p.wageRatio,
+        }))
   ).map((row: any) => {
     const partner = partners.find(p => 
       (row.enterprise_id && p.enterprise_id === row.enterprise_id) || 
@@ -451,7 +454,7 @@ export async function getAuthoritativePartnersForClient(
     return {
       name: row.enterprise_name_auto || row.name || partner?.enterprise_name || "",
       womenPct: Number(row.s2_gender_input_pct_women) || 0,
-      wageRatio: Number(row.s3_wages_input_wage_ratio) || 1.05,
+      wageRatio: Number(row.s3_wages_input_wage_ratio) || 0,
       tier: partner?.tier || row.tier_used_auto || "Micro A",
       enterpriseId: row.enterprise_id || partner?.enterprise_id,
     };
@@ -463,7 +466,7 @@ export async function getAuthoritativePartnersForClient(
 
   const avgGenderPct = validGenderPctValues.length > 0
     ? Math.round(validGenderPctValues.reduce((a, b) => a + b, 0) / validGenderPctValues.length)
-    : 68;
+    : null;
 
   return {
     partners,

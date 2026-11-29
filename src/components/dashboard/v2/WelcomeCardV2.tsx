@@ -4,25 +4,22 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import BrandLogo from "@/components/ui/BrandLogo";
 import ExportButton from "@/components/ExportButton";
-import type { DashboardData } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 
 interface WelcomeCardV2Props {
   clientName: string;
   industry?: string;
   logoPath?: string;
   totalSuppliers?: number;
-  totalOrders?: number;
-  ratingBand?: string;
+  totalOrders?: number | null;
+  ratingBand?: string | null;
   dashboardData?: DashboardData | null;
 }
 
 export default function WelcomeCardV2({
   clientName,
-  industry = "Hospitality",
+  industry,
   logoPath,
-  totalSuppliers = 3,
-  totalOrders = 5,
-  ratingBand = "Advanced band",
   dashboardData,
 }: WelcomeCardV2Props) {
   const isAstorDubai = Boolean(

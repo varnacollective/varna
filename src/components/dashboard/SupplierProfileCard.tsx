@@ -9,8 +9,8 @@ import VarnaScoreHoverCard from "@/components/ui/VarnaScoreHoverCard";
 import SDGBadge from "@/components/ui/SDGBadge";
 import ConfidenceRing from "@/components/ui/ConfidenceRing";
 import ConfidenceChecklistHoverCard from "@/components/ui/ConfidenceChecklistHoverCard";
-import type { SupplierConfidenceData } from "@/lib/mock-data";
-import { SUPPLIER_CONFIDENCE_CHECKLISTS } from "@/lib/mock-data";
+import type { SupplierConfidenceData } from "@/lib/dashboard-types";
+import NoData from "@/components/ui/NoData";
 import {
   Leaf,
   CheckCircle2,
@@ -302,16 +302,10 @@ export default function SupplierProfileCard({
           k.toLowerCase().includes(name.toLowerCase()) ||
           name.toLowerCase().includes(k.toLowerCase())
       )?.[1]) ||
-    SUPPLIER_CONFIDENCE_CHECKLISTS[name] ||
-    Object.entries(SUPPLIER_CONFIDENCE_CHECKLISTS).find(
-      ([k]) =>
-        k.toLowerCase().includes(name.toLowerCase()) ||
-        name.toLowerCase().includes(k.toLowerCase())
-    )?.[1] ||
     null;
 
-  const effectiveConfidence = confidenceData?.score ?? confidenceScore ?? 52;
-  const isVerified = dataTier === "verified" || effectiveConfidence >= 60;
+  const effectiveConfidence: number | null = confidenceData?.score ?? confidenceScore ?? null;
+  const isVerified = dataTier === "verified" || (effectiveConfidence !== null && effectiveConfidence >= 60);
 
   const lowerName = name.toLowerCase();
   const quoteText =
@@ -525,6 +519,9 @@ export default function SupplierProfileCard({
             </a>
           )}
 
+          {effectiveConfidence === null ? (
+            <NoData className="flex-shrink-0 text-xs" />
+          ) : (
           <ConfidenceChecklistHoverCard
             supplierName={name}
             score={effectiveConfidence}
@@ -543,6 +540,7 @@ export default function SupplierProfileCard({
               />
             </div>
           </ConfidenceChecklistHoverCard>
+          )}
         </div>
       </div>
     </Card>

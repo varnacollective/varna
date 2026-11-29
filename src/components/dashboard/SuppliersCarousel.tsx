@@ -3,8 +3,88 @@
 import React, { useState, useRef, useCallback } from "react";
 import { ChevronLeft, ChevronRight, LayoutGrid, SlidersHorizontal, Users } from "lucide-react";
 import SupplierCardV2 from "@/components/dashboard/suppliers/v2/SupplierCardV2";
-import type { SupplierConfidenceData } from "@/lib/mock-data";
-import { SUPPLIER_CONFIDENCE_CHECKLISTS } from "@/lib/mock-data";
+import type { SupplierConfidenceData } from "@/lib/dashboard-types";
+
+/** The partner fields a card reads (rows come from the partners service). */
+interface PartnerRow {
+  enterprise_name: string;
+  enterprise_id?: string;
+  legal_name?: string;
+  logo_path?: string;
+  city?: string;
+  state?: string;
+  confidence_pct?: number;
+  final_varna_score?: number;
+  e_pillar_score?: number;
+  s_pillar_score?: number;
+  g_pillar_score?: number;
+  c_pillar_score?: number;
+  skuCount?: number;
+  totalUnits?: number;
+  badges?: string[];
+  sdg_objects?: unknown[];
+  scores_summary?: Record<string, unknown>;
+  scoresSummary?: Record<string, unknown>;
+  supplier_detail_by_client?: Record<string, unknown>;
+}
+
+/** One partner card, from database values only (missing values show "No data yet" or 0). */
+function PartnerCard({
+  supplier,
+  liveConfidenceData,
+  className,
+}: {
+  supplier: PartnerRow;
+  liveConfidenceData: Record<string, SupplierConfidenceData>;
+  className: string;
+}) {
+  const name: string = supplier.enterprise_name;
+  const confidencePct: number | undefined = liveConfidenceData[name]?.score ?? supplier.confidence_pct ?? undefined;
+  const isVerified = confidencePct !== undefined && confidencePct >= 60;
+  const location =
+    supplier.city && supplier.state ? `${supplier.city}, ${supplier.state}` : supplier.city || supplier.state || undefined;
+  const eScore = supplier.e_pillar_score ?? 0;
+  const sScore = supplier.s_pillar_score ?? 0;
+  const gScore = supplier.g_pillar_score ?? 0;
+  const cScore = supplier.c_pillar_score ?? 0;
+
+  return (
+    <div className={className}>
+      <SupplierCardV2
+        name={name}
+        legalName={supplier.legal_name || name}
+        enterpriseId={supplier.enterprise_id}
+        logoPath={supplier.logo_path}
+        location={location}
+        varnaScore={supplier.final_varna_score ?? 0}
+        eScore={eScore}
+        sScore={sScore}
+        gScore={gScore}
+        cScore={cScore}
+        carbonScore={cScore}
+        skuCount={supplier.skuCount ?? undefined}
+        totalUnits={supplier.totalUnits ?? undefined}
+        confidenceScore={confidencePct}
+        confidenceColor={isVerified ? "#55705A" : "#7D3F1E"}
+        badges={supplier.badges || []}
+        categoryBars={[
+          { label: "Environmental", val: eScore },
+          { label: "Social", val: sScore },
+          { label: "Governance", val: gScore },
+          { label: "Carbon Impact", val: cScore },
+        ]}
+        sdgObjects={supplier.sdg_objects || []}
+        liveConfidenceData={liveConfidenceData}
+        scoresSummary={{
+          ...(supplier.scores_summary || {}),
+          ...(supplier.scoresSummary || {}),
+          ...(supplier.supplier_detail_by_client || {}),
+          ...supplier,
+        }}
+      />
+    </div>
+  );
+}
 
 interface SuppliersCarouselProps {
   suppliersData: any[];
@@ -135,85 +215,14 @@ export default function SuppliersCarousel({
             onTouchEnd={handleTouchEnd}
             className="flex items-stretch overflow-x-auto snap-x snap-mandatory gap-6 no-scrollbar pb-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full"
           >
-            {suppliersData.map((supplier) => {
-              const name = supplier.enterprise_name;
-              const isUKHI = name.toLowerCase().includes("ukhi");
-              const isBare = name.toLowerCase().includes("bare");
-              const isKheoni = name.toLowerCase().includes("kheoni");
-
-              const confidenceEntry =
-                (liveConfidenceData && liveConfidenceData[name]) ||
-                SUPPLIER_CONFIDENCE_CHECKLISTS[name] ||
-                (isUKHI ? SUPPLIER_CONFIDENCE_CHECKLISTS["UKHI India Private Limited"] : null);
-
-              const confidencePct =
-                confidenceEntry?.score ??
-                supplier.confidence_pct ??
-                (isUKHI ? 63 : isBare ? 47 : isKheoni ? 24 : 50);
-
-              const isVerified = confidencePct >= 60;
-
-              const location =
-                isBare
-                  ? "Bengaluru, Karnataka"
-                  : isUKHI
-                  ? "Faridabad, Haryana"
-                  : isKheoni
-                  ? "Indore, Madhya Pradesh"
-                  : supplier.city && supplier.state
-                  ? `${supplier.city}, ${supplier.state}`
-                  : "Bengaluru, Karnataka";
-
-              const legalName =
-                supplier.legal_name ||
-                (isBare
-                  ? "Bare Necessities Zero Waste Solutions Pvt. Ltd."
-                  : isUKHI
-                  ? "UKHI India Private Limited"
-                  : isKheoni
-                  ? "Kheoni Ventures Pvt Ltd"
-                  : name);
-
-              return (
-                <div
-                  key={supplier.enterprise_id || name}
-                  className="varna-partner-card-wrapper w-full md:w-[calc((100%-28px)/2)] md:max-w-[650px] snap-start shrink-0 flex items-stretch"
-                >
-                  <SupplierCardV2
-                    name={name}
-                    legalName={legalName}
-                    enterpriseId={supplier.enterprise_id}
-                    logoPath={supplier.logo_path}
-                    location={location}
-                    varnaScore={supplier.final_varna_score ?? (isUKHI ? 56 : isBare ? 78 : 42)}
-                    eScore={supplier.e_pillar_score ?? 60}
-                    sScore={supplier.s_pillar_score ?? 55}
-                    gScore={supplier.g_pillar_score ?? 50}
-                    cScore={supplier.c_pillar_score ?? 45}
-                    carbonScore={supplier.c_pillar_score ?? 45}
-                    skuCount={isUKHI ? 4 : 2}
-                    totalUnits={isUKHI ? 2400 : 1200}
-                    confidenceScore={confidencePct}
-                    confidenceColor={isVerified ? "#55705A" : "#7D3F1E"}
-                    badges={supplier.badges || []}
-                    categoryBars={[
-                      { label: "Environmental", val: supplier.e_pillar_score ?? 60 },
-                      { label: "Social", val: supplier.s_pillar_score ?? 55 },
-                      { label: "Governance", val: supplier.g_pillar_score ?? 50 },
-                      { label: "Carbon Impact", val: supplier.c_pillar_score ?? 0 },
-                    ]}
-                    sdgObjects={supplier.sdg_objects || []}
-                    liveConfidenceData={liveConfidenceData}
-                    scoresSummary={{
-                      ...(supplier.scores_summary || {}),
-                      ...(supplier.scoresSummary || {}),
-                      ...(supplier.supplier_detail_by_client || {}),
-                      ...supplier,
-                    }}
-                  />
-                </div>
-              );
-            })}
+            {suppliersData.map((supplier) => (
+              <PartnerCard
+                key={supplier.enterprise_id || supplier.enterprise_name}
+                supplier={supplier}
+                liveConfidenceData={liveConfidenceData}
+                className="varna-partner-card-wrapper w-full md:w-[calc((100%-28px)/2)] md:max-w-[650px] snap-start shrink-0 flex items-stretch"
+              />
+            ))}
           </div>
 
           {/* Active Pagination Indicators */}
@@ -242,85 +251,14 @@ export default function SuppliersCarousel({
       ) : (
         /* Accessible Grid View */
         <div className="grid grid-cols-1 md:grid-cols-2 gap-7 w-full">
-          {suppliersData.map((supplier) => {
-            const name = supplier.enterprise_name;
-            const isUKHI = name.toLowerCase().includes("ukhi");
-            const isBare = name.toLowerCase().includes("bare");
-            const isKheoni = name.toLowerCase().includes("kheoni");
-
-            const confidenceEntry =
-              (liveConfidenceData && liveConfidenceData[name]) ||
-              SUPPLIER_CONFIDENCE_CHECKLISTS[name] ||
-              (isUKHI ? SUPPLIER_CONFIDENCE_CHECKLISTS["UKHI India Private Limited"] : null);
-
-            const confidencePct =
-              confidenceEntry?.score ??
-              supplier.confidence_pct ??
-              (isUKHI ? 63 : isBare ? 47 : isKheoni ? 24 : 50);
-
-            const isVerified = confidencePct >= 60;
-
-            const location =
-              isBare
-                ? "Bengaluru, Karnataka"
-                : isUKHI
-                ? "Faridabad, Haryana"
-                : isKheoni
-                ? "Indore, Madhya Pradesh"
-                : supplier.city && supplier.state
-                ? `${supplier.city}, ${supplier.state}`
-                : "Bengaluru, Karnataka";
-
-            const legalName =
-              supplier.legal_name ||
-              (isBare
-                ? "Bare Necessities Zero Waste Solutions Pvt. Ltd."
-                : isUKHI
-                ? "UKHI India Private Limited"
-                : isKheoni
-                ? "Kheoni Ventures Pvt Ltd"
-                : name);
-
-            return (
-              <div
-                key={supplier.enterprise_id || name}
-                className="varna-partner-card-wrapper w-full flex items-stretch"
-              >
-                <SupplierCardV2
-                  name={name}
-                  legalName={legalName}
-                  enterpriseId={supplier.enterprise_id}
-                  logoPath={supplier.logo_path}
-                  location={location}
-                  varnaScore={supplier.final_varna_score ?? (isUKHI ? 56 : isBare ? 78 : 42)}
-                  eScore={supplier.e_pillar_score ?? 60}
-                  sScore={supplier.s_pillar_score ?? 55}
-                  gScore={supplier.g_pillar_score ?? 50}
-                  cScore={supplier.c_pillar_score ?? 45}
-                  carbonScore={supplier.c_pillar_score ?? 0}
-                  skuCount={isUKHI ? 4 : 2}
-                  totalUnits={isUKHI ? 2400 : 1200}
-                  confidenceScore={confidencePct}
-                  confidenceColor={isVerified ? "#55705A" : "#7D3F1E"}
-                  badges={supplier.badges || []}
-                  categoryBars={[
-                    { label: "Environmental", val: supplier.e_pillar_score ?? 60 },
-                    { label: "Social", val: supplier.s_pillar_score ?? 55 },
-                    { label: "Governance", val: supplier.g_pillar_score ?? 50 },
-                    { label: "Carbon Impact", val: supplier.c_pillar_score ?? 0 },
-                  ]}
-                  sdgObjects={supplier.sdg_objects || []}
-                  liveConfidenceData={liveConfidenceData}
-                  scoresSummary={{
-                    ...(supplier.scores_summary || {}),
-                    ...(supplier.scoresSummary || {}),
-                    ...(supplier.supplier_detail_by_client || {}),
-                    ...supplier,
-                  }}
-                />
-              </div>
-            );
-          })}
+          {suppliersData.map((supplier) => (
+            <PartnerCard
+              key={supplier.enterprise_id || supplier.enterprise_name}
+              supplier={supplier}
+              liveConfidenceData={liveConfidenceData}
+              className="varna-partner-card-wrapper w-full flex items-stretch"
+            />
+          ))}
         </div>
       )}
     </section>

@@ -7,8 +7,8 @@ import VarnaScoreHoverCard, { type VarnaScoreData } from "@/components/ui/VarnaS
 import SDGBadge from "@/components/ui/SDGBadge";
 import ConfidenceRing from "@/components/ui/ConfidenceRing";
 import ConfidenceChecklistHoverCard from "@/components/ui/ConfidenceChecklistHoverCard";
-import type { SupplierConfidenceData } from "@/lib/mock-data";
-import { SUPPLIER_CONFIDENCE_CHECKLISTS } from "@/lib/mock-data";
+import type { SupplierConfidenceData } from "@/lib/dashboard-types";
+import { NO_DATA } from "@/lib/dashboard-values";
 import BrandLogo from "@/components/ui/BrandLogo";
 import { getBadgeConfig, type SupplierBadgeItem } from "@/components/dashboard/SupplierProfileCard";
 import { ExternalLink, ShoppingBag, Quote, FileText, Info } from "lucide-react";
@@ -49,12 +49,6 @@ function getBandLabel(score: number): string {
   if (score >= 55) return "Emerging";
   if (score >= 40) return "Foundational";
   return "Not Ready";
-}
-
-function getConfidenceLevelWord(score: number): string {
-  if (score >= 60) return "High";
-  if (score >= 35) return "Medium";
-  return "Low";
 }
 
 // Badge Overflow Popover (D6) using React Portal
@@ -131,9 +125,9 @@ export default function SupplierCardV2({
   gScore,
   cScore,
   carbonScore,
-  skuCount = 2,
-  totalUnits = 1200,
-  confidenceScore = 63,
+  skuCount,
+  totalUnits,
+  confidenceScore,
   confidenceColor = "#55705A",
   badges = [],
   categoryBars,
@@ -159,12 +153,9 @@ export default function SupplierCardV2({
 
   // Confidence checklist lookup
   const confidenceEntry =
-    (liveConfidenceData && liveConfidenceData[name]) ||
-    SUPPLIER_CONFIDENCE_CHECKLISTS[name] ||
-    (isUKHI ? SUPPLIER_CONFIDENCE_CHECKLISTS["UKHI India Private Limited"] : null);
+    (liveConfidenceData && liveConfidenceData[name]) || null;
 
   const confidencePct = confidenceEntry?.score ?? confidenceScore;
-  const confidenceLevel = getConfidenceLevelWord(confidencePct);
 
   // Quote text
   const quoteText = isBare
@@ -205,15 +196,7 @@ export default function SupplierCardV2({
 
   const bandLabel = getBandLabel(varnaScore);
 
-  // Fallback badges array if props empty (ensures UKHI certificate count is accurately bound)
-  const effectiveBadges =
-    badges && badges.length > 0
-      ? badges
-      : isUKHI
-        ? ["DPIIT Startup", "Refillable Format", "ISO 14001", "GST Registered"]
-        : isBare
-          ? ["Cruelty-Free (PETA)", "DPIIT Startup", "Refillable Format", "ISO 14001"]
-          : ["DPIIT Startup", "Refillable Format"];
+  const effectiveBadges = badges;
 
   // Certification Badges slicing (3 visible + "+N more" popover)
   const visibleBadges = effectiveBadges.slice(0, 3);
@@ -307,7 +290,7 @@ export default function SupplierCardV2({
               SKUs sourced
             </span>
             <span className="text-base lg:text-lg font-light text-[#1F1B16] dark:text-[#F3EFE7] mt-0.5 block tabular-nums">
-              {skuCount}
+              {skuCount ?? NO_DATA}
             </span>
           </div>
 
@@ -317,7 +300,7 @@ export default function SupplierCardV2({
               Units ordered
             </span>
             <span className="text-base lg:text-lg font-light text-[#1F1B16] dark:text-[#F3EFE7] mt-0.5 block tabular-nums">
-              {totalUnits.toLocaleString("en-US")}
+              {totalUnits !== undefined ? totalUnits.toLocaleString("en-US") : NO_DATA}
             </span>
           </div>
 
@@ -336,13 +319,15 @@ export default function SupplierCardV2({
                 checklist={confidenceEntry.checklist}
               >
                 <div className="cursor-help group inline-block">
-                  <ConfidenceRing score={confidencePct} size={54} strokeWidth={4} />
+                  <ConfidenceRing score={confidenceEntry.score} size={54} strokeWidth={4} />
                 </div>
               </ConfidenceChecklistHoverCard>
-            ) : (
+            ) : confidencePct !== undefined ? (
               <div className="inline-block">
                 <ConfidenceRing score={confidencePct} size={54} strokeWidth={4} />
               </div>
+            ) : (
+              <span className="text-xs text-[#6F6A61] dark:text-[#9A948A]">{NO_DATA}</span>
             )}
           </div>
         </div>

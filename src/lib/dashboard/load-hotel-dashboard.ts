@@ -1,0 +1,282 @@
+import "server-only";
+import { createClient } from "@/utils/supabase/server";
+import {
+  type DashboardData,
+  type SupplierDetail,
+  type ProductSpendItem,
+  type PillarBreakdown,
+  getClientLogoFallback,
+  getSupplierLogoFallback,
+} from "@/lib/dashboard-types";
+import { toNumberOrNull } from "@/lib/dashboard-values";
+import { getAuthoritativePartnersForClient } from "@/lib/partners-service";
+
+interface CategorySpendRow {
+  category_name: string;
+  total_spend_inr_auto: number | null;
+  total_units_auto: number | null;
+}
+
+interface OrderRegisterRow {
+  sku_id: string | null;
+  product_name_auto: string | null;
+  category_auto: string | null;
+  enterprise_name_auto: string | null;
+  varna_score_auto: number | string | null;
+  order_value_inr_auto: number | string | null;
+  qty_units: number | string | null;
+  e_score_auto: number | string | null;
+  s_score_auto: number | string | null;
+  g_score_auto: number | string | null;
+  c_score_auto: number | string | null;
+}
+
+/**
+ * Everything the hotel dashboard shows for one hotel, read from the database.
+ * Missing values stay null ("No data yet"); nothing is invented.
+ * The caller must already have checked that the user may see `clientId`.
+ */
+export async function loadHotelDashboard(clientId: string, fallbackName?: string): Promise<DashboardData> {
+  const supabase = await createClient();
+
+  // ─── Fire all per-client queries in parallel ──────────────────────────────
+  const [
+    { data: clientData, error: clientError },
+    { data: summaryData, error: summaryError },
+    { data: supplierLinks, error: linksError },
+    { data: catSpendData, error: catSpendError },
+    { data: orderRegData, error: orderRegError },
+  ] = await Promise.all([
+    // 1. Fetch Client Master (explicit columns only — no SELECT *)
+    supabase
+      .from("client_master")
+      .select("client_id, client_name, logo_path, property_type")
+      .eq("client_id", clientId)
+      .maybeSingle(),
+
+    // 2. Fetch Client Summary (explicit columns only — no SELECT *)
+    supabase
+      .from("client_summary")
+      .select(`
+        client_id, total_spend_inr_auto, total_orders_auto, avg_varna_score, avg_e_score, avg_s_score, avg_g_score,
+        total_co2e_avoided_kg_auto, total_artisans_supported, no_active_suppliers,
+        avg_e1_carbon_auto, avg_e2_material_pct_auto, avg_e3_circularity_auto, avg_e4_water_auto, avg_e5_pollution_auto, avg_e6_packaging_auto,
+        avg_s1_employment_auto, avg_s2_gender_auto, avg_s3_wages_auto, avg_s4_health_auto,
+        avg_g1_legal_auto, avg_g2_ethics_auto, avg_g3_sourcing_auto,
+        avg_c1_craft_auth_auto, avg_c2_skill_rarity_auto, avg_c3_climatevulnerable_auto
+      `)
+      .eq("client_id", clientId)
+      .maybeSingle(),
+
+    // 3. Get the list of supplier details for this client
+    supabase
+      .from("supplier_detail_by_client")
+      .select("enterprise_id, enterprise_name_auto, tier_auto, varna_score_auto, e_score_auto, s_score_auto, g_score_auto, c_score_auto, orders_inr_ytd_auto, units_ytd_auto, band_auto, total_co2e_kg_auto, co2e_avoided_kg_auto")
+      .eq("client_id", clientId),
+
+    // 4. Fetch Category Spend (explicit columns only — no SELECT *)
+    supabase
+      .from("category_spend_by_client")
+      .select("category_name, total_spend_inr_auto, total_units_auto")
+      .eq("client_id", clientId),
+
+    // 5. Fetch Order Register for individual product-level metrics (Actions 1 & 2)
+    supabase
+      .from("order_register")
+      .select("order_id, sku_id, product_name_auto, category_auto, enterprise_name_auto, varna_score_auto, order_value_inr_auto, qty_units, e_score_auto, s_score_auto, g_score_auto, c_score_auto, order_date, co2_reduction_pct, car_km_avoided, trees_equivalent")
+      .eq("client_id", clientId),
+  ]);
+
+  if (clientError) console.error("Supabase client_master error:", clientError);
+  if (summaryError) console.error("Supabase client_summary error:", summaryError);
+  if (linksError) console.error("Supabase supplier_detail_by_client error:", linksError);
+  if (catSpendError) console.error("Supabase category_spend_by_client error:", catSpendError);
+  if (orderRegError) console.error("Supabase order_register error:", orderRegError);
+
+  // ─── Single Source of Truth for Authoritative Partners ───────────────────
+  const {
+    partners: authoritativePartners,
+    totalPartners,
+    tierDistribution,
+    supplierImpactData,
+    avgGenderPct,
+    liveConfidenceData,
+  } = await getAuthoritativePartnersForClient(clientId, supplierLinks || []);
+
+  const categorySpend = catSpendData && catSpendData.length > 0
+    ? (catSpendData as CategorySpendRow[]).map((row) => ({
+        clientId,
+        categoryName: row.category_name,
+        category_name: row.category_name,
+        totalSpend: row.total_spend_inr_auto ?? 0,
+        total_spend: row.total_spend_inr_auto ?? 0,
+        totalOrders: row.total_units_auto ?? 0,
+        avgVarnaScore: 0,
+      }))
+    : [];
+
+  // 6. Build supplier list from authoritative partners with client order values merged
+  const suppliersList: SupplierDetail[] = authoritativePartners.map((p) => {
+    const name = p.enterprise_name || "";
+
+    return {
+      ...(p.scores_summary || {}),
+      ...p,
+      clientId,
+      enterpriseId: p.enterprise_id,
+      enterpriseName: name,
+      tier: p.tier,
+      varnaScore: p.final_varna_score,
+      eScore: p.e_pillar_score,
+      sScore: p.s_pillar_score,
+      gScore: p.g_pillar_score,
+      cScore: p.c_pillar_score,
+      totalSpend: p.totalSpend || 0,
+      totalOrders: p.totalOrders || 0,
+      totalCo2eKg: p.totalCo2eKg || 0,
+      co2eAvoidedKg: p.co2eAvoidedKg || 0,
+      hasClientOrders: p.hasClientOrders,
+      isActive: p.isActive,
+      activeStatus: p.active_status,
+      city: p.city,
+      state: p.state,
+      artisansEmployed: p.artisansEmployed || 0,
+      womenPercent: p.womenPercent || 0,
+      logoPath: p.logo_path || getSupplierLogoFallback(name),
+      isCraftLed: p.badges?.includes("Craft-Led"),
+      badges: p.badges,
+      scores_summary: p.scores_summary,
+      scoresSummary: p.scores_summary,
+      supplier_detail_by_client: p.supplier_detail_by_client,
+    };
+  });
+
+  const resolvedClientName = clientData?.client_name || fallbackName || clientId;
+  const clientLogo = clientData?.logo_path || getClientLogoFallback(resolvedClientName);
+
+  // Hotel totals: database values only; null means "No data yet"
+  const totalSpend = toNumberOrNull(summaryData?.total_spend_inr_auto);
+  const totalOrders = toNumberOrNull(summaryData?.total_orders_auto);
+  const avgVarnaScore = toNumberOrNull(summaryData?.avg_varna_score);
+  const avgEScore = toNumberOrNull(summaryData?.avg_e_score);
+  const avgSScore = toNumberOrNull(summaryData?.avg_s_score);
+  const avgGScore = toNumberOrNull(summaryData?.avg_g_score);
+  const avgCScore = 0; // Cultural pillar is disabled (score 0)
+  const totalCO2eAvoidedKg = toNumberOrNull(summaryData?.total_co2e_avoided_kg_auto);
+  const totalArtisansSupported = toNumberOrNull(summaryData?.total_artisans_supported);
+  const totalSuppliers = totalPartners;
+
+  // Process product-level spend (Action 1 & 2)
+  const productMap: Record<string, ProductSpendItem> = {};
+  if (orderRegData && orderRegData.length > 0) {
+    (orderRegData as OrderRegisterRow[]).forEach((row) => {
+      const sku = row.sku_id || row.product_name_auto;
+      if (!sku) return; // a row with neither id nor name can't be grouped into a product
+      const spend = Number(row.order_value_inr_auto) || 0;
+      const units = Number(row.qty_units) || 0;
+      const score = Number(row.varna_score_auto) || 0;
+      if (!productMap[sku]) {
+        productMap[sku] = {
+          clientId,
+          skuId: row.sku_id || sku,
+          productName: row.product_name_auto || sku,
+          categoryName: row.category_auto || "General",
+          supplierName: row.enterprise_name_auto || "Verified Supplier",
+          totalSpend: spend,
+          totalUnits: units,
+          varnaScore: score,
+          eScore: Number(row.e_score_auto) || 0,
+          sScore: Number(row.s_score_auto) || 0,
+          gScore: Number(row.g_score_auto) || 0,
+          cScore: Number(row.c_score_auto) || 0,
+        };
+      } else {
+        const existing = productMap[sku];
+        const newSpend = existing.totalSpend + spend;
+        const weightedScore = newSpend > 0
+          ? (existing.varnaScore * existing.totalSpend + score * spend) / newSpend
+          : existing.varnaScore;
+        existing.totalSpend = newSpend;
+        existing.totalUnits += units;
+        existing.varnaScore = Math.round(weightedScore * 10) / 10;
+      }
+    });
+  }
+
+  const productsList: ProductSpendItem[] = Object.values(productMap);
+
+  const criterion = (name: string, value: unknown, weight: string) => ({ name, score: toNumberOrNull(value), weight });
+  const pillarBreakdown: Record<string, PillarBreakdown> = {
+    Environmental: {
+      pillarScore: avgEScore,
+      criteria: [
+        criterion("Carbon Impact", summaryData?.avg_e1_carbon_auto, "20%"),
+        criterion("Material Sustainability", summaryData?.avg_e2_material_pct_auto, "20%"),
+        criterion("Circularity", summaryData?.avg_e3_circularity_auto, "15%"),
+        criterion("Water Management", summaryData?.avg_e4_water_auto, "15%"),
+        criterion("Pollution Control", summaryData?.avg_e5_pollution_auto, "15%"),
+        criterion("Packaging", summaryData?.avg_e6_packaging_auto, "15%"),
+      ],
+    },
+    Social: {
+      pillarScore: avgSScore,
+      criteria: [
+        criterion("Employment & Livelihood Impact", summaryData?.avg_s1_employment_auto, "30%"),
+        criterion("Gender Inclusion", summaryData?.avg_s2_gender_auto, "25%"),
+        criterion("Working Conditions & Fair Wages", summaryData?.avg_s3_wages_auto, "25%"),
+        criterion("Health, Safety & Wellbeing", summaryData?.avg_s4_health_auto, "20%"),
+      ],
+    },
+    Governance: {
+      pillarScore: avgGScore,
+      criteria: [
+        criterion("Legal & Regulatory Compliance", summaryData?.avg_g1_legal_auto, "40%"),
+        criterion("Business Ethics & Honest Dealing", summaryData?.avg_g2_ethics_auto, "35%"),
+        criterion("Responsible Sourcing Basics", summaryData?.avg_g3_sourcing_auto, "25%"),
+      ],
+    },
+    Cultural: {
+      pillarScore: avgCScore,
+      criteria: [
+        criterion("Craft Authenticity & Process Integrity", summaryData?.avg_c1_craft_auth_auto, "40%"),
+        criterion("Skill Rarity & GI Status", summaryData?.avg_c2_skill_rarity_auto, "35%"),
+        criterion("Climate-Vulnerable Community Context", summaryData?.avg_c3_climatevulnerable_auto, "25%"),
+      ],
+    },
+  };
+
+  const dashboardData: DashboardData = {
+    client: {
+      clientId,
+      clientName: resolvedClientName,
+      industry: clientData?.property_type || undefined,
+      logoPath: clientLogo,
+    },
+    summary: {
+      clientId,
+      clientName: resolvedClientName,
+      totalSpend,
+      totalOrders,
+      avgVarnaScore,
+      avgEScore,
+      avgSScore,
+      avgGScore,
+      avgCScore,
+      totalCO2eAvoidedKg,
+      totalArtisansSupported,
+      womenWorkforcePercent: avgGenderPct,
+      totalSuppliers,
+      pillarBreakdown,
+    },
+    suppliers: suppliersList,
+    categorySpend,
+    products: productsList,
+    orderRegister: orderRegData || [],
+    tierDistribution,
+    supplierImpactData,
+    liveConfidenceData,
+    authoritativePartners,
+  };
+
+  return dashboardData;
+}

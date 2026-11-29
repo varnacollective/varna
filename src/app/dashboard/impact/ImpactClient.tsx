@@ -6,7 +6,7 @@ import Sidebar from "@/components/layout/Sidebar";
 import BrandWatermark from "@/components/ui/BrandWatermark";
 import ChatWidget from "@/components/ChatWidget";
 import ClientImpactV2 from "@/components/dashboard/impact/v2/ClientImpactV2";
-import type { DashboardData } from "@/lib/mock-data";
+import type { DashboardData } from "@/lib/dashboard-types";
 
 import { DateRangeProvider } from "@/context/DateRangeContext";
 

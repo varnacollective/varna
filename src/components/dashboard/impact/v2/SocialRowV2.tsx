@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { Users, Scale, AlertTriangle } from "lucide-react";
 import { computeWageCompliance } from "@/lib/portfolioCalc";
+import NoData from "@/components/ui/NoData";
 
 interface SocialImpactSupplier {
   name: string;
@@ -12,25 +13,17 @@ interface SocialImpactSupplier {
 }
 
 interface SocialRowV2Props {
-  womenWorkforcePercent?: number;
-  wageRatio?: number;
+  womenWorkforcePercent: number | null;
+  wageRatio: number | null;
   supplierImpactData?: SocialImpactSupplier[];
 }
 
-const DEFAULT_SUPPLIER_LIST: SocialImpactSupplier[] = [
-  { name: "Bare Necessities", womenPct: 82, wageRatio: 1.05 },
-  { name: "UKHI India", womenPct: 65, wageRatio: 1.05 },
-  { name: "Kheoni", womenPct: 75, wageRatio: 1.05 },
-];
-
 export default function SocialRowV2({
-  womenWorkforcePercent = 78,
-  wageRatio = 1.05,
+  womenWorkforcePercent,
+  wageRatio,
   supplierImpactData,
 }: SocialRowV2Props) {
-  const suppliers = supplierImpactData && supplierImpactData.length > 0
-    ? supplierImpactData
-    : DEFAULT_SUPPLIER_LIST;
+  const suppliers = supplierImpactData ?? [];
 
   // D01/D02 Single authoritative wage compliance computation
   const wageSummary = computeWageCompliance(suppliers);
@@ -41,7 +34,7 @@ export default function SocialRowV2({
     suppliers.every((s) => Math.abs(s.wageRatio - suppliers[0].wageRatio) < 0.001);
 
   // D5 Derived Highest Women Percentage Supplier
-  let topWomenSupplierName = "Bare Necessities";
+  let topWomenSupplierName = "";
   let topWomenPct = 0;
   suppliers.forEach((s) => {
     if (s.womenPct > topWomenPct) {
@@ -93,12 +86,14 @@ export default function SocialRowV2({
               </div>
 
               <div className="text-3xl lg:text-4xl font-light text-[#2B3A55] dark:text-[#8FA6D0] tracking-tight leading-none my-1 tabular-nums">
-                {womenWorkforcePercent}%
+                {womenWorkforcePercent !== null ? `${womenWorkforcePercent}%` : <NoData />}
               </div>
 
-              <span className="text-[11px] text-[#6F6A61] dark:text-[#9A948A] font-normal block">
-                Average of {suppliers.length} supplier enterprises
-              </span>
+              {womenWorkforcePercent !== null && (
+                <span className="text-[11px] text-[#6F6A61] dark:text-[#9A948A] font-normal block">
+                  Average of {suppliers.length} supplier enterprises
+                </span>
+              )}
             </div>
 
             {/* Stat Block 2: Wage vs statutory minimum */}
@@ -112,16 +107,22 @@ export default function SocialRowV2({
                 </span>
               </div>
 
-              <div className="text-3xl lg:text-4xl font-light text-[#7D3F1E] dark:text-[#E07A57] tracking-tight leading-none my-1 tabular-nums flex items-baseline gap-0.5">
-                <span>{effectiveWageRatio.toFixed(2)}</span>
-                <span className="text-base font-normal text-[#7D3F1E]/80 dark:text-[#E07A57]/80">×</span>
-              </div>
+              {effectiveWageRatio !== null ? (
+                <>
+                  <div className="text-3xl lg:text-4xl font-light text-[#7D3F1E] dark:text-[#E07A57] tracking-tight leading-none my-1 tabular-nums flex items-baseline gap-0.5">
+                    <span>{effectiveWageRatio.toFixed(2)}</span>
+                    <span className="text-base font-normal text-[#7D3F1E]/80 dark:text-[#E07A57]/80">×</span>
+                  </div>
 
-              <span className="text-[11px] text-[#6F6A61] dark:text-[#9A948A] font-normal block">
-                {allSameRatio
-                  ? `Same multiple at all ${suppliers.length} enterprises`
-                  : `${wageSummary.statutoryCompliantCount} of ${suppliers.length} meet statutory minimum (${effectiveWageRatio.toFixed(2)}× avg)`}
-              </span>
+                  <span className="text-[11px] text-[#6F6A61] dark:text-[#9A948A] font-normal block">
+                    {allSameRatio
+                      ? `Same multiple at all ${suppliers.length} enterprises`
+                      : `${wageSummary.statutoryCompliantCount} of ${suppliers.length} meet statutory minimum (${effectiveWageRatio.toFixed(2)}× avg)`}
+                  </span>
+                </>
+              ) : (
+                <div className="my-1"><NoData /></div>
+              )}
             </div>
           </div>
 
@@ -207,7 +208,9 @@ export default function SocialRowV2({
         {/* Footer Summary Line (D01 Truthful wage compliance disclosure) */}
         <div className="pt-3 mt-5 border-t border-black/[0.07] dark:border-white/[0.08] text-xs text-[#6F6A61] dark:text-[#9A948A] font-medium flex items-center justify-between flex-wrap gap-2">
           <span>Workforce & statutory wage compliance</span>
-          {wageSummary.belowStatutoryCount === 0 ? (
+          {wageSummary.totalWithWageData === 0 ? (
+            <NoData className="text-xs" />
+          ) : wageSummary.belowStatutoryCount === 0 ? (
             <span className="text-[#55705A] dark:text-[#9DB4A0] font-semibold">
               {wageSummary.statutoryCompliantCount}/{wageSummary.totalWithWageData} Enterprises Meet Statutory Minimum Wage
             </span>

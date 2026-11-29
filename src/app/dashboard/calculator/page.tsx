@@ -3,7 +3,6 @@ import { allowedClientId } from "@/lib/auth/client-access";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import CalculatorClient from "./CalculatorClient";
-import { resolveHotelProperty } from "@/lib/properties-data";
 
 interface PageProps {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -26,7 +25,6 @@ export default async function CalculatorServerPage({ searchParams }: PageProps) 
   }
 
   const clientId = await allowedClientId(session, queryClientId);
-  const fallbackHotel = resolveHotelProperty(clientId);
 
   const supabase = await createClient();
   const { data: clientData } = await supabase
@@ -35,7 +33,7 @@ export default async function CalculatorServerPage({ searchParams }: PageProps) 
     .eq("client_id", clientId)
     .maybeSingle();
 
-  const clientName = clientData?.client_name || fallbackHotel.clientName || session?.clientName || "The Astor Dubai";
+  const clientName = clientData?.client_name || session?.clientName || clientId;
 
   return <CalculatorClient clientName={clientName} clientId={clientId} />;
 }

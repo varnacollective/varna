@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Info, Building2 } from "lucide-react";
-import type { SupplierDetail } from "@/lib/mock-data";
+import type { SupplierDetail } from "@/lib/dashboard-types";
 
 export interface SMESpendCardProps {
   suppliers: SupplierDetail[];
