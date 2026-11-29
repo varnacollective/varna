@@ -195,7 +195,7 @@ export default function RealPartnerMapView({
       let lng = supplier.longitude ?? supplier.lng ?? supplier.lon;
 
       const enterpriseId = supplier.enterprise_id || supplier.enterpriseId;
-      if ((lat === undefined || lng === undefined) && enterpriseId) {
+      if ((lat == null || lng == null) && enterpriseId) {
         const fallback = KNOWN_COORDS[enterpriseId];
         if (fallback) {
           lat = fallback[0];
@@ -204,7 +204,7 @@ export default function RealPartnerMapView({
       }
 
       // Fallback by name if still not found
-      if (lat === undefined || lng === undefined) {
+      if (lat == null || lng == null) {
         const name = (supplier.enterprise_name || supplier.enterpriseName || supplier.name || "").toLowerCase();
         if (name.includes("bare")) { lat = 12.9767936; lng = 77.590082; }
         else if (name.includes("ukhi")) { lat = 28.4031478; lng = 77.3105561; }
@@ -213,7 +213,7 @@ export default function RealPartnerMapView({
         else if (name.includes("marikar")) { lat = 8.4882267; lng = 76.947551; }
       }
 
-      if (lat === undefined || lng === undefined) return;
+      if (lat == null || lng == null) return;
 
       validCoords.push([lat, lng]);
 

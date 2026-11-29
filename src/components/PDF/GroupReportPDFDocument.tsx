@@ -9,6 +9,7 @@ import {
 } from "@react-pdf/renderer";
 import type { HotelReportData, GroupRollupData, HotelSupplierReportItem } from "@/lib/group-reports-data";
 import { scoreBand, scoreColor } from "@/lib/group-reports-data";
+import { NO_DATA } from "@/lib/dashboard-values";
 
 // ── Color Palette ─────────────────────────────────────────────────────────────
 const C = {
@@ -331,6 +332,16 @@ function PageFooterBlock({ date }: { date: string }) {
   );
 }
 
+// Missing values: "No data yet" where there is room, a dash in tables. Nothing is filled in.
+const DASH = "–";
+const fixed = (v: number | null, digits: number, empty = DASH) => (v === null ? empty : v.toFixed(digits));
+const count = (v: number | null, empty = DASH) => (v === null ? empty : v.toLocaleString("en-IN"));
+const inr = (v: number | null, empty = DASH) => (v === null ? empty : `₹${v.toLocaleString("en-IN")}`);
+const lakhs = (v: number | null, empty = NO_DATA) => (v === null ? empty : `₹${(v / 100000).toFixed(2)}L`);
+const pct = (v: number | null, empty = DASH) => (v === null ? empty : `${v}%`);
+const band = (v: number | null) => (v === null ? NO_DATA : scoreBand(v));
+const color = (v: number | null) => (v === null ? "#8C7F6B" : scoreColor(v));
+
 function BandPill({ band }: { band: string }) {
   let bg = "#F0ECE1";
   let text = C.ink;
@@ -379,7 +390,7 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
               <View>
                 <Text style={S.brandEyebrow}>VARNA COLLECTIVE · ESG INTELLIGENCE</Text>
                 <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 9, color: C.ink }}>
-                  {client.parentGroup || "GRP-001 Portfolio"}
+                  {client.parentGroup ?? ""}
                 </Text>
               </View>
             </View>
@@ -388,7 +399,7 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
 
           <Text style={S.reportTitle}>{client.clientName}</Text>
           <Text style={S.reportSubtitle}>
-            Sustainability &amp; Procurement Impact Report · {client.propertyType} · {client.city}, {client.country}
+            Sustainability &amp; Procurement Impact Report{[client.propertyType, [client.city, client.country].filter(Boolean).join(", ")].filter(Boolean).map((part) => ` · ${part}`).join("")}
           </Text>
           <Text style={S.metaLine}>
             Reporting Period: Jan–Jun 2026 · Client ID: {client.clientId} · Generated on {reportDate}
@@ -399,17 +410,17 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
         <View style={S.kpiRow}>
           <View style={S.kpiCard}>
             <Text style={S.kpiLabel}>Total Spend</Text>
-            <Text style={S.kpiValue}>₹{(summary.totalSpend / 100000).toFixed(2)}L</Text>
+            <Text style={S.kpiValue}>{lakhs(summary.totalSpend)}</Text>
             <Text style={S.kpiSub}>Across {summary.activeSuppliersCount} verified partners</Text>
           </View>
           <View style={[S.kpiCard, { borderLeftColor: C.sage }]}>
             <Text style={S.kpiLabel}>Total Orders</Text>
-            <Text style={S.kpiValue}>{summary.totalOrders} Orders</Text>
-            <Text style={S.kpiSub}>{summary.totalUnits.toLocaleString("en-IN")} units procured</Text>
+            <Text style={S.kpiValue}>{summary.totalOrders !== null ? `${summary.totalOrders} Orders` : NO_DATA}</Text>
+            <Text style={S.kpiSub}>{count(summary.totalUnits)} units procured</Text>
           </View>
-          <View style={[S.kpiCard, { borderLeftColor: scoreColor(summary.varnaScore) }]}>
+          <View style={[S.kpiCard, { borderLeftColor: color(summary.varnaScore) }]}>
             <Text style={S.kpiLabel}>Varna Score</Text>
-            <Text style={S.kpiValue}>{summary.varnaScore.toFixed(1)} / 100</Text>
+            <Text style={S.kpiValue}>{summary.varnaScore !== null ? `${summary.varnaScore.toFixed(1)} / 100` : NO_DATA}</Text>
             <Text style={S.kpiSub}>{summary.band} · Diamond Model</Text>
           </View>
           <View style={[S.kpiCard, { borderLeftColor: C.slate }]}>
@@ -431,17 +442,17 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
         <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
           <View style={[S.kpiCard, { flex: 1, borderLeftColor: C.sage }]}>
             <Text style={S.kpiLabel}>Carbon Footprint Abatement</Text>
-            <Text style={[S.kpiValue, { fontSize: 13 }]}>{summary.co2eAvoidedKg.toLocaleString("en-IN")} kg CO2e Avoided</Text>
+            <Text style={[S.kpiValue, { fontSize: 13 }]}>{summary.co2eAvoidedKg !== null ? `${count(summary.co2eAvoidedKg)} kg CO2e Avoided` : `CO2e Avoided: ${NO_DATA}`}</Text>
             <Text style={S.kpiSub}>
-              Equivalent to approx. {summary.treesEquivalent} mature trees annually sequestered
+              {summary.treesEquivalent !== null ? `Equivalent to approx. ${summary.treesEquivalent} mature trees annually sequestered` : ""}
               {summary.carKmAvoided ? ` or ${summary.carKmAvoided.toLocaleString("en-IN")} km of passenger car travel eliminated` : ""}.
             </Text>
           </View>
           <View style={[S.kpiCard, { flex: 1, borderLeftColor: C.rust }]}>
             <Text style={S.kpiLabel}>Social Livelihood Impact</Text>
-            <Text style={[S.kpiValue, { fontSize: 13 }]}>{summary.womenWorkforcePercent}% Women Workforce</Text>
+            <Text style={[S.kpiValue, { fontSize: 13 }]}>{summary.womenWorkforcePercent !== null ? `${summary.womenWorkforcePercent}% Women Workforce` : `Women Workforce: ${NO_DATA}`}</Text>
             <Text style={S.kpiSub}>
-              Partners pay an average of {summary.avgWageRatio}× the statutory state minimum wage with formal contracts.
+              {summary.avgWageRatio !== null ? `Partners pay an average of ${summary.avgWageRatio}× the statutory state minimum wage.` : `Wage vs statutory minimum: ${NO_DATA}.`}
             </Text>
           </View>
         </View>
@@ -463,18 +474,18 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
             {categorySpend.map((c, i) => (
               <View key={i} style={[S.tableRow, i % 2 === 1 ? S.tableRowAlt : {}]}>
                 <Text style={[S.tableCellBold, { width: "45%" }]}>{c.categoryName}</Text>
-                <Text style={[S.tableCell, { width: "25%", textAlign: "right" }]}>₹{c.spend.toLocaleString("en-IN")}</Text>
-                <Text style={[S.tableCell, { width: "15%", textAlign: "right" }]}>{c.percentage.toFixed(1)}%</Text>
+                <Text style={[S.tableCell, { width: "25%", textAlign: "right" }]}>{inr(c.spend)}</Text>
+                <Text style={[S.tableCell, { width: "15%", textAlign: "right" }]}>{c.percentage !== null ? `${c.percentage.toFixed(1)}%` : DASH}</Text>
                 <View style={{ width: "15%", paddingHorizontal: 4 }}>
                   <View style={{ height: 4, backgroundColor: C.bgSubtle, borderRadius: 2 }}>
-                    <View style={{ height: 4, width: `${Math.min(100, Math.max(5, c.percentage))}%`, backgroundColor: C.clay, borderRadius: 2 }} />
+                    <View style={{ height: 4, width: `${Math.min(100, Math.max(5, c.percentage ?? 0))}%`, backgroundColor: C.clay, borderRadius: 2 }} />
                   </View>
                 </View>
               </View>
             ))}
             <View style={[S.tableRow, S.tableRowTotal]}>
               <Text style={[S.tableCellBold, { width: "45%" }]}>Total Category Spend</Text>
-              <Text style={[S.tableCellBold, { width: "25%", textAlign: "right" }]}>₹{summary.totalSpend.toLocaleString("en-IN")}</Text>
+              <Text style={[S.tableCellBold, { width: "25%", textAlign: "right" }]}>{inr(summary.totalSpend)}</Text>
               <Text style={[S.tableCellBold, { width: "15%", textAlign: "right" }]}>100.0%</Text>
               <Text style={[S.tableCell, { width: "15%" }]} />
             </View>
@@ -482,7 +493,7 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
         ) : (
           <View style={[S.narrativeBox, { borderLeftColor: C.border }]}>
             <Text style={S.narrativeText}>
-              Category spend allocation details are being compiled for this reporting cycle. Total recorded spend: ₹{summary.totalSpend.toLocaleString("en-IN")} across {summary.activeSuppliersCount} active partner enterprises.
+              No category breakdown yet. Total recorded spend: {inr(summary.totalSpend)} across {summary.activeSuppliersCount} active partner enterprises.
             </Text>
           </View>
         )}
@@ -500,7 +511,7 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
             <Text style={S.sectionTitle}>Pillar Evaluation &amp; Sub-Criteria Breakdown</Text>
           </View>
           <Text style={{ fontFamily: "Helvetica", fontSize: 6.5, color: C.inkMuted }}>
-            {client.clientName} · Score: {summary.varnaScore.toFixed(1)}/100
+            {client.clientName} · Score: {fixed(summary.varnaScore, 1, NO_DATA)}
           </Text>
         </View>
 
@@ -509,11 +520,11 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
           {/* E */}
           <View style={[S.pillarCard, { borderTopColor: C.sage }]}>
             <Text style={S.pillarName}>Environmental</Text>
-            <Text style={S.pillarScoreValue}>{summary.eScore.toFixed(1)} / 100</Text>
+            <Text style={S.pillarScoreValue}>{fixed(summary.eScore, 1, NO_DATA)}{summary.eScore !== null ? " / 100" : ""}</Text>
             <View style={S.pillarBarTrack}>
-              <View style={[S.pillarBarFill, { width: `${Math.min(100, summary.eScore)}%`, backgroundColor: C.sage }]} />
+              <View style={[S.pillarBarFill, { width: `${Math.min(100, summary.eScore ?? 0)}%`, backgroundColor: C.sage }]} />
             </View>
-            <BandPill band={scoreBand(summary.eScore)} />
+            <BandPill band={band(summary.eScore)} />
             <Text style={S.pillarDesc}>
               Resource use, carbon intensity, material sustainability and circular packaging standards.
             </Text>
@@ -522,11 +533,11 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
           {/* S */}
           <View style={[S.pillarCard, { borderTopColor: C.rust }]}>
             <Text style={S.pillarName}>Social</Text>
-            <Text style={S.pillarScoreValue}>{summary.sScore.toFixed(1)} / 100</Text>
+            <Text style={S.pillarScoreValue}>{fixed(summary.sScore, 1, NO_DATA)}{summary.sScore !== null ? " / 100" : ""}</Text>
             <View style={S.pillarBarTrack}>
-              <View style={[S.pillarBarFill, { width: `${Math.min(100, summary.sScore)}%`, backgroundColor: C.rust }]} />
+              <View style={[S.pillarBarFill, { width: `${Math.min(100, summary.sScore ?? 0)}%`, backgroundColor: C.rust }]} />
             </View>
-            <BandPill band={scoreBand(summary.sScore)} />
+            <BandPill band={band(summary.sScore)} />
             <Text style={S.pillarDesc}>
               Employment contracts, fair living wages, gender inclusion and artisan workforce welfare.
             </Text>
@@ -535,11 +546,11 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
           {/* G */}
           <View style={[S.pillarCard, { borderTopColor: C.slate }]}>
             <Text style={S.pillarName}>Governance</Text>
-            <Text style={S.pillarScoreValue}>{summary.gScore.toFixed(1)} / 100</Text>
+            <Text style={S.pillarScoreValue}>{fixed(summary.gScore, 1, NO_DATA)}{summary.gScore !== null ? " / 100" : ""}</Text>
             <View style={S.pillarBarTrack}>
-              <View style={[S.pillarBarFill, { width: `${Math.min(100, summary.gScore)}%`, backgroundColor: C.slate }]} />
+              <View style={[S.pillarBarFill, { width: `${Math.min(100, summary.gScore ?? 0)}%`, backgroundColor: C.slate }]} />
             </View>
-            <BandPill band={scoreBand(summary.gScore)} />
+            <BandPill band={band(summary.gScore)} />
             <Text style={S.pillarDesc}>
               Statutory registration, certifications (ISO, CIPET), compliance and business ethics.
             </Text>
@@ -677,23 +688,23 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
               </Text>
               <Text style={[S.tableCell, { width: "10%" }]}>{s.tier}</Text>
               <View style={{ width: "10%", alignItems: "center" }}>
-                <Text style={[S.tableCellBold, { color: scoreColor(s.varnaScore) }]}>{s.varnaScore}</Text>
+                <Text style={[S.tableCellBold, { color: color(s.varnaScore) }]}>{fixed(s.varnaScore, 1)}</Text>
               </View>
               <View style={{ width: "14%", alignItems: "center" }}>
                 <View style={{ backgroundColor: "#EBF0EB", paddingHorizontal: 4, paddingVertical: 1, borderRadius: 2 }}>
-                  <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6, color: C.sage }}>{s.confidencePct}% verified</Text>
+                  <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6, color: C.sage }}>{s.confidencePct !== null ? `${s.confidencePct}% confidence` : DASH}</Text>
                 </View>
               </View>
-              <Text style={[S.tableCellBold, { width: "18%", textAlign: "right" }]}>₹{s.spend.toLocaleString("en-IN")}</Text>
+              <Text style={[S.tableCellBold, { width: "18%", textAlign: "right" }]}>{inr(s.spend)}</Text>
             </View>
           ))}
           <View style={[S.tableRow, S.tableRowTotal]}>
             <Text style={[S.tableCellBold, { width: "34%" }]}>Portfolio Total</Text>
             <Text style={[S.tableCell, { width: "14%" }]} />
             <Text style={[S.tableCell, { width: "10%" }]}>{suppliers.length} active</Text>
-            <Text style={[S.tableCellBold, { width: "10%", textAlign: "center" }]}>{summary.varnaScore.toFixed(1)}</Text>
+            <Text style={[S.tableCellBold, { width: "10%", textAlign: "center" }]}>{fixed(summary.varnaScore, 1)}</Text>
             <Text style={[S.tableCell, { width: "14%" }]} />
-            <Text style={[S.tableCellBold, { width: "18%", textAlign: "right" }]}>₹{summary.totalSpend.toLocaleString("en-IN")}</Text>
+            <Text style={[S.tableCellBold, { width: "18%", textAlign: "right" }]}>{inr(summary.totalSpend)}</Text>
           </View>
         </View>
 
@@ -713,18 +724,18 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
             <View key={i} style={[S.tableRow, i % 2 === 1 ? S.tableRowAlt : {}]}>
               <Text style={[S.tableCellBold, { width: "40%" }]}>{s.enterpriseName}</Text>
               <View style={{ width: "25%", alignItems: "center" }}>
-                <Text style={S.tableCell}>{s.womenPercent}%</Text>
+                <Text style={S.tableCell}>{pct(s.womenPercent)}</Text>
               </View>
               <Text style={[S.tableCellBold, { width: "35%", textAlign: "right", color: C.clay }]}>
-                {s.wageRatio.toFixed(2)}× statutory minimum
+                {s.wageRatio !== null ? `${s.wageRatio.toFixed(2)}× statutory minimum` : DASH}
               </Text>
             </View>
           ))}
           <View style={[S.tableRow, S.tableRowTotal]}>
             <Text style={[S.tableCellBold, { width: "40%" }]}>Portfolio Weighted Average</Text>
-            <Text style={[S.tableCellBold, { width: "25%", textAlign: "center" }]}>{summary.womenWorkforcePercent}%</Text>
+            <Text style={[S.tableCellBold, { width: "25%", textAlign: "center" }]}>{pct(summary.womenWorkforcePercent)}</Text>
             <Text style={[S.tableCellBold, { width: "35%", textAlign: "right", color: C.clay }]}>
-              {summary.avgWageRatio.toFixed(2)}× statutory minimum
+              {summary.avgWageRatio !== null ? `${summary.avgWageRatio.toFixed(2)}× statutory minimum` : DASH}
             </Text>
           </View>
         </View>
@@ -748,7 +759,7 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
               <Text style={[S.tableCellBold, { width: "22%" }]}>{o.orderId}</Text>
               <Text style={[S.tableCell, { width: "16%" }]}>{o.orderDate}</Text>
               <Text style={[S.tableCell, { width: "32%" }]}>{o.enterpriseName}</Text>
-              <Text style={[S.tableCellBold, { width: "16%", textAlign: "right" }]}>₹{o.valueInr.toLocaleString("en-IN")}</Text>
+              <Text style={[S.tableCellBold, { width: "16%", textAlign: "right" }]}>{inr(o.valueInr)}</Text>
               <View style={{ width: "14%", alignItems: "center" }}>
                 <View style={{ backgroundColor: "#EBF0EB", paddingHorizontal: 4, paddingVertical: 1, borderRadius: 2 }}>
                   <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 5.5, color: C.sage }}>{o.status}</Text>
@@ -760,7 +771,7 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
             <Text style={[S.tableCellBold, { width: "22%" }]}>Total Orders ({orders.length})</Text>
             <Text style={[S.tableCell, { width: "16%" }]} />
             <Text style={[S.tableCell, { width: "32%" }]} />
-            <Text style={[S.tableCellBold, { width: "16%", textAlign: "right" }]}>₹{summary.totalSpend.toLocaleString("en-IN")}</Text>
+            <Text style={[S.tableCellBold, { width: "16%", textAlign: "right" }]}>{inr(summary.totalSpend)}</Text>
             <Text style={[S.tableCellBold, { width: "14%", textAlign: "center", color: C.sage }]}>100% Verified</Text>
           </View>
         </View>
@@ -801,7 +812,7 @@ export default function GroupReportPDFDocument({
 
   // Case 2: Consolidated All Hotels Report
   const hotels = groupData?.hotels || (singleHotelData ? [singleHotelData] : []);
-  const parentGroup = groupData?.parentGroup || "Meridian Hotels & Resorts (GRP-001 Portfolio)";
+  const parentGroup = groupData?.parentGroup ?? "";
 
   return (
     <Document
@@ -817,19 +828,19 @@ export default function GroupReportPDFDocument({
           <View style={S.brandRow}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
               <View style={[S.brandLogoTile, { backgroundColor: C.clay, borderColor: C.clay }]}>
-                <Text style={[S.brandLogoText, { color: "#FFFFFF" }]}>M</Text>
+                <Text style={[S.brandLogoText, { color: "#FFFFFF" }]}>{parentGroup.charAt(0).toUpperCase()}</Text>
               </View>
               <View>
                 <Text style={S.brandEyebrow}>VARNA COLLECTIVE · CONSOLIDATED GROUP DOSSIER</Text>
                 <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 9, color: C.ink }}>
-                  GRP-001 Portfolio Overview
+                  Portfolio Overview
                 </Text>
               </View>
             </View>
             <BandPill band="Portfolio Dossier" />
           </View>
 
-          <Text style={S.reportTitle}>Meridian Hotels &amp; Resorts</Text>
+          <Text style={S.reportTitle}>{parentGroup}</Text>
           <Text style={S.reportSubtitle}>
             Consolidated ESG Performance &amp; Sustainable Procurement Portfolio Report
           </Text>
@@ -842,23 +853,23 @@ export default function GroupReportPDFDocument({
         <View style={S.kpiRow}>
           <View style={S.kpiCard}>
             <Text style={S.kpiLabel}>Combined Spend</Text>
-            <Text style={S.kpiValue}>₹{((groupData?.totalSpend || 0) / 100000).toFixed(2)}L</Text>
+            <Text style={S.kpiValue}>{lakhs(groupData?.totalSpend ?? null)}</Text>
             <Text style={S.kpiSub}>Across {hotels.length} operating properties</Text>
           </View>
           <View style={[S.kpiCard, { borderLeftColor: C.sage }]}>
             <Text style={S.kpiLabel}>Total Orders</Text>
-            <Text style={S.kpiValue}>{groupData?.totalOrders || 0} Orders</Text>
-            <Text style={S.kpiSub}>Verified sustainable supply chains</Text>
+            <Text style={S.kpiValue}>{groupData?.totalOrders != null ? `${groupData.totalOrders} Orders` : NO_DATA}</Text>
+            <Text style={S.kpiSub}>Across all properties</Text>
           </View>
-          <View style={[S.kpiCard, { borderLeftColor: scoreColor(groupData?.avgVarnaScore || 61.9) }]}>
+          <View style={[S.kpiCard, { borderLeftColor: color(groupData?.avgVarnaScore ?? null) }]}>
             <Text style={S.kpiLabel}>Portfolio Score</Text>
-            <Text style={S.kpiValue}>{(groupData?.avgVarnaScore || 61.9).toFixed(1)} / 100</Text>
-            <Text style={S.kpiSub}>{scoreBand(groupData?.avgVarnaScore || 61.9)} · Diamond Model</Text>
+            <Text style={S.kpiValue}>{fixed(groupData?.avgVarnaScore ?? null, 1, NO_DATA)}{groupData?.avgVarnaScore != null ? " / 100" : ""}</Text>
+            <Text style={S.kpiSub}>{band(groupData?.avgVarnaScore ?? null)}</Text>
           </View>
           <View style={[S.kpiCard, { borderLeftColor: C.slate }]}>
             <Text style={S.kpiLabel}>CO2e Avoided</Text>
-            <Text style={S.kpiValue}>{(groupData?.totalCo2eAvoidedKg || 0).toLocaleString("en-IN")} kg</Text>
-            <Text style={S.kpiSub}>~{groupData?.treesEquivalent || 0} trees equivalent</Text>
+            <Text style={S.kpiValue}>{groupData?.totalCo2eAvoidedKg != null ? `${count(groupData.totalCo2eAvoidedKg)} kg` : NO_DATA}</Text>
+            <Text style={S.kpiSub}>{groupData?.treesEquivalent != null ? `~${groupData.treesEquivalent} trees equivalent` : ""}</Text>
           </View>
         </View>
 
@@ -868,10 +879,10 @@ export default function GroupReportPDFDocument({
             Portfolio Synthesis &amp; Governance Statement
           </Text>
           <Text style={S.narrativeText}>
-            This consolidated report provides comprehensive auditor-verified ESG disclosures for all {hotels.length} properties operating under Meridian Hotels &amp; Resorts (GRP-001 Portfolio).
-            Across ₹{((groupData?.totalSpend || 0) / 100000).toFixed(2)} Lakhs in procurement spend and {groupData?.totalOrders || 0} purchase orders, the group eliminated {(groupData?.totalCo2eAvoidedKg || 0).toLocaleString("en-IN")} kg CO2e in conventional supply emissions.
-            Portfolio pillar evaluations demonstrate balanced performance in Governance ({(groupData?.avgG || 66).toFixed(1)}), Environmental ({(groupData?.avgE || 62).toFixed(1)}), and Social ({(groupData?.avgS || 58).toFixed(1)}).
-            Individual property disclosures follow this summary with full sub-criteria breakdowns and partner registries.
+            This report covers {hotels.length} properties in {parentGroup}.
+            {groupData && groupData.totalSpend !== null ? ` Procurement spend: ${lakhs(groupData.totalSpend)}.` : ""}
+            {groupData && groupData.totalCo2eAvoidedKg !== null ? ` Estimated CO2e avoided: ${count(groupData.totalCo2eAvoidedKg)} kg.` : ""}
+            {" "}Each property&apos;s disclosures follow this summary.
           </Text>
         </View>
 
@@ -898,17 +909,17 @@ export default function GroupReportPDFDocument({
                 <Text style={S.tableCellBold}>{h.client.clientName}</Text>
                 <Text style={{ fontFamily: "Helvetica", fontSize: 5.5, color: C.inkMuted }}>{h.client.propertyType}</Text>
               </View>
-              <Text style={[S.tableCell, { width: "16%" }]}>{h.client.city}, {h.client.country}</Text>
+              <Text style={[S.tableCell, { width: "16%" }]}>{[h.client.city, h.client.country].filter(Boolean).join(", ") || DASH}</Text>
               <View style={{ width: "10%", alignItems: "center" }}>
-                <Text style={[S.tableCellBold, { color: scoreColor(h.summary.varnaScore) }]}>
-                  {h.summary.varnaScore.toFixed(1)}
+                <Text style={[S.tableCellBold, { color: color(h.summary.varnaScore) }]}>
+                  {fixed(h.summary.varnaScore, 1)}
                 </Text>
               </View>
               <View style={{ width: "12%", alignItems: "center" }}>
                 <BandPill band={h.summary.band} />
               </View>
               <Text style={[S.tableCellBold, { width: "14%", textAlign: "right" }]}>
-                ₹{(h.summary.totalSpend / 100000).toFixed(2)}L
+                {lakhs(h.summary.totalSpend, DASH)}
               </Text>
               <View style={{ width: "10%", alignItems: "center" }}>
                 <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6, color: C.clay }}>
@@ -921,12 +932,12 @@ export default function GroupReportPDFDocument({
             <Text style={[S.tableCellBold, { width: "6%" }]}>Σ</Text>
             <Text style={[S.tableCellBold, { width: "32%" }]}>Portfolio Rollup ({hotels.length} Properties)</Text>
             <Text style={[S.tableCell, { width: "16%" }]} />
-            <Text style={[S.tableCellBold, { width: "10%", textAlign: "center" }]}>{(groupData?.avgVarnaScore || 61.9).toFixed(1)}</Text>
+            <Text style={[S.tableCellBold, { width: "10%", textAlign: "center" }]}>{fixed(groupData?.avgVarnaScore ?? null, 1)}</Text>
             <View style={{ width: "12%", alignItems: "center" }}>
-              <BandPill band={scoreBand(groupData?.avgVarnaScore || 61.9)} />
+              <BandPill band={band(groupData?.avgVarnaScore ?? null)} />
             </View>
             <Text style={[S.tableCellBold, { width: "14%", textAlign: "right" }]}>
-              ₹{((groupData?.totalSpend || 0) / 100000).toFixed(2)}L
+              {lakhs(groupData?.totalSpend ?? null)}
             </Text>
             <Text style={[S.tableCell, { width: "10%" }]} />
           </View>
