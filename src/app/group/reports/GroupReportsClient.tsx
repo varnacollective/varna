@@ -17,6 +17,7 @@ import {
   Filter,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { NO_DATA } from "@/lib/dashboard-values";
 
 export interface HotelReportListItem {
   clientId: string;
@@ -24,28 +25,28 @@ export interface HotelReportListItem {
   propertyType: string;
   city: string;
   country: string;
-  varnaScore: number;
+  varnaScore: number | null;
   band: string;
-  eScore: number;
-  sScore: number;
-  gScore: number;
+  eScore: number | null;
+  sScore: number | null;
+  gScore: number | null;
   cScore: number | null;
-  totalSpend: number;
-  totalOrders: number;
-  co2eAvoidedKg: number;
-  treesEquivalent: number;
-  activeSuppliersCount: number;
+  totalSpend: number | null;
+  totalOrders: number | null;
+  co2eAvoidedKg: number | null;
+  treesEquivalent: number | null;
+  activeSuppliersCount: number | null;
   hasActivity: boolean;
 }
 
 export interface GroupReportsSummary {
   parentGroup: string;
   totalProperties: number;
-  totalSpend: number;
-  totalOrders: number;
-  totalCo2eAvoidedKg: number;
-  treesEquivalent: number;
-  avgVarnaScore: number;
+  totalSpend: number | null;
+  totalOrders: number | null;
+  totalCo2eAvoidedKg: number | null;
+  treesEquivalent: number | null;
+  avgVarnaScore: number | null;
   avgBand: string;
 }
 
@@ -232,7 +233,7 @@ export default function GroupReportsClient({ summary, hotels }: GroupReportsClie
         <div>
           <div className="text-[10px] uppercase font-sans font-semibold tracking-[0.22em] text-[#B85333] dark:text-[#E07A57] flex items-center gap-1.5 mb-1.5">
             <FileText className="w-3.5 h-3.5 text-[#B85333]" />
-            <span>EXECUTIVE DISCLOSURES · GRP-001 PORTFOLIO</span>
+            <span>EXECUTIVE DISCLOSURES · {summary.parentGroup.toUpperCase()}</span>
           </div>
           <h1 className="font-display text-3xl sm:text-4xl text-[#1A1F26] dark:text-[#FAF8F5] tracking-tight uppercase">
             Group Reports &amp; Dossiers
@@ -314,19 +315,19 @@ export default function GroupReportsClient({ summary, hotels }: GroupReportsClie
             <div className="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
               <div className="bg-black/20 rounded-lg p-2.5 border border-white/10">
                 <span className="text-[10px] uppercase font-mono tracking-wider text-white/60 block">Properties</span>
-                <span className="text-base sm:text-lg font-bold font-sans">{summary.totalProperties} Active</span>
+                <span className="text-base sm:text-lg font-bold font-sans">{summary.totalProperties}</span>
               </div>
               <div className="bg-black/20 rounded-lg p-2.5 border border-white/10">
                 <span className="text-[10px] uppercase font-mono tracking-wider text-white/60 block">Total Spend</span>
-                <span className="text-base sm:text-lg font-bold font-sans">₹{(summary.totalSpend / 100000).toFixed(2)}L</span>
+                <span className="text-base sm:text-lg font-bold font-sans">{summary.totalSpend !== null ? `₹${(summary.totalSpend / 100000).toFixed(2)}L` : NO_DATA}</span>
               </div>
               <div className="bg-black/20 rounded-lg p-2.5 border border-white/10">
                 <span className="text-[10px] uppercase font-mono tracking-wider text-white/60 block">Avg. Varna</span>
-                <span className="text-base sm:text-lg font-bold font-sans">{summary.avgVarnaScore.toFixed(1)}/100</span>
+                <span className="text-base sm:text-lg font-bold font-sans">{summary.avgVarnaScore !== null ? `${summary.avgVarnaScore.toFixed(1)}/100` : NO_DATA}</span>
               </div>
               <div className="bg-black/20 rounded-lg p-2.5 border border-white/10">
                 <span className="text-[10px] uppercase font-mono tracking-wider text-white/60 block">CO2e Avoided</span>
-                <span className="text-base sm:text-lg font-bold font-sans">{summary.totalCo2eAvoidedKg.toLocaleString("en-IN")} kg</span>
+                <span className="text-base sm:text-lg font-bold font-sans">{summary.totalCo2eAvoidedKg !== null ? `${summary.totalCo2eAvoidedKg.toLocaleString("en-IN")} kg` : NO_DATA}</span>
               </div>
             </div>
           </div>
@@ -452,7 +453,7 @@ export default function GroupReportsClient({ summary, hotels }: GroupReportsClie
                                 {hotel.clientName}
                               </span>
                               <span className="text-[10px] font-mono text-[#6E7781] dark:text-[#8C9DA8]">
-                                {hotel.clientId} · GRP-001 Portfolio
+                                {hotel.clientId}
                               </span>
                             </div>
                           </div>
@@ -471,8 +472,8 @@ export default function GroupReportsClient({ summary, hotels }: GroupReportsClie
                         {/* Varna Score */}
                         <td className="py-3.5 px-3 text-center">
                           <div className="inline-flex items-baseline gap-1">
-                            <span className={`text-base font-bold font-sans ${scorePillColor(hotel.varnaScore)}`}>
-                              {hotel.varnaScore.toFixed(1)}
+                            <span className={`text-base font-bold font-sans ${scorePillColor(hotel.varnaScore ?? 0)}`}>
+                              {hotel.varnaScore !== null ? hotel.varnaScore.toFixed(1) : "-"}
                             </span>
                             <span className="text-[10px] text-[#6E7781] dark:text-[#8C9DA8]">/100</span>
                           </div>
@@ -492,20 +493,20 @@ export default function GroupReportsClient({ summary, hotels }: GroupReportsClie
                         {/* Total Spend */}
                         <td className="py-3.5 px-3 text-right">
                           <span className="font-semibold text-[#1A1F26] dark:text-[#FAF8F5] block">
-                            ₹{(hotel.totalSpend / 100000).toFixed(2)}L
+                            {hotel.totalSpend !== null ? `₹${(hotel.totalSpend / 100000).toFixed(2)}L` : NO_DATA}
                           </span>
                           <span className="text-[10px] text-[#556B55] dark:text-[#8AA391]">
-                            {hotel.co2eAvoidedKg.toLocaleString("en-IN")} kg CO2e saved
+                            {hotel.co2eAvoidedKg !== null ? `${hotel.co2eAvoidedKg.toLocaleString("en-IN")} kg CO2e saved` : ""}
                           </span>
                         </td>
 
                         {/* Orders & Suppliers */}
                         <td className="py-3.5 px-3 text-center">
                           <span className="text-[#1A1F26] dark:text-[#FAF8F5] font-medium block">
-                            {hotel.totalOrders} Orders
+                            {hotel.totalOrders ?? "-"} Orders
                           </span>
                           <span className="text-[10px] text-[#6E7781] dark:text-[#8C9DA8]">
-                            {hotel.activeSuppliersCount} verified suppliers
+                            {hotel.activeSuppliersCount ?? "-"} suppliers
                           </span>
                         </td>
 

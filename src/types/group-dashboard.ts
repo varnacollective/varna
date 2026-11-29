@@ -1,27 +1,36 @@
+// Group dashboard data. Every value comes from the database; `null` means there is no data yet
+// (show "No data yet"), never a made-up number.
+
+export type GroupSubCriteria = {
+  e1: number | null; e2: number | null; e3: number | null; e4: number | null; e5: number | null; e6: number | null;
+  s1: number | null; s2: number | null; s3: number | null; s4: number | null;
+  g1: number | null; g2: number | null; g3: number | null;
+  c1: number | null; c2: number | null; c3: number | null;
+};
+
 export type GroupSummaryData = {
   parentGroup: string;
   noProperties: number;
   noActiveSupplierRelationships: number;
-  totalSpend: number;
-  totalCo2eKg: number;
-  totalCo2eAvoidedKg: number;
-  avgVarnaScore: number;
-  avgE: number;
-  avgS: number;
-  avgG: number;
+  totalSpend: number | null;
+  totalCo2eKg: number | null;
+  totalCo2eAvoidedKg: number | null;
+  avgVarnaScore: number | null;
+  avgE: number | null;
+  avgS: number | null;
+  avgG: number | null;
   avgC: number | null;
-  carKmAvoided: number;
-  treesEquivalent: number;
-  hotelsAboveGroupAvg: number;
-  hotelsNeedingSupport: number;
-  spendAtRisk: number;
-  spendAtRiskPct: number;
-  subCriteria: {
-    e1: number; e2: number; e3: number; e4: number; e5: number; e6: number;
-    s1: number; s2: number; s3: number; s4: number;
-    g1: number; g2: number; g3: number;
-    c1?: number; c2?: number; c3?: number;
-  };
+  carKmAvoided: number | null;
+  treesEquivalent: number | null;
+  totalArtisansSupported: number | null;
+  /** Average CO₂ reduction across hotels that report one (%). */
+  avgCo2ReductionPct: number | null;
+  /** Hotels scoring above the group average; null when there is no average. */
+  hotelsAboveGroupAvg: number | null;
+  hotelsNeedingSupport: number | null;
+  spendAtRisk: number | null;
+  spendAtRiskPct: number | null;
+  subCriteria: GroupSubCriteria;
 };
 
 export type HotelLeaderboardItem = {
@@ -30,21 +39,21 @@ export type HotelLeaderboardItem = {
   propertyType: string;
   city: string;
   country: string;
-  varnaScore: number;
-  eScore: number;
-  sScore: number;
-  gScore: number;
+  varnaScore: number | null;
+  eScore: number | null;
+  sScore: number | null;
+  gScore: number | null;
   cScore: number | null;
-  totalSpend: number;
-  totalOrders: number;
-  totalUnits: number;
-  co2eKg: number;
-  co2eAvoidedKg: number;
-  co2ReductionPct: number;
+  totalSpend: number | null;
+  totalOrders: number | null;
+  totalUnits: number | null;
+  co2eKg: number | null;
+  co2eAvoidedKg: number | null;
+  co2ReductionPct: number | null;
   carKmAvoided: number | null;
   treesEquivalent: number | null;
-  activeSuppliers: number;
-  varnaLeaders: number;
+  activeSuppliers: number | null;
+  varnaLeaders: number | null;
 };
 
 export type SupplierBandSpend = {

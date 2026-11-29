@@ -31,9 +31,9 @@ const NAV_ITEMS = [
 ];
 
 export default function GroupSidebar({
-  userName = "Adam Strange",
-  userRole = "Group Chairperson",
-  groupName = "Meridian Hotels & Resorts",
+  userName = "",
+  userRole = "",
+  groupName = "",
 }: GroupSidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -78,9 +78,6 @@ export default function GroupSidebar({
                 <div className="flex flex-col overflow-hidden">
                   <span className="text-[11px] font-sans font-semibold text-[#1A1F26] dark:text-[#FAF8F5] truncate">
                     {groupName}
-                  </span>
-                  <span className="text-[9px] font-mono text-[#6E7781] dark:text-[#8C9DA8]">
-                    GRP-001 Portfolio
                   </span>
                 </div>
               </div>

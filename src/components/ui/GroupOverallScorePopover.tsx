@@ -10,6 +10,8 @@ export interface GroupOverallScorePopoverProps {
   sScore: number;
   gScore: number;
   cScore: number;
+  /** No score yet: render the card without the breakdown popover. */
+  disabled?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -59,6 +61,7 @@ export default function GroupOverallScorePopover({
   sScore,
   gScore,
   cScore,
+  disabled = false,
   className,
   children,
 }: GroupOverallScorePopoverProps) {
@@ -148,6 +151,8 @@ export default function GroupOverallScorePopover({
 
   // Simple average (no documented weighting scheme at group level)
   const computedAvg = (eScore + sScore + gScore + cScore) / 4;
+
+  if (disabled) return <div className={className}>{children}</div>;
 
   return (
     <>
