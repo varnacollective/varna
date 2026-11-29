@@ -1,10 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { workerSecret } from "@/lib/email-outbox/config";
 import { sendQueuedEmails } from "@/lib/email-outbox/run";
 
 /**
  * Sends queued emails. Called every minute by the database's scheduled job
- * (pg_cron), with `Authorization: Bearer <EMAIL_WORKER_SECRET>`.
+ * (pg_cron), with `Authorization: Bearer <EMAIL_WORKER_SECRET>`. Answers at
+ * once (the job waits only a few seconds) and sends after the response.
  */
 
 export const maxDuration = 60;
@@ -16,11 +18,11 @@ function authorised(request: Request, secret: string): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-export async function POST(request: Request) {
+export function POST(request: Request): Response {
   const secret = workerSecret();
   if (!secret) return Response.json({ error: "EMAIL_WORKER_SECRET is not set." }, { status: 503 });
   if (!authorised(request, secret)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  const result = await sendQueuedEmails(BUDGET_MS);
-  return Response.json(result, { status: "error" in result ? 500 : 200 });
+  after(() => sendQueuedEmails(BUDGET_MS));
+  return Response.json({ started: true }, { status: 202 });
 }
