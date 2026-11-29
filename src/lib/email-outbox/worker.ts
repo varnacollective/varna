@@ -16,8 +16,9 @@ export const RETRY_DELAYS_MS = [60_000, 5 * 60_000] as const;
 export const HALT_DELAY_MS = 15 * 60_000;
 /** An email claimed longer ago than this was cut off mid-send: needs check. */
 export const STALE_SECONDS = 5 * 60;
-/** Lease length; renewed before every email. */
+/** Lease length; renewed when a third of it has passed. */
 export const LEASE_SECONDS = 2 * 60;
+const RENEW_AFTER_MS = (LEASE_SECONDS * 1000) / 3;
 /** With an empty queue, keep checking this long (more may be on the way). */
 export const IDLE_STOP_MS = 10_000;
 const IDLE_POLL_MS = 2_000;
@@ -60,11 +61,15 @@ export async function runOutbox(options: WorkerOptions): Promise<RunSummary> {
   }
 
   let idleSince: number | null = null;
+  let leasedAt = now();
   try {
     for (;;) {
       // Leave room for one more send to finish inside the budget.
       if (left() < gapMs) return { ...summary, stoppedBy: "time" };
-      if (!(await store.lease(holder, LEASE_SECONDS))) return { ...summary, stoppedBy: "lease_lost" };
+      if (now() - leasedAt >= RENEW_AFTER_MS) {
+        if (!(await store.lease(holder, LEASE_SECONDS))) return { ...summary, stoppedBy: "lease_lost" };
+        leasedAt = now();
+      }
 
       const claim = await store.claim(dailyLimit, STALE_SECONDS);
 
@@ -83,11 +88,14 @@ export async function runOutbox(options: WorkerOptions): Promise<RunSummary> {
       }
 
       idleSince = null;
+      const startedAt = now();
       const result = await sendSafely(sender, claim.email);
       const outcome = await record(store, claim.email, result, now);
       summary[outcome] += 1;
       if (!result.ok && result.kind === "halt") return { ...summary, stoppedBy: "halt" };
-      await sleep(gapMs);
+      // Spacing is start to start: time spent sending counts toward the gap.
+      const rest = gapMs - (now() - startedAt);
+      if (rest > 0) await sleep(rest);
     }
   } finally {
     sender.close();

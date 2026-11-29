@@ -145,6 +145,16 @@ describe("runOutbox", () => {
     expect(sleeps.slice(3).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(IDLE_STOP_MS);
   });
 
+  it("counts the time spent sending toward the gap", async () => {
+    const { store, clock, sleeps, run } = setup(() => {
+      clock.t += 1500;
+      return { ok: true, messageId: "m" };
+    });
+    store.add(2);
+    await run();
+    expect(sleeps.slice(0, 2)).toEqual([500, 500]);
+  });
+
   it("picks up emails queued while it is idle", async () => {
     const { store, sender, run } = setup();
     store.add(1);
@@ -244,8 +254,11 @@ describe("runOutbox", () => {
   });
 
   it("stops if it loses the lease", async () => {
-    const { store, sender, run } = setup((_to, nth) => {
-      if (nth === 1) store.holder = "someone-else";
+    const { store, sender, clock, run } = setup((_to, nth) => {
+      if (nth === 1) {
+        store.holder = "someone-else";
+        clock.t += 60_000;
+      }
       return { ok: true, messageId: "m" };
     });
     store.add(3);

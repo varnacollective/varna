@@ -52,22 +52,25 @@ export class SupabaseOutboxStore implements OutboxStore {
   async markSent(email: OutboxEmail, messageId: string): Promise<void> {
     const sentAt = new Date().toISOString();
     await this.finish(email, { status: "sent", sent_at: sentAt, provider_message_id: messageId, last_error: null });
-    await this.db
-      .from("partner_invitations")
-      .update({ status: "sent", sent_at: sentAt, provider_message_id: messageId })
-      .eq("id", email.invitation_id);
-    // A copy of what was sent, as the invitation's message history.
-    const { error } = await this.db.from("invitation_messages").insert({
-      invitation_id: email.invitation_id,
-      direction: "outbound",
-      subject: email.subject,
-      html_body: email.html_body,
-      plain_body: email.text_body,
-      provider_message_id: messageId,
-      status: "sent",
-      sent_at: sentAt,
-    });
-    if (error) console.warn(`[email-outbox] Message history not saved: ${error.message}`);
+    const [invitation, history] = await Promise.all([
+      this.db
+        .from("partner_invitations")
+        .update({ status: "sent", sent_at: sentAt, provider_message_id: messageId })
+        .eq("id", email.invitation_id),
+      // A copy of what was sent, as the invitation's message history.
+      this.db.from("invitation_messages").insert({
+        invitation_id: email.invitation_id,
+        direction: "outbound",
+        subject: email.subject,
+        html_body: email.html_body,
+        plain_body: email.text_body,
+        provider_message_id: messageId,
+        status: "sent",
+        sent_at: sentAt,
+      }),
+    ]);
+    if (invitation.error) console.warn(`[email-outbox] Invitation not marked sent: ${invitation.error.message}`);
+    if (history.error) console.warn(`[email-outbox] Message history not saved: ${history.error.message}`);
   }
 
   async retryLater(email: OutboxEmail, at: Date, error: string, countAttempt: boolean): Promise<void> {
