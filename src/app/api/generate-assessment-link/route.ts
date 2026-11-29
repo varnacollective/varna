@@ -3,7 +3,7 @@
  *
  * Security fixes applied:
  *   F7 – Requires a valid superadmin signed session.
- *   F7 – Inserts expires_at (7 days from now) into assessment_links.
+ *   F7 – Inserts expires_at (90 days from now) into assessment_links.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     }
 
     const uuid = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000); // 90 days
 
     const supabase = createAdminClient();
     const { error } = await supabase.from("assessment_links").insert({
