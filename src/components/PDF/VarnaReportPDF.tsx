@@ -486,7 +486,7 @@ function CircularGaugePDF({
 
       {/* Center Value */}
       <View style={{ position: "absolute", alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ fontFamily: "Times-Bold", fontSize: 13, color: C.charcoal }}>
+        <Text style={{ fontFamily: "Times-Bold", fontSize: 13, lineHeight: 1.2, color: C.charcoal }}>
           {score.toFixed(1)}
         </Text>
         <Text style={{ fontFamily: "Helvetica", fontSize: 4.8, color: C.inkSubtle, marginTop: -0.5 }}>
@@ -741,7 +741,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
             <View style={S.sectionTitleRow}>
               <Text style={S.sectionTitle}>Carbon Footprint Impact</Text>
             </View>
-            <Text style={{ fontFamily: "Times-Bold", fontSize: 16, color: C.sageText, marginBottom: 2 }}>
+            <Text style={{ fontFamily: "Times-Bold", fontSize: 16, lineHeight: 1.2, color: C.sageText, marginBottom: 2 }}>
               {summary.co2eAvoidedKg !== null ? `${count(summary.co2eAvoidedKg)} kg CO2e Avoided` : NO_DATA}
             </Text>
             <Text style={[S.bodyText, { fontSize: 6.8, marginBottom: 4 }]}>
@@ -755,7 +755,7 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
               <Text style={S.sectionTitle}>Social Livelihood Impact</Text>
               
             </View>
-            <Text style={{ fontFamily: "Times-Bold", fontSize: 16, color: C.brandBrown, marginBottom: 2 }}>
+            <Text style={{ fontFamily: "Times-Bold", fontSize: 16, lineHeight: 1.2, color: C.brandBrown, marginBottom: 2 }}>
               {summary.womenWorkforcePercent !== null ? `${summary.womenWorkforcePercent}% Women Workforce` : `Women Workforce: ${NO_DATA}`}
             </Text>
             <Text style={[S.bodyText, { fontSize: 6.8, marginBottom: 4 }]}>
@@ -977,33 +977,32 @@ export default function VarnaReportPDF({ data }: VarnaReportPDFProps) {
           </View>
         </View>
 
-        {/* Partner MSME Tier Distribution Summary */}
+        {/* Partner MSME Tier Distribution Summary, counted from this hotel's partners */}
         <View style={S.sectionCard}>
           <View style={S.sectionTitleRow}>
             <Text style={S.sectionTitle}>Partner Enterprise Tier Distribution</Text>
-            <Text style={S.sectionTag}>5 Evaluated Enterprises</Text>
+            <Text style={S.sectionTag}>{partners.length} Evaluated Enterprises</Text>
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <View style={[S.kpiCard, { flex: 1, padding: 6, borderLeftWidth: 2, borderLeftColor: C.tierMicroA }]}>
-              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6, color: C.inkSubtle }}>MICRO A (&lt; ₹1 Cr)</Text>
-              <Text style={{ fontFamily: "Times-Bold", fontSize: 13, color: C.tierMicroA }}>2 Enterprises</Text>
-              <Text style={{ fontFamily: "Helvetica", fontSize: 5.8, color: C.inkMuted }}>Kheoni, Greensole</Text>
-            </View>
-            <View style={[S.kpiCard, { flex: 1, padding: 6, borderLeftWidth: 2, borderLeftColor: C.tierMicroB }]}>
-              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6, color: C.inkSubtle }}>MICRO B (₹1–5 Cr)</Text>
-              <Text style={{ fontFamily: "Times-Bold", fontSize: 13, color: C.tierMicroB }}>2 Enterprises</Text>
-              <Text style={{ fontFamily: "Helvetica", fontSize: 5.8, color: C.inkMuted }}>Bare Necessities, Marikar</Text>
-            </View>
-            <View style={[S.kpiCard, { flex: 1, padding: 6, borderLeftWidth: 2, borderLeftColor: C.tierSmall }]}>
-              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6, color: C.inkSubtle }}>SMALL (₹5–10 Cr)</Text>
-              <Text style={{ fontFamily: "Times-Bold", fontSize: 13, color: C.tierSmall }}>1 Enterprise</Text>
-              <Text style={{ fontFamily: "Helvetica", fontSize: 5.8, color: C.inkMuted }}>UKHI India</Text>
-            </View>
-            <View style={[S.kpiCard, { flex: 1, padding: 6, borderLeftWidth: 2, borderLeftColor: C.tierMedium }]}>
-              <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6, color: C.inkSubtle }}>MEDIUM (&gt; ₹10 Cr)</Text>
-              <Text style={{ fontFamily: "Times-Bold", fontSize: 13, color: C.tierMedium }}>0 Enterprises</Text>
-              <Text style={{ fontFamily: "Helvetica", fontSize: 5.8, color: C.inkMuted }}>None in portfolio</Text>
-            </View>
+            {[
+              { tier: "Micro A", label: "MICRO A (< Rs 1 Cr)", color: C.tierMicroA },
+              { tier: "Micro B", label: "MICRO B (Rs 1–5 Cr)", color: C.tierMicroB },
+              { tier: "Small", label: "SMALL (Rs 5–10 Cr)", color: C.tierSmall },
+              { tier: "Medium", label: "MEDIUM (> Rs 10 Cr)", color: C.tierMedium },
+            ].map((t) => {
+              const inTier = partners.filter((p) => p.tier.toLowerCase() === t.tier.toLowerCase());
+              return (
+                <View key={t.tier} style={[S.kpiCard, { flex: 1, padding: 6, borderLeftWidth: 2, borderLeftColor: t.color }]}>
+                  <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 6, color: C.inkSubtle }}>{t.label}</Text>
+                  <Text style={{ fontFamily: "Times-Bold", fontSize: 13, lineHeight: 1.3, color: t.color }}>
+                    {inTier.length} {inTier.length === 1 ? "Enterprise" : "Enterprises"}
+                  </Text>
+                  <Text style={{ fontFamily: "Helvetica", fontSize: 5.8, color: C.inkMuted }}>
+                    {inTier.length > 0 ? inTier.map((p) => p.enterpriseName).join(", ") : "None in portfolio"}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
 

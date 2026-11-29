@@ -85,6 +85,7 @@ const S = StyleSheet.create({
     fontFamily: "Times-Roman",
     fontSize: 22,
     color: C.ink,
+    lineHeight: 1.2,
     marginBottom: 3,
   },
   reportSubtitle: {
@@ -336,8 +337,9 @@ function PageFooterBlock({ date }: { date: string }) {
 const DASH = "–";
 const fixed = (v: number | null, digits: number, empty = DASH) => (v === null ? empty : v.toFixed(digits));
 const count = (v: number | null, empty = DASH) => (v === null ? empty : v.toLocaleString("en-IN"));
-const inr = (v: number | null, empty = DASH) => (v === null ? empty : `₹${v.toLocaleString("en-IN")}`);
-const lakhs = (v: number | null, empty = NO_DATA) => (v === null ? empty : `₹${(v / 100000).toFixed(2)}L`);
+// The built-in PDF fonts have no rupee sign, so amounts use "Rs".
+const inr = (v: number | null, empty = DASH) => (v === null ? empty : `Rs ${v.toLocaleString("en-IN")}`);
+const lakhs = (v: number | null, empty = NO_DATA) => (v === null ? empty : `Rs ${(v / 100000).toFixed(2)}L`);
 const pct = (v: number | null, empty = DASH) => (v === null ? empty : `${v}%`);
 const band = (v: number | null) => (v === null ? NO_DATA : scoreBand(v));
 const color = (v: number | null) => (v === null ? "#8C7F6B" : scoreColor(v));
@@ -426,7 +428,7 @@ function renderHotelPages(data: HotelReportData, reportDate: string, isConsolida
           <View style={[S.kpiCard, { borderLeftColor: C.slate }]}>
             <Text style={S.kpiLabel}>Active Partners</Text>
             <Text style={S.kpiValue}>{summary.activeSuppliersCount} Enterprises</Text>
-            <Text style={S.kpiSub}>100% ESG Audited</Text>
+            <Text style={S.kpiSub}>Partner enterprises</Text>
           </View>
         </View>
 
@@ -879,10 +881,16 @@ export default function GroupReportPDFDocument({
             Portfolio Synthesis &amp; Governance Statement
           </Text>
           <Text style={S.narrativeText}>
-            This report covers {hotels.length} properties in {parentGroup}.
-            {groupData && groupData.totalSpend !== null ? ` Procurement spend: ${lakhs(groupData.totalSpend)}.` : ""}
-            {groupData && groupData.totalCo2eAvoidedKg !== null ? ` Estimated CO2e avoided: ${count(groupData.totalCo2eAvoidedKg)} kg.` : ""}
-            {" "}Each property&apos;s disclosures follow this summary.
+            {[
+              `This report covers ${hotels.length} properties in ${parentGroup}.`,
+              groupData && groupData.totalSpend !== null ? `Procurement spend: ${lakhs(groupData.totalSpend)}.` : "",
+              groupData && groupData.totalCo2eAvoidedKg !== null
+                ? `Estimated CO2e avoided: ${count(groupData.totalCo2eAvoidedKg)} kg.`
+                : "",
+              "Each property's disclosures follow this summary.",
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </Text>
         </View>
 
