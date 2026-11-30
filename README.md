@@ -139,6 +139,7 @@ varna/
 │   └── list-agent/             # List agent tools: sample lists, strict type check
 ├── src/
 │   ├── agents/list/            # List agent: reads supplier lists with AI and checks every answer
+│   ├── agents/chat/            # Superadmin assistant: tool loop, history window, prompts
 │   ├── app/                    # Next.js App Router routes & API endpoints
 │   │   ├── (auth)/login/       # Client authentication & onboarding
 │   │   ├── algorithm/          # The Varna Framework documentation & methodology page
@@ -169,9 +170,11 @@ varna/
 │   │   ├── PDF/                # React-PDF templates for impact reporting
 │   │   ├── SuperAdmin/         # Administration tables, modals, and management forms
 │   │   ├── ListUpload/         # Supplier list upload, review and invite screens
+│   │   ├── Chat/               # Superadmin assistant side panel
 │   │   └── ui/                 # Core atom components (hover cards, watermarks, dialogs)
 │   ├── context/                # Client state contexts (e.g., Active client, session)
 │   ├── lib/                    # Core utilities, Supabase client, and mock dataset backups
+│   │   ├── chat/               # Assistant: saved chats, tools, confirm and undo
 │   │   ├── invitations/        # Creating and sending supplier invitations
 │   │   └── list-uploads/       # List upload: reading, review rules, database access
 │   ├── types/                  # TypeScript interface definitions (scores, pillars, clients)

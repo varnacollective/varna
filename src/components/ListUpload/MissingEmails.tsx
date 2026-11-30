@@ -1,0 +1,84 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, CheckCircle2, Download, Loader2, Upload } from "lucide-react";
+import type { AppliedEmails } from "@/lib/list-uploads/missing-emails";
+import { errorFrom } from "./read-stream";
+
+/**
+ * The missing-emails Excel for a hotel: download it to send to the hotel, and
+ * take it back once the hotel has filled in the emails.
+ */
+export default function MissingEmails({ hotelId, missing }: { hotelId: string; missing: number }) {
+  const router = useRouter();
+  const picker = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<{ ok: true; applied: AppliedEmails } | { ok: false; error: string } | null>(null);
+
+  async function upload(file: File) {
+    setBusy(true);
+    setOutcome(null);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      const response = await fetch("/api/superadmin/list-uploads/missing-emails", { method: "POST", body: form });
+      if (!response.ok) throw new Error(await errorFrom(response));
+      setOutcome({ ok: true, applied: (await response.json()) as AppliedEmails });
+      router.refresh();
+    } catch (caught) {
+      setOutcome({ ok: false, error: caught instanceof Error ? caught.message : "The file could not be read." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {missing > 0 && (
+          <a href={`/api/superadmin/list-uploads/missing-emails?hotel=${encodeURIComponent(hotelId)}`} download className="sa-btn-secondary">
+            <Download className="h-4 w-4" aria-hidden /> Missing-emails Excel ({missing})
+          </a>
+        )}
+        <input
+          ref={picker}
+          type="file"
+          accept=".xlsx"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void upload(file);
+          }}
+        />
+        <button type="button" className="sa-btn-secondary cursor-pointer disabled:cursor-not-allowed! disabled:opacity-50" disabled={busy} onClick={() => picker.current?.click()}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />} Add returned emails
+        </button>
+      </div>
+      {outcome && (
+        <p
+          role={outcome.ok ? "status" : "alert"}
+          className={`flex items-start gap-2 rounded-[var(--sa-radius-sm)] border px-3 py-2 text-[13px] ${
+            outcome.ok
+              ? "border-[var(--sa-success)] bg-[var(--sa-success-tint)] text-[var(--sa-success-fg)]"
+              : "border-[var(--sa-danger)] bg-[var(--sa-danger-tint)] text-[var(--sa-danger-fg)]"
+          }`}
+        >
+          {outcome.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
+          <span>
+            {outcome.ok
+              ? `${String(outcome.applied.updated.length)} email${outcome.applied.updated.length === 1 ? "" : "s"} added.` +
+                (outcome.applied.skipped.length > 0
+                  ? ` ${String(outcome.applied.skipped.length)} row${outcome.applied.skipped.length === 1 ? "" : "s"} skipped: ${outcome.applied.skipped
+                      .slice(0, 3)
+                      .map((s) => `row ${String(s.row)} (${s.reason})`)
+                      .join("; ")}${outcome.applied.skipped.length > 3 ? "…" : ""}`
+                  : "")
+              : outcome.error}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}

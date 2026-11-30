@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FileUp, ListChecks, UserPlus } from "lucide-react";
 import HotelDirectory from "@/components/ListUpload/HotelDirectory";
 import HotelTabs from "@/components/ListUpload/HotelTabs";
+import MissingEmails from "@/components/ListUpload/MissingEmails";
 import PageHeader from "@/components/ListUpload/PageHeader";
 import ReviewView from "@/components/ListUpload/ReviewView";
 import UploadList from "@/components/ListUpload/UploadList";
@@ -62,6 +63,7 @@ export default async function SupplierListsPage({ searchParams }: PageProps<"/su
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           <HotelTabs hotel={hotel} tab={tab} />
+          <MissingEmails hotelId={hotel.id} missing={hotel.counts.missing_contact} />
           {tab === "lists" ? (
             <UploadList uploads={hotelLists} />
           ) : (

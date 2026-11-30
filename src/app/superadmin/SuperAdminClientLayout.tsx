@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import ChatPanel from "@/components/Chat/ChatPanel";
 import {
   LayoutDashboard,
   Users,
@@ -415,6 +416,7 @@ export default function SuperAdminClientLayout({
         >
           {children}
         </main>
+        <ChatPanel />
       </div>
     </div>
   );

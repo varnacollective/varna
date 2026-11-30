@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListChecks } from "lucide-react";
 import PageHeader from "@/components/ListUpload/PageHeader";
+import MoveList from "@/components/ListUpload/MoveList";
 import ReviewView from "@/components/ListUpload/ReviewView";
 import RunDetails from "@/components/ListUpload/RunDetails";
 import { hotelHref, newListHref, NO_HOTEL } from "@/lib/list-uploads/hotels";
+import { listHotels } from "@/lib/list-uploads/hotel-queries";
 import { getReviewSuppliers, getUpload } from "@/lib/list-uploads/queries";
 
 export const metadata = { title: "Review suppliers" };
@@ -16,7 +18,12 @@ export default async function ReviewUploadPage({ params }: PageProps<"/superadmi
   if (!UUID.test(id)) notFound();
   const upload = await getUpload(id);
   if (!upload) notFound();
-  const suppliers = upload.status === "review" || upload.status === "done" ? await getReviewSuppliers(id) : [];
+  const [suppliers, hotels] = await Promise.all([
+    upload.status === "review" || upload.status === "done" ? getReviewSuppliers(id) : Promise.resolve([]),
+    listHotels(),
+  ]);
+  // Invitations name the hotel: a list with invited suppliers stays where it is.
+  const canMove = !suppliers.some((s) => s.invitation_id);
 
   const fileNames = upload.files.map((f) => f.name).join(", ");
   const when = new Date(upload.createdAt).toLocaleString("en-IN", {
@@ -32,6 +39,7 @@ export default async function ReviewUploadPage({ params }: PageProps<"/superadmi
         title="Review Suppliers"
         subtitle={`${upload.clientName ?? "No hotel"} · ${fileNames} · ${when}`}
         back={{ href: hotelHref(upload.clientId ?? NO_HOTEL, "lists"), label: `Back to ${upload.clientName ?? "lists with no hotel"}` }}
+        {...(canMove ? { actions: <MoveList listId={id} current={upload.clientId} hotels={hotels} /> } : {})}
       />
 
       {upload.status === "review" || upload.status === "done" ? (

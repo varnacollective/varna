@@ -27,6 +27,10 @@
     "tests/auth/**/*",
     "src/lib/assessment-links.ts",
     "tests/assessment-links/**/*",
+    "src/lib/chat/**/*",
+    "src/app/api/superadmin/chat/**/*",
+    "src/components/Chat/**/*",
+    "tests/chat/**/*",
     "vitest.config.mts"
   ]
 }
