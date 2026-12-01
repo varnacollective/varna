@@ -31,6 +31,12 @@
     "src/app/api/superadmin/chat/**/*",
     "src/components/Chat/**/*",
     "tests/chat/**/*",
+    "src/lib/mcp/**/*",
+    "src/app/api/mcp/**/*",
+    "src/app/.well-known/**/*",
+    "src/app/oauth/**/*",
+    "src/app/superadmin/assistant/**/*",
+    "tests/mcp/**/*",
     "vitest.config.mts"
   ]
 }

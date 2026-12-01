@@ -12,13 +12,14 @@
     "chat:eval": "CHAT_EVAL=1 vitest run tests/chat/assistant-eval.test.ts",
     "list:samples": "tsx scripts/list-agent/make-samples.mts",
     "typecheck:strict": "next typegen && tsx scripts/list-agent/typecheck-strict.mts",
-    "lint:strict": "next typegen && eslint src/agents src/lib/list-uploads src/lib/invitations src/lib/email-outbox src/app/api/email-outbox tests/email-outbox src/components/ListUpload src/app/api/superadmin/list-uploads src/app/superadmin/partners/invitations/upload tests/agents tests/list-uploads tests/support tests/auth src/lib/auth src/app/api/superadmin/logins src/app/superadmin/credentials src/lib/assessment-links.ts tests/assessment-links scripts/list-agent src/lib/chat src/app/api/superadmin/chat src/components/Chat tests/chat vitest.config.mts"
+    "lint:strict": "next typegen && eslint src/agents src/lib/list-uploads src/lib/invitations src/lib/email-outbox src/app/api/email-outbox tests/email-outbox src/components/ListUpload src/app/api/superadmin/list-uploads src/app/superadmin/partners/invitations/upload tests/agents tests/list-uploads tests/support tests/auth src/lib/auth src/app/api/superadmin/logins src/app/superadmin/credentials src/lib/assessment-links.ts tests/assessment-links scripts/list-agent src/lib/chat src/app/api/superadmin/chat src/components/Chat tests/chat src/lib/mcp src/app/api/mcp src/app/.well-known src/app/oauth src/app/superadmin/assistant tests/mcp vitest.config.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.56",
     "@ai-sdk/react": "^4.0.86",
     "@cantoo/pdf-lib": "2.11.1",
     "@hookform/resolvers": "^5.9.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@react-pdf/renderer": "^4.9.0",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",

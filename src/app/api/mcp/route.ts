@@ -1,0 +1,29 @@
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { bearerToken, callerFrom } from "@/lib/mcp/auth";
+import { signInRequired } from "@/lib/mcp/metadata";
+import { connectorServer } from "@/lib/mcp/server";
+
+/**
+ * The claude.ai connector (MCP over streamable HTTP, stateless). Every
+ * request carries a Supabase OAuth access token; only superadmins get in.
+ */
+
+// Room for the work some tools start after answering (reading a list, compare).
+export const maxDuration = 300;
+
+async function handle(request: Request): Promise<Response> {
+  const origin = new URL(request.url).origin;
+  const token = bearerToken(request);
+  if (!token) return signInRequired(origin);
+  const caller = await callerFrom(token);
+  if (!caller) return signInRequired(origin, "invalid_token");
+
+  const server = connectorServer(caller.userId, origin);
+  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
+  await server.connect(transport);
+  return transport.handleRequest(request, {
+    authInfo: { token: caller.token, clientId: caller.clientId, scopes: [], expiresAt: caller.expiresAt },
+  });
+}
+
+export { handle as GET, handle as POST, handle as DELETE };

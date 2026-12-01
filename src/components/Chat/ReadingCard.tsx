@@ -26,13 +26,15 @@ export default function ReadingCard({ listId, onFinished }: { listId: string; on
 
   useEffect(() => {
     let stopped = false;
+    // A function, so the check is made again after each await.
+    const isStopped = () => stopped;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function check() {
       const response = await fetch(`/api/superadmin/chat/lists/${listId}`).catch(() => null);
-      if (stopped) return;
+      if (isStopped()) return;
       if (response?.ok) {
         const state = (await response.json()) as ListState;
-        if (stopped) return;
+        if (isStopped()) return;
         setList(state);
         if (state.status === "reading") sawReading.current = true;
         else if (sawReading.current && !told.current) {

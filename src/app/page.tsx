@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 
@@ -76,7 +77,8 @@ export default function LoginPage() {
 
       if (data.isSuperAdmin) {
         localStorage.setItem("varna_superadmin", "true");
-        router.push("/superadmin");
+        // Signing in to connect claude.ai: back to the consent page.
+        router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")) ?? "/superadmin");
       } else {
         localStorage.removeItem("varna_superadmin");
         const targetUrl = data.redirectUrl || (data.isGroup ? "/group-dashboard" : "/dashboard");

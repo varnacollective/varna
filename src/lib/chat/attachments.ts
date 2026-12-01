@@ -54,9 +54,10 @@ export async function createAttachments(
   if (error) throw new Error(error.message);
   const targets = await Promise.all(rows.map((r) => db.storage.from(UPLOAD_BUCKET).createSignedUploadUrl(r.storage_path)));
   return rows.map((r, i) => {
-    const target = targets[i];
-    if (!target?.data || target.error) throw new Error(target?.error?.message ?? "No upload link");
-    return { id: r.id, file_name: r.file_name, size_bytes: r.size_bytes, path: target.data.path, token: target.data.token };
+    const target = targets.at(i);
+    const data = target?.data;
+    if (!data) throw new Error(target?.error.message ?? "No upload link");
+    return { id: r.id, file_name: r.file_name, size_bytes: r.size_bytes, path: data.path, token: data.token };
   });
 }
 

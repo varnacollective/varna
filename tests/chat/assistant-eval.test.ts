@@ -147,7 +147,7 @@ describe.skipIf(!RUN)("assistant eval (real model, synthetic data)", () => {
   const ready = async () => {
     setup ??= {
       provider: new GeminiProvider({ apiKey: process.env.GEMINI_API_KEY ?? "", model, minIntervalMs: rpm > 0 ? Math.ceil(60_000 / rpm) : 0 }),
-      tools: (await import("@/lib/chat/tools")).chatTools as ChatTool<unknown>[],
+      tools: (await import("@/lib/chat/tools")).chatTools,
     };
     return setup;
   };

@@ -18,6 +18,7 @@ export async function listSessions(userId: string, limit = 100): Promise<ChatSes
     .from("chat_sessions")
     .select(SESSION_COLUMNS)
     .eq("user_id", userId)
+    .eq("source", "panel")
     .order("updated_at", { ascending: false })
     .limit(limit)
     .overrideTypes<ChatSessionRow[], { merge: false }>();
@@ -36,6 +37,7 @@ export async function getSession(userId: string, id: string): Promise<SessionSta
     .select(`${SESSION_COLUMNS}, summary, summary_upto`)
     .eq("user_id", userId)
     .eq("id", id)
+    .eq("source", "panel")
     .maybeSingle<SessionState>();
   if (error) throw new Error(error.message);
   return data;
@@ -49,6 +51,29 @@ export async function createSession(userId: string, title: string): Promise<Sess
     .single<SessionState>();
   if (error) throw new Error(error.message);
   return data;
+}
+
+/**
+ * The user's chat for claude.ai (one per user, not listed in Past chats).
+ * It holds what Claude changed, so Undo and Confirm work the same way.
+ */
+export async function claudeSession(userId: string): Promise<string> {
+  const db = createAdminClient();
+  const find = () =>
+    db.from("chat_sessions").select("id").eq("user_id", userId).eq("source", "claude").maybeSingle<{ id: string }>();
+  const found = await find();
+  if (found.error) throw new Error(found.error.message);
+  if (found.data) return found.data.id;
+  const { data, error } = await db
+    .from("chat_sessions")
+    .insert({ user_id: userId, title: "claude.ai", source: "claude" })
+    .select("id")
+    .single<{ id: string }>();
+  if (data) return data.id;
+  // Two first calls at once: the other one created it.
+  const again = await find();
+  if (again.data) return again.data.id;
+  throw new Error(error.message);
 }
 
 export async function touchSession(id: string, fields: { summary?: string; summary_upto?: number } = {}): Promise<void> {
@@ -153,7 +178,7 @@ interface RawAction {
   created_at: string;
 }
 
-function toActionRow(a: RawAction): ChatActionRow {
+export function toActionRow(a: RawAction): ChatActionRow {
   return {
     id: a.id,
     tool: a.tool,
