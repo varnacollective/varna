@@ -7,7 +7,7 @@ import type { AppliedEmails } from "@/lib/list-uploads/missing-emails";
 import { errorFrom } from "./read-stream";
 
 /**
- * The missing-emails Excel for a hotel: download it to send to the hotel, and
+ * The missing-emails Excel for a hotel: export it to send to the hotel, and
  * take it back once the hotel has filled in the emails.
  */
 export default function MissingEmails({ hotelId, missing }: { hotelId: string; missing: number }) {
@@ -36,10 +36,15 @@ export default function MissingEmails({ hotelId, missing }: { hotelId: string; m
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        {missing > 0 && (
+        {/* Always shown, so it can be found; greyed out while there is nothing to export. */}
+        {missing > 0 ? (
           <a href={`/api/superadmin/list-uploads/missing-emails?hotel=${encodeURIComponent(hotelId)}`} download className="sa-btn-secondary">
-            <Download className="h-4 w-4" aria-hidden /> Missing-emails Excel ({missing})
+            <Download className="h-4 w-4" aria-hidden /> Export missing emails ({missing})
           </a>
+        ) : (
+          <button type="button" className="sa-btn-secondary cursor-not-allowed! opacity-50" disabled title="Every supplier of this hotel has an email.">
+            <Download className="h-4 w-4" aria-hidden /> Export missing emails (0)
+          </button>
         )}
         <input
           ref={picker}
