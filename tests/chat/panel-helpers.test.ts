@@ -42,9 +42,14 @@ describe("past chats", () => {
     ]);
   });
 
-  it("shows dashboard notes without their markers", () => {
-    expect(noteText("[Note from the dashboard, not typed by the user] The list a.xlsx finished reading: 3 suppliers. Tell the user briefly.")).toBe(
-      "The list a.xlsx finished reading: 3 suppliers.",
+  it("shows dashboard notes as one short line, without ids or instructions", () => {
+    const marker = "[Note from the dashboard, not typed by the user] ";
+    expect(noteText(`${marker}The list a.csv (list_id 123, Example Inn) finished reading: 3 suppliers, 2 ready. Sum it up for the user.`)).toBe("a.csv has been read.");
+    expect(noteText(`${marker}The list a.csv (list_id 123) could not be read: Not a spreadsheet.`)).toBe("a.csv could not be read: Not a spreadsheet.");
+    expect(noteText(`${marker}The user confirmed "Send invitations to 2 suppliers in Example Inn". 2 invitation emails are queued and will go out shortly.`)).toBe(
+      "You confirmed: Send invitations to 2 suppliers in Example Inn. 2 invitation emails are queued and will go out shortly.",
     );
+    expect(noteText(`${marker}The user cancelled "Send invitations to 2 suppliers". Nothing was sent.`)).toBe("You cancelled: Send invitations to 2 suppliers. Nothing was sent.");
+    expect(noteText(`${marker}The user pressed Undo on "Moved a list": it has been undone.`)).toBe("Undone: Moved a list.");
   });
 });

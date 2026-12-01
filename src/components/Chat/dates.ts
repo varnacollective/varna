@@ -29,7 +29,21 @@ function labelFor(when: Date, today: number): string {
   return when.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }
 
-/** A dashboard note as the user reads it (without the marker the assistant gets). */
+/**
+ * A dashboard note as the user reads it: one short line. The full note
+ * (counts, ids, instructions) is for the assistant, which explains it.
+ */
 export function noteText(text: string): string {
-  return text.replace(/^\[Note from the dashboard, not typed by the user\]\s*/, "").replace(/\s*Tell the user[^.]*\.$/, "");
+  const note = text.replace(/^\[Note from the dashboard, not typed by the user\]\s*/, "");
+  const read = /^The list (.+?) \(list_id [^)]*\) finished reading/.exec(note);
+  if (read) return `${read[1] ?? "The list"} has been read.`;
+  const failed = /^The list (.+?) \(list_id [^)]*\) could not be read: (.*)$/.exec(note);
+  if (failed) return `${failed[1] ?? "The list"} could not be read: ${failed[2] ?? ""}`;
+  const confirmed = /^The user confirmed "(.+?)"\. (.*)$/.exec(note);
+  if (confirmed) return `You confirmed: ${confirmed[1] ?? ""}. ${confirmed[2] ?? ""}`;
+  const cancelled = /^The user cancelled "(.+?)"\./.exec(note);
+  if (cancelled) return `You cancelled: ${cancelled[1] ?? ""}. Nothing was sent.`;
+  const undone = /^The user pressed Undo on "(.+?)"/.exec(note);
+  if (undone) return `Undone: ${undone[1] ?? ""}.`;
+  return note.replace(/\s*(Tell the user|Sum it up)[\s\S]*$/, "");
 }
