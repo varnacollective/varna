@@ -52,12 +52,12 @@ describe("connector sign-in", () => {
 
   it("lets a superadmin in through an OAuth token", async () => {
     claims = superadmin;
-    expect(await callerFrom("t")).toEqual({ caller: { userId: "superadmin", clientId: "claude-client", token: "t", expiresAt: 2_000_000_000 } });
+    expect(await callerFrom("h.p.s")).toEqual({ caller: { userId: "superadmin", clientId: "claude-client", token: "h.p.s", expiresAt: 2_000_000_000 } });
   });
 
   it("reads the role from the account, not the token", async () => {
     claims = { ...superadmin, app_metadata: { role: "client", client_id: "CLT-001" } };
-    expect(await callerFrom("t")).toMatchObject({ caller: { userId: "superadmin" } });
+    expect(await callerFrom("h.p.s")).toMatchObject({ caller: { userId: "superadmin" } });
   });
 
   it.each([
@@ -65,15 +65,24 @@ describe("connector sign-in", () => {
     ["a normal session token (no OAuth client)", { ...superadmin, client_id: undefined }, "not_oauth"],
   ])("refuses %s", async (_, value, reason) => {
     claims = value;
-    expect(await callerFrom("t")).toMatchObject({ refused: reason });
+    expect(await callerFrom("h.p.s")).toMatchObject({ refused: reason });
   });
 
   it("refuses hotel accounts and unknown users", async () => {
     claims = superadmin;
     appMetadata = { role: "client", client_id: "CLT-001" };
-    expect(await callerFrom("t")).toMatchObject({ refused: "not_superadmin" });
+    expect(await callerFrom("h.p.s")).toMatchObject({ refused: "not_superadmin" });
     appMetadata = null;
-    expect(await callerFrom("t")).toMatchObject({ refused: "no_account" });
+    expect(await callerFrom("h.p.s")).toMatchObject({ refused: "no_account" });
+  });
+
+  it("checks a token that isn't a JWT with Supabase's userinfo", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ sub: "user-1" }));
+    expect(await callerFrom("opaque")).toMatchObject({ caller: { userId: "superadmin" } });
+    expect(fetch.mock.calls[0]?.[0]).toBe("https://project.supabase.example/auth/v1/oauth/userinfo");
+    fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    expect(await callerFrom("opaque")).toMatchObject({ refused: "invalid_token", detail: "userinfo 401 (token: 1 parts, 6 chars)" });
+    fetch.mockRestore();
   });
 
   it("points claude.ai at Supabase Auth", async () => {
