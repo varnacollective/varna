@@ -31,6 +31,8 @@ import {
   ChevronDown,
   ChevronRight,
   Search,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 
 type NavChild = { name: string; href: string };
@@ -93,11 +95,28 @@ export default function SuperAdminClientLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Desktop only: the sidebar shrinks to an icon rail. Remembered per browser.
+  const [collapsed, setCollapsed] = useState(false);
+  const toggleCollapsed = () => {
+    setCollapsed((v) => {
+      try {
+        localStorage.setItem("varna-sa-sidebar", v ? "open" : "collapsed");
+      } catch {
+        // Private windows: it just isn't remembered.
+      }
+      return !v;
+    });
+  };
   const [mounted, setMounted] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    try {
+      setCollapsed(localStorage.getItem("varna-sa-sidebar") === "collapsed");
+    } catch {
+      // Private windows: start open.
+    }
   }, []);
 
   // Keyboard shortcut for search
@@ -150,10 +169,9 @@ export default function SuperAdminClientLayout({
 
       {/* Sidebar */}
       <aside
-        className={`sa-sidebar fixed top-0 bottom-0 left-0 z-50 flex flex-col transition-transform duration-300 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
-        }`}
-        style={{ width: "256px" }}
+        className={`sa-sidebar fixed top-0 bottom-0 left-0 z-50 flex flex-col overflow-hidden transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none w-64! ${
+          collapsed ? "md:w-[72px]!" : ""
+        } ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
         {/* Logo area */}
         <div
@@ -162,8 +180,8 @@ export default function SuperAdminClientLayout({
             borderBottom: "1px solid var(--sa-border)",
           }}
         >
-          <div className="flex items-center justify-between">
-            <Link href="/superadmin" className="flex flex-col gap-1.5">
+          <div className={`flex items-center justify-between ${collapsed ? "md:justify-center" : ""}`}>
+            <Link href="/superadmin" className={`flex flex-col gap-1.5 ${collapsed ? "md:hidden" : ""}`}>
               <Image
                 src="/Varnawordmark.svg"
                 alt="Varna"
@@ -181,8 +199,20 @@ export default function SuperAdminClientLayout({
             >
               <X className="w-4 h-4" />
             </button>
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              className="hidden md:grid place-items-center rounded p-1.5 cursor-pointer hover:bg-[var(--sa-sidebar-hover-bg)]"
+              style={{ color: "var(--sa-muted)" }}
+              aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+              aria-expanded={!collapsed}
+              title={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+            >
+              {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
           </div>
           <div
+            className={collapsed ? "md:hidden!" : ""}
             style={{
               display: "inline-flex",
               marginTop: "10px",
@@ -203,9 +233,13 @@ export default function SuperAdminClientLayout({
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto" style={{ padding: "8px 12px" }}>
           {NAV_GROUPS.map((group, gi) => (
-            <div key={gi} style={{ marginBottom: "4px" }}>
+            <div
+              key={gi}
+              className={collapsed && gi > 0 ? "md:mt-2 md:pt-2 md:border-t md:border-[var(--sa-border)]" : ""}
+              style={{ marginBottom: "4px" }}
+            >
               {group.label && (
-                <div className="sa-nav-group-label">{group.label}</div>
+                <div className={`sa-nav-group-label ${collapsed ? "md:hidden" : ""}`}>{group.label}</div>
               )}
               {group.items.map((item) => {
                 const Icon = item.icon;
@@ -215,11 +249,12 @@ export default function SuperAdminClientLayout({
                     key={item.href}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`sa-nav-item ${active ? "active" : ""}`}
+                    className={`sa-nav-item ${active ? "active" : ""} ${collapsed ? "md:justify-center md:px-0!" : ""}`}
                     style={{ marginBottom: "2px" }}
+                    title={collapsed ? item.name : undefined}
                   >
                     <Icon className="w-4 h-4 shrink-0" style={{ opacity: active ? 1 : 0.6 }} />
-                    <span style={{ flex: 1 }}>{item.name}</span>
+                    <span className={collapsed ? "md:sr-only" : ""} style={{ flex: 1 }}>{item.name}</span>
                   </Link>
                 );
               })}
@@ -238,32 +273,38 @@ export default function SuperAdminClientLayout({
           }}
         >
           {/* Live sync indicator */}
-          <div className="sa-live-dot" style={{ padding: "0 4px" }}>
+          <div className={`sa-live-dot ${collapsed ? "md:hidden!" : ""}`} style={{ padding: "0 4px" }}>
             PostgreSQL · Live Sync
           </div>
 
           <Link
             href="/dashboard"
-            className="sa-nav-item"
+            className={`sa-nav-item ${collapsed ? "md:justify-center md:px-0!" : ""}`}
             style={{ fontSize: "12px" }}
+            title={collapsed ? "View Client Dashboard" : undefined}
           >
-            <ExternalLink className="w-3.5 h-3.5" style={{ opacity: 0.5 }} />
-            View Client Dashboard
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" style={{ opacity: 0.5 }} />
+            <span className={collapsed ? "md:sr-only" : ""}>View Client Dashboard</span>
           </Link>
 
           <button
             onClick={handleLogout}
-            className="sa-nav-item w-full text-left"
+            className={`sa-nav-item w-full text-left ${collapsed ? "md:justify-center md:px-0!" : ""}`}
             style={{ fontSize: "12px", color: "var(--sa-danger)" }}
+            title={collapsed ? "Logout" : undefined}
           >
-            <LogOut className="w-3.5 h-3.5" />
-            Logout
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            <span className={collapsed ? "md:sr-only" : ""}>Logout</span>
           </button>
         </div>
       </aside>
 
       {/* Main area */}
-      <div className="flex flex-col flex-1 min-w-0 min-h-screen md:ml-[256px]">
+      <div
+        className={`flex flex-col flex-1 min-w-0 min-h-screen transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          collapsed ? "md:ml-[72px]" : "md:ml-[256px]"
+        }`}
+      >
         {/* Top bar */}
         <header className="sa-topbar sticky top-0 z-30">
           {/* Mobile menu button */}
