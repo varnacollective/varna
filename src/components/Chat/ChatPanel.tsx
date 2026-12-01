@@ -66,7 +66,7 @@ export default function ChatPanel() {
       >
         <header className="flex items-center gap-1 border-b border-[var(--sa-border)] px-3 py-2.5">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white" style={{ background: "var(--sa-accent)" }}>
-            <AssistantMark className="h-4 w-4" />
+            <AssistantMark animated={open} busy={assistant.busy} className="h-6 w-6" />
           </span>
           <h2 className="min-w-0 flex-1 truncate px-1 text-[14px] font-semibold">{showPast ? "Past chats" : assistant.title}</h2>
           <button

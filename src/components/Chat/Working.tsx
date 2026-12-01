@@ -4,8 +4,8 @@ import AssistantMark from "./AssistantMark";
 export default function Working({ label }: { label: string }) {
   return (
     <div role="status" className="flex items-center gap-2.5 self-start text-[12px] text-[var(--sa-muted)]">
-      <span className="grid h-6 w-6 place-items-center rounded-full bg-[var(--sa-accent-tint)] text-[var(--sa-accent)]">
-        <AssistantMark className="h-3.5 w-3.5 animate-[pulse_1.6s_ease-in-out_infinite] motion-reduce:animate-none" />
+      <span className="grid h-7 w-7 place-items-center rounded-full" style={{ background: "var(--sa-accent)" }}>
+        <AssistantMark animated busy className="h-6 w-6" />
       </span>
       <span>{label}</span>
       <span aria-hidden className="flex gap-1">

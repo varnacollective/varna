@@ -43,7 +43,7 @@ export default function Launcher({ ref, open, busy, onOpen }: Props) {
           mask: "radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))",
         }}
       />
-      <AssistantMark className="h-7 w-7 drop-shadow-sm transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-[18deg] motion-reduce:transition-none" />
+      <AssistantMark animated={!open} busy={busy} className="h-10 w-10 drop-shadow-sm transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:transition-none" />
       {/* Name on hover, for mouse users (screen readers get the label). */}
       <span
         aria-hidden
