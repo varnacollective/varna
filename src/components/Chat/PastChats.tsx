@@ -11,10 +11,12 @@ interface Props {
   load: () => Promise<void>;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<void>;
+  /** Start fetching a chat the pointer or focus is on. */
+  onPrefetch: (id: string) => void;
 }
 
 /** Saved chats by date; open one to carry on, or delete it. */
-export default function PastChats({ sessions, currentId, load, onOpen, onDelete }: Props) {
+export default function PastChats({ sessions, currentId, load, onOpen, onDelete, onPrefetch }: Props) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
 
@@ -67,6 +69,8 @@ export default function PastChats({ sessions, currentId, load, onOpen, onDelete 
                     <button
                       type="button"
                       onClick={() => onOpen(s.id)}
+                      onPointerEnter={() => onPrefetch(s.id)}
+                      onFocus={() => onPrefetch(s.id)}
                       aria-current={s.id === currentId ? "true" : undefined}
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 py-1.5 text-left text-[13px] text-[var(--sa-ink)] aria-[current=true]:font-semibold"
                     >

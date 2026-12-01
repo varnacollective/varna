@@ -9,9 +9,9 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/superadmin/
   const userId = await superadminId();
   if (!userId) return unauthorized();
   const { id } = await ctx.params;
-  const session = await getSession(userId, id);
+  // All three at once (one round trip, not two); messages are only sent if the chat is the user's.
+  const [session, messages, actions] = await Promise.all([getSession(userId, id), listMessages(id), listActions(id)]);
   if (!session) return Response.json({ error: "Chat not found." }, { status: 404 });
-  const [messages, actions] = await Promise.all([listMessages(id), listActions(id)]);
   const shown = { id: session.id, title: session.title, created_at: session.created_at, updated_at: session.updated_at };
   return Response.json({ session: shown, messages, actions });
 }

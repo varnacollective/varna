@@ -40,6 +40,12 @@ export default function ChatPanel() {
     if (open && !showPast) input.current?.focus();
   }, [open, showPast]);
 
+  // Fetch the chat list when the panel opens, so History is ready before it's clicked.
+  const { loadSessions } = assistant;
+  useEffect(() => {
+    if (open) void loadSessions();
+  }, [open, loadSessions]);
+
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [assistant.messages, assistant.working, open]);
@@ -110,15 +116,18 @@ export default function ChatPanel() {
               load={assistant.loadSessions}
               onOpen={(id) => {
                 if (assistant.busy) return;
-                void assistant.open(id).then(() => setShowPast(false));
+                setShowPast(false);
+                void assistant.open(id);
               }}
               onDelete={assistant.remove}
+              onPrefetch={assistant.prefetch}
             />
           </div>
         ) : (
           <>
             <div role="log" aria-live="polite" aria-relevant="additions" className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-              {assistant.messages.length === 0 && !assistant.busy && (
+              {assistant.loadingChat && <ChatSkeleton />}
+              {assistant.messages.length === 0 && !assistant.busy && !assistant.loadingChat && (
                 <div className="my-auto flex flex-col gap-3 text-[13px] text-[var(--sa-muted)]">
                   <p>
                     I can upload and read supplier lists, sort them into hotels, fix and approve suppliers, make the missing-emails
@@ -160,5 +169,16 @@ export default function ChatPanel() {
         )}
       </aside>
     </>
+  );
+}
+
+/** Placeholder bubbles while a chat loads the first time. */
+function ChatSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading the chat" className="flex flex-col gap-3">
+      {["ml-auto w-2/5", "w-4/5", "w-3/5", "ml-auto w-1/2", "w-3/4"].map((size, i) => (
+        <div key={i} className={`h-9 animate-pulse rounded-[var(--sa-radius-md)] bg-[var(--sa-sand)] motion-reduce:animate-none ${size}`} />
+      ))}
+    </div>
   );
 }

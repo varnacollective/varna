@@ -73,12 +73,16 @@ export interface Assistant {
   working: string | null;
   error: string | null;
   sessions: ChatSessionRow[] | null;
+  /** A chat is being fetched (first time it is opened). */
+  loadingChat: boolean;
   send: (text: string, files: File[]) => Promise<void>;
   act: (actionId: string, what: "confirm" | "cancel" | "undo") => Promise<void>;
   listRead: (listId: string) => Promise<void>;
   newChat: () => void;
   open: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  /** Fetch a chat ahead (on hover), so opening it is instant. */
+  prefetch: (id: string) => void;
   loadSessions: () => Promise<void>;
   clearError: () => void;
 }
@@ -93,6 +97,11 @@ export function useAssistant(): Assistant {
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<ChatSessionRow[] | null>(null);
   const current = useRef<string | null>(null);
+  const [loadingChat, setLoadingChat] = useState(false);
+  // Chats already fetched (or being fetched): opening one again is instant.
+  const cache = useRef(new Map<string, SavedChat>());
+  const inFlight = useRef(new Map<string, Promise<SavedChat | { error: string | null }>>());
+  const sessionsRef = useRef<ChatSessionRow[] | null>(null);
   // One turn at a time: a list finishing while the user types waits its turn.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -103,7 +112,28 @@ export function useAssistant(): Assistant {
     setMessages((old) => (old.some((m) => m.id === message.id) ? old : [...old, message]));
   }, []);
 
+  const fetchOnce = useCallback((id: string) => {
+    let pending = inFlight.current.get(id);
+    if (!pending) {
+      pending = fetchChat(id).then((chat) => {
+        inFlight.current.delete(id);
+        if (!("error" in chat)) cache.current.set(id, chat);
+        return chat;
+      });
+      inFlight.current.set(id, pending);
+    }
+    return pending;
+  }, []);
+
+  const prefetch = useCallback(
+    (id: string) => {
+      if (!cache.current.has(id)) void fetchOnce(id);
+    },
+    [fetchOnce],
+  );
+
   const show = useCallback((id: string, chat: SavedChat) => {
+    cache.current.set(id, chat);
     current.current = id;
     remember(id);
     setError(null);
@@ -113,15 +143,41 @@ export function useAssistant(): Assistant {
     setActions(new Map(chat.actions.map((a) => [a.id, a])));
   }, []);
 
+  /**
+   * Switch at once: a chat seen before shows straight away (then refreshes
+   * quietly); a new one shows its title and a placeholder while it loads.
+   */
   const open = useCallback(
     async (id: string) => {
-      const chat = await fetchChat(id);
+      const cached = cache.current.get(id);
+      if (cached) {
+        show(id, cached);
+      } else {
+        current.current = id;
+        setSessionId(id);
+        setTitle(sessionsRef.current?.find((s) => s.id === id)?.title ?? "Chat");
+        setMessages([]);
+        setActions(new Map());
+        setLoadingChat(true);
+      }
+      cache.current.delete(id);
+      const chat = await fetchOnce(id);
+      if (current.current !== id) return;
+      setLoadingChat(false);
       if ("error" in chat) {
         if (chat.error) setError(chat.error);
       } else show(id, chat);
     },
-    [show],
+    [show, fetchOnce],
   );
+
+  // Keep the open chat's cached copy up to date as messages arrive.
+  useEffect(() => {
+    const id = sessionId;
+    const cached = id ? cache.current.get(id) : undefined;
+    if (!id || !cached) return;
+    cache.current.set(id, { session: { ...cached.session, title }, messages, actions: [...actions.values()] });
+  }, [sessionId, title, messages, actions]);
 
   // Pick up the last chat after a reload.
   useEffect(() => {
@@ -144,6 +200,7 @@ export function useAssistant(): Assistant {
     setMessages([]);
     setActions(new Map());
     setError(null);
+    setLoadingChat(false);
   }, []);
 
   const postNow = useCallback(
@@ -158,6 +215,9 @@ export function useAssistant(): Assistant {
       await readLines(response, (event) => {
         switch (event.type) {
           case "session":
+            if (!cache.current.has(event.session.id)) {
+              cache.current.set(event.session.id, { session: event.session, messages: [], actions: [] });
+            }
             current.current = event.session.id;
             remember(event.session.id);
             setSessionId(event.session.id);
@@ -282,7 +342,9 @@ export function useAssistant(): Assistant {
       setError(await errorFrom(response));
       return;
     }
-    setSessions(((await response.json()) as { sessions: ChatSessionRow[] }).sessions);
+    const list = ((await response.json()) as { sessions: ChatSessionRow[] }).sessions;
+    sessionsRef.current = list;
+    setSessions(list);
   }, []);
 
   const remove = useCallback(
@@ -292,6 +354,7 @@ export function useAssistant(): Assistant {
         setError(await errorFrom(response));
         return;
       }
+      cache.current.delete(id);
       setSessions((old) => old?.filter((s) => s.id !== id) ?? null);
       if (current.current === id) newChat();
     },
@@ -307,6 +370,8 @@ export function useAssistant(): Assistant {
     working,
     error,
     sessions,
+    loadingChat,
+    prefetch,
     send,
     act,
     listRead,
