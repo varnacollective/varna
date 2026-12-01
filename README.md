@@ -146,6 +146,7 @@ varna/
 │   │   ├── api/                # Backend API routes
 │   │   │   ├── auth/           # Authentication endpoints & session validation
 │   │   │   ├── chat/           # Gemini AI streaming endpoint
+│   │   │   ├── mcp/            # claude.ai connector (MCP); OAuth discovery in .well-known/
 │   │   │   ├── export-report/  # PDF report export handler
 │   │   │   └── submit-assessment/ # Assessment submission endpoint
 │   │   ├── assessment/         # Public/tokenized supplier assessment portal
@@ -155,6 +156,7 @@ varna/
 │   │   │   ├── overview/       # High-level KPIs & performance breakdown
 │   │   │   └── suppliers/      # Supplier directory & profile dossiers
 │   │   ├── framework/          # Framework methodology redirect/alias
+│   │   ├── oauth/consent/      # Approve an app (claude.ai) connecting to Varna
 │   │   ├── group/              # Multi-property hospitality group intelligence
 │   │   ├── superadmin/         # Administrative portal for system management
 │   │   │   └── partners/invitations/upload/ # Upload a supplier list, review, invite
@@ -175,6 +177,7 @@ varna/
 │   ├── context/                # Client state contexts (e.g., Active client, session)
 │   ├── lib/                    # Core utilities, Supabase client, and mock dataset backups
 │   │   ├── chat/               # Assistant: saved chats, tools, confirm and undo
+│   │   ├── mcp/                # claude.ai connector: sign-in check, the assistant's tools over MCP
 │   │   ├── invitations/        # Creating and sending supplier invitations
 │   │   └── list-uploads/       # List upload: reading, review rules, database access
 │   ├── types/                  # TypeScript interface definitions (scores, pillars, clients)
