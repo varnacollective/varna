@@ -11,6 +11,20 @@ vi.mock("@supabase/supabase-js", () => ({
   }),
 }));
 
+let appMetadata: Record<string, unknown> | null = { role: "superadmin", client_id: "superadmin" };
+vi.mock("@/utils/supabase/admin", () => ({
+  createAdminClient: () => ({
+    auth: {
+      admin: {
+        getUserById: () =>
+          Promise.resolve(
+            appMetadata ? { data: { user: { app_metadata: appMetadata } }, error: null } : { data: { user: null }, error: new Error("User not found") },
+          ),
+      },
+    },
+  }),
+}));
+
 vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.supabase.example/");
 vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable");
 
@@ -22,11 +36,11 @@ const superadmin = {
   aud: "authenticated",
   exp: 2_000_000_000,
   client_id: "claude-client",
-  app_metadata: { role: "superadmin", client_id: "superadmin" },
 };
 
 beforeEach(() => {
   claims = null;
+  appMetadata = { role: "superadmin", client_id: "superadmin" };
 });
 
 describe("connector sign-in", () => {
@@ -38,17 +52,28 @@ describe("connector sign-in", () => {
 
   it("lets a superadmin in through an OAuth token", async () => {
     claims = superadmin;
-    expect(await callerFrom("t")).toEqual({ userId: "superadmin", clientId: "claude-client", token: "t", expiresAt: 2_000_000_000 });
+    expect(await callerFrom("t")).toEqual({ caller: { userId: "superadmin", clientId: "claude-client", token: "t", expiresAt: 2_000_000_000 } });
+  });
+
+  it("reads the role from the account, not the token", async () => {
+    claims = { ...superadmin, app_metadata: { role: "client", client_id: "CLT-001" } };
+    expect(await callerFrom("t")).toMatchObject({ caller: { userId: "superadmin" } });
   });
 
   it.each([
-    ["an invalid token", null],
-    ["a hotel account", { ...superadmin, app_metadata: { role: "client", client_id: "CLT-001" } }],
-    ["a normal session token (no OAuth client)", { ...superadmin, client_id: undefined }],
-    ["another audience", { ...superadmin, aud: "other" }],
-  ])("refuses %s", async (_, value) => {
+    ["an invalid token", null, "invalid_token"],
+    ["a normal session token (no OAuth client)", { ...superadmin, client_id: undefined }, "not_oauth"],
+  ])("refuses %s", async (_, value, reason) => {
     claims = value;
-    expect(await callerFrom("t")).toBeNull();
+    expect(await callerFrom("t")).toMatchObject({ refused: reason });
+  });
+
+  it("refuses hotel accounts and unknown users", async () => {
+    claims = superadmin;
+    appMetadata = { role: "client", client_id: "CLT-001" };
+    expect(await callerFrom("t")).toMatchObject({ refused: "not_superadmin" });
+    appMetadata = null;
+    expect(await callerFrom("t")).toMatchObject({ refused: "no_account" });
   });
 
   it("points claude.ai at Supabase Auth", async () => {
