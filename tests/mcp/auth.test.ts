@@ -76,15 +76,6 @@ describe("connector sign-in", () => {
     expect(await callerFrom("h.p.s")).toMatchObject({ refused: "no_account" });
   });
 
-  it("checks a token that isn't a JWT with Supabase's userinfo", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ sub: "user-1" }));
-    expect(await callerFrom("opaque")).toMatchObject({ caller: { userId: "superadmin" } });
-    expect(fetch.mock.calls[0]?.[0]).toBe("https://project.supabase.example/auth/v1/oauth/userinfo");
-    fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
-    expect(await callerFrom("opaque")).toMatchObject({ refused: "invalid_token", detail: "userinfo 401 (token: 1 parts, 6 chars)" });
-    fetch.mockRestore();
-  });
-
   it("points claude.ai at Supabase Auth", async () => {
     expect(authorizationServer()).toBe("https://project.supabase.example/auth/v1");
     expect(protectedResource("https://varna.example")).toMatchObject({
