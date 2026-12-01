@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, History, Loader2, Sparkles, SquarePen, X } from "lucide-react";
+import { AlertCircle, History, SquarePen, X } from "lucide-react";
+import AssistantMark from "./AssistantMark";
 import Composer from "./Composer";
+import Launcher from "./Launcher";
 import Messages from "./Messages";
 import PastChats from "./PastChats";
 import { useAssistant } from "./use-assistant";
+import Working from "./Working";
 
 const EXAMPLES = [
   "Which hotels have suppliers waiting for review?",
@@ -45,29 +48,26 @@ export default function ChatPanel() {
 
   return (
     <>
-      {!open && (
-        <button
-          ref={opener}
-          type="button"
-          onClick={() => setOpen(true)}
-          className="fixed bottom-4 right-4 z-[55] inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--sa-accent)] px-4 py-2.5 text-[13px] font-medium text-white shadow-[var(--sa-shadow-lg)] hover:bg-[var(--sa-accent-hover)]"
-        >
-          <Sparkles className="h-4 w-4" aria-hidden />
-          Assistant
-          {assistant.busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="working" />}
-        </button>
-      )}
+      <Launcher ref={opener} open={open} busy={assistant.busy} onOpen={() => setOpen(true)} />
 
+      {/* Kept mounted while closed, so a list being read keeps being followed. Only transform and opacity animate. */}
       <aside
         aria-label="Assistant"
-        hidden={!open}
+        aria-hidden={!open}
+        inert={!open}
         onKeyDown={(e) => {
           if (e.key === "Escape") close();
         }}
-        className="fixed inset-0 z-[60] flex flex-col bg-[var(--sa-white)] text-[var(--sa-ink)] sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[420px] sm:border-l sm:border-[var(--sa-border)] sm:shadow-[var(--sa-shadow-lg)]"
+        className={`fixed inset-0 z-[60] flex flex-col bg-[var(--sa-white)] text-[var(--sa-ink)] transition-[transform,opacity,visibility] will-change-transform motion-reduce:transition-none sm:inset-y-3 sm:left-auto sm:right-3 sm:w-[420px] sm:rounded-[var(--sa-radius-lg)] sm:border sm:border-[var(--sa-border)] sm:shadow-[var(--sa-shadow-lg)] ${
+          open
+            ? "visible translate-y-0 opacity-100 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:translate-x-0"
+            : "invisible translate-y-6 opacity-0 duration-200 ease-[cubic-bezier(0.4,0,1,1)] sm:translate-x-8 sm:translate-y-0"
+        }`}
       >
         <header className="flex items-center gap-1 border-b border-[var(--sa-border)] px-3 py-2.5">
-          <Sparkles className="h-4 w-4 shrink-0 text-[var(--sa-accent)]" aria-hidden />
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white" style={{ background: "var(--sa-accent)" }}>
+            <AssistantMark className="h-4 w-4" />
+          </span>
           <h2 className="min-w-0 flex-1 truncate px-1 text-[14px] font-semibold">{showPast ? "Past chats" : assistant.title}</h2>
           <button
             type="button"
@@ -143,11 +143,7 @@ export default function ChatPanel() {
                 </div>
               )}
               <Messages messages={assistant.messages} actions={assistant.actions} onAct={assistant.act} onListRead={onListRead} />
-              {assistant.working && (
-                <p className="flex items-center gap-2 text-[12px] text-[var(--sa-muted)]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> {assistant.working}…
-                </p>
-              )}
+              {assistant.busy && <Working label={assistant.working ?? "Thinking"} />}
               {assistant.error && (
                 <p role="alert" className="flex items-start gap-2 rounded-[var(--sa-radius-sm)] border border-[var(--sa-danger)] bg-[var(--sa-danger-tint)] px-3 py-2 text-[13px] text-[var(--sa-danger-fg)]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

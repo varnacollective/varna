@@ -15,6 +15,10 @@ interface Props {
   onListRead: (listId: string) => void;
 }
 
+/** New messages fade and rise in once, on the GPU; nothing moves for reduced motion. */
+const ENTER =
+  "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] starting:translate-y-1.5 starting:opacity-0 motion-reduce:transition-none";
+
 const textOf = (parts: ChatPart[]) =>
   parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim();
 
@@ -32,7 +36,7 @@ export default function Messages({ messages, actions, onAct, onListRead }: Props
       {messages.map((m) => {
         if (m.kind === "event") {
           return (
-            <p key={m.id} className="flex items-start gap-1.5 self-center px-2 text-center text-[12px] text-[var(--sa-muted)]">
+            <p key={m.id} className={`${ENTER} flex items-start gap-1.5 self-center px-2 text-center text-[12px] text-[var(--sa-muted)]`}>
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>{noteText(textOf(m.parts))}</span>
             </p>
@@ -47,7 +51,7 @@ export default function Messages({ messages, actions, onAct, onListRead }: Props
             });
             if (cards.length === 0) return null;
             return (
-              <div key={m.id} className="flex flex-col gap-2">
+              <div key={m.id} className={`${ENTER} flex flex-col gap-2`}>
                 {cards.map(({ id, card }) => {
                   if ("listId" in card) return <ReadingCard key={id} listId={card.listId} onFinished={onListRead} />;
                   const action = actions.get(card.actionId);
@@ -58,7 +62,7 @@ export default function Messages({ messages, actions, onAct, onListRead }: Props
           }
           const text = textOf(m.parts);
           return (
-            <div key={m.id} className="flex max-w-[85%] flex-col gap-1.5 self-end rounded-[var(--sa-radius-md)] bg-[var(--sa-accent-tint)] px-3 py-2 text-[13px] text-[var(--sa-ink)]">
+            <div key={m.id} className={`${ENTER} flex max-w-[85%] flex-col gap-1.5 self-end rounded-[var(--sa-radius-md)] bg-[var(--sa-accent-tint)] px-3 py-2 text-[13px] text-[var(--sa-ink)]`}>
               {text && <p className="whitespace-pre-wrap break-words">{text}</p>}
               {m.attachments.map((a) => (
                 <span key={a.id} className="inline-flex items-center gap-1.5 text-[12px] text-[var(--sa-ink-2)]">
@@ -72,7 +76,7 @@ export default function Messages({ messages, actions, onAct, onListRead }: Props
         const text = textOf(m.parts);
         if (!text) return null;
         return (
-          <div key={m.id} className="max-w-[92%] self-start break-words text-[13px] leading-relaxed text-[var(--sa-ink)]">
+          <div key={m.id} className={`${ENTER} max-w-[92%] self-start break-words text-[13px] leading-relaxed text-[var(--sa-ink)]`}>
             <Markdown text={text} />
           </div>
         );

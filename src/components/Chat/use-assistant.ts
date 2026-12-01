@@ -164,7 +164,8 @@ export function useAssistant(): Assistant {
             setTitle(event.session.title);
             break;
           case "message":
-            setWorking(null);
+            // The turn isn't over until "done": keep showing that it's working.
+            setWorking("Thinking");
             addMessage(event.message);
             break;
           case "action":
@@ -243,6 +244,7 @@ export function useAssistant(): Assistant {
   const listRead = useCallback(
     async (listId: string) => {
       setBusy(true);
+      setWorking("Reading the results");
       try {
         await post({ listRead: listId });
       } catch (caught) {
