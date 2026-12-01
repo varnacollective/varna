@@ -8,6 +8,7 @@ import { getHotelSuppliers } from "@/lib/list-uploads/hotel-queries";
 import { ManualSupplier } from "@/lib/list-uploads/manual";
 import { applyReturnedEmails } from "@/lib/list-uploads/missing-emails";
 import { moveUpload } from "@/lib/list-uploads/move-upload";
+import { applyUpdates } from "@/lib/list-uploads/update-from-list";
 import { getReviewSuppliers, getUpload } from "@/lib/list-uploads/queries";
 import { changeSupplier, decideMany, SupplierChange } from "@/lib/list-uploads/review";
 import { DECISIONS, EDITABLE_FIELDS, type ReviewSupplier } from "@/lib/list-uploads/types";
@@ -287,6 +288,35 @@ export const actionTools: ChatTool<ChatContext>[] = [
         updated: updated.length,
         skipped: skipped.slice(0, MAX_ROWS),
         link: hotelHref(hotelId),
+      };
+    },
+  }),
+  defineTool({
+    name: "apply_list_updates",
+    description:
+      "After compare_list: put the new or different values from an updated list on the hotel's saved suppliers, and set the list's copies of them aside (rejected) so nobody is invited twice. New suppliers in the list stay for review. Possible matches (similar names) are only included when the user has confirmed them.",
+    kind: "action",
+    input: z.strictObject({ list_id: ListId, include_possible_matches: z.boolean().optional() }),
+    run: async ({ list_id, include_possible_matches }, ctx) => {
+      const result = await applyUpdates(list_id, ctx.userId, include_possible_matches ?? false);
+      if (!result.ok) throw new ToolError(result.error);
+      const { updated, setAside, skipped } = result.applied;
+      const action = updated.length + setAside.length === 0 ? null : await record(ctx, {
+        tool: "apply_list_updates",
+        summary: `Updated ${String(updated.length)} supplier${updated.length === 1 ? "" : "s"} from the new list`,
+        args: { list_id, include_possible_matches },
+        undo: {
+          updated: updated.map((u) => ({ list_id: u.listId, supplier_id: u.supplierId, fields: u.before })),
+          set_aside: setAside.map((a) => ({ list_id: a.listId, supplier_id: a.supplierId, decision: a.decision })),
+        },
+      });
+      return {
+        done: true,
+        ...(action ? { action_id: action.id } : {}),
+        updated: updated.length,
+        set_aside_copies: setAside.length,
+        skipped: skipped.slice(0, MAX_ROWS),
+        link: listLink(list_id),
       };
     },
   }),

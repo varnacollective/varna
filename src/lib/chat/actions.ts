@@ -88,6 +88,10 @@ const FieldsUndo = z.strictObject({
   decision: z.enum(DECISIONS).optional(),
 });
 const DecisionsUndo = z.array(z.strictObject({ list_id: z.uuid(), supplier_id: z.uuid(), decision: z.enum(DECISIONS) }));
+const ListUpdatesUndo = z.strictObject({
+  updated: z.array(z.strictObject({ list_id: z.uuid(), supplier_id: z.uuid(), fields: z.partialRecord(z.enum(EDITABLE_FIELDS), z.string().nullable()) })),
+  set_aside: z.array(z.strictObject({ list_id: z.uuid(), supplier_id: z.uuid(), decision: z.enum(DECISIONS) })),
+});
 const EmailsUndo = z.array(z.strictObject({ list_id: z.uuid(), supplier_id: z.uuid(), email: z.string().nullable() }));
 
 /** Put things back. Returns why not, or null when done. */
@@ -124,6 +128,19 @@ async function reverse(action: StoredAction, userId: string): Promise<string | n
         skipped.push(...r.skipped.map((s) => s.reason));
       }
       return skipped.length === 0 ? null : `Undone, except ${String(skipped.length)} (${skipped[0] ?? ""}).`;
+    }
+    case "apply_list_updates": {
+      const u = ListUpdatesUndo.parse(action.undo);
+      let failedCount = 0;
+      for (const r of u.updated) {
+        const result = await changeSupplier(r.list_id, r.supplier_id, { fields: r.fields }, userId);
+        if (!result.ok) failedCount += 1;
+      }
+      for (const group of Map.groupBy(u.set_aside, (r) => `${r.list_id}|${r.decision}`).values()) {
+        const first = group[0];
+        if (first) await decideMany(first.list_id, group.map((g) => g.supplier_id), first.decision, userId);
+      }
+      return failedCount === 0 ? null : `Undone, except ${String(failedCount)} supplier${failedCount === 1 ? "" : "s"} invited or changed since.`;
     }
     case "apply_returned_emails": {
       const rows = EmailsUndo.parse(action.undo);

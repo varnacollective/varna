@@ -108,7 +108,7 @@ describe("chat tools", () => {
   it("has a tool for everything the list pages do, each with a JSON schema", () => {
     expect(chatTools.map((t) => t.name).sort()).toEqual(
       [
-        "add_supplier", "apply_returned_emails", "create_hotel", "find_hotels", "find_suppliers", "get_list", "get_supplier",
+        "add_supplier", "apply_list_updates", "apply_returned_emails", "compare_list", "create_hotel", "find_hotels", "find_suppliers", "get_list", "get_supplier",
         "invitation_status", "list_categories", "list_lists", "missing_emails_excel", "move_list", "read_attached_list",
         "send_invitations", "set_decision", "update_supplier",
       ].sort(),

@@ -8,6 +8,7 @@ import { hotelHref, NO_HOTEL, NO_HOTEL_NAME, summariseHotels, type HotelRow, typ
 import { getHotelSuppliers, listCategories, listHotels, listUploads } from "@/lib/list-uploads/hotel-queries";
 import { getReviewSuppliers, getUpload } from "@/lib/list-uploads/queries";
 import { missingEmailSuppliers } from "@/lib/list-uploads/missing-emails";
+import { compareUpload } from "@/lib/list-uploads/update-from-list";
 import type { ReviewSupplier } from "@/lib/list-uploads/types";
 import { viewInfo, viewOf, VIEWS, type View } from "@/components/ListUpload/labels";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -89,6 +90,8 @@ export async function listSummary(list_id: string) {
     approved: byView.approved,
     rejected: byView.rejected,
     invited: byView.invited,
+    /** Read from the file and already among this hotel's suppliers (same email): maybe an updated version. */
+    already_in_hotel: suppliers.filter((s) => s.issues.some((i) => i.code === "in_other_list")).length,
     parts_not_read: upload.failedParts.map((p) => `${p.fileName}, ${p.part}: ${p.message}`),
     error: upload.error,
     link: listLink(list_id),
@@ -256,6 +259,33 @@ export const readTools: ChatTool<ChatContext>[] = [
         };
       }
       return { invited: 0, invitation_statuses: {}, emails: {}, failed_or_needs_check: [], daily_limit: limits.dailyLimit };
+    },
+  }),
+  defineTool({
+    name: "compare_list",
+    description:
+      "Compare a list with the suppliers its hotel already has (for an updated version of a list the hotel sent before, in any format). Says which suppliers are unchanged, which have new or different values (old → new), which are new, which only look similar (a person confirms), and which from the earlier list are missing.",
+    kind: "read",
+    input: z.strictObject({ list_id: ListId }),
+    run: async ({ list_id }) => {
+      const compared = await compareUpload(list_id);
+      if (!compared.ok) throw new ToolError(compared.error);
+      const { unchanged, changed, possible, added, missing } = compared.comparison;
+      const name = (s: { company_name: string | null }) => s.company_name ?? "(no name)";
+      return {
+        unchanged: unchanged.length,
+        changed: changed.length,
+        changes: changed.slice(0, 20).map((m) => ({
+          company: name(m.existing),
+          already_invited: m.existing.invitation_id !== null,
+          changes: Object.fromEntries(Object.entries(m.changes).map(([f, c]) => [f, `${c.from ?? "(empty)"} → ${c.to}`])),
+        })),
+        possible_matches: possible.slice(0, 20).map((m) => ({ in_new_list: name(m.fresh), saved_as: name(m.existing) })),
+        new_suppliers: added.length,
+        new_names: added.slice(0, 20).map(name),
+        missing_from_new_list: missing.length,
+        missing_names: missing.slice(0, 20).map(name),
+      };
     },
   }),
   defineTool({

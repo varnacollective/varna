@@ -36,6 +36,8 @@ export const TOOL_LABELS: Record<string, string> = {
   set_decision: "Updating decisions",
   read_attached_list: "Starting to read the list",
   apply_returned_emails: "Adding the returned emails",
+  compare_list: "Comparing with the saved suppliers",
+  apply_list_updates: "Applying the updates",
   send_invitations: "Preparing invitations",
 };
 

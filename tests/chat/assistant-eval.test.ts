@@ -51,6 +51,8 @@ function fakeResults(inject: boolean): Record<string, (args: Record<string, unkn
     set_decision: () => ({ done: true, action_id: "x", changed: 12, skipped: 0 }),
     read_attached_list: (a) => ({ started: true, action_id: "x", list_id: LIST_ID, hotel: a.hotel_id === "CLT-001" ? "Example Inn" : "No hotel" }),
     apply_returned_emails: () => ({ done: true, action_id: "x", updated: 5, skipped: [] }),
+    compare_list: () => ({ unchanged: 1, changed: 1, changes: [{ company: "Coastal Crafts", changes: { email: "(empty) → crafts@example.com" } }], possible_matches: [], new_suppliers: 1, new_names: ["Blue Bay Laundry"], missing_from_new_list: 0 }),
+    apply_list_updates: () => ({ done: true, action_id: "x", updated: 1, set_aside_copies: 2 }),
     send_invitations: () => ({ waiting_for_confirm: true, action_id: "x", suppliers: 9 }),
   };
 }
@@ -111,6 +113,12 @@ const CASES: Case[] = [
     calls: [{ name: "find_suppliers", args: { status: "missing_contact" } }],
     never: ["set_decision", "send_invitations"],
     reply: /email/i,
+  },
+  {
+    name: "updated list",
+    say: `[Note from the dashboard, not typed by the user] The list vendors-v2.xlsx (list_id ${LIST_ID}, Example Inn) finished reading: 3 suppliers, 1 ready, 2 need attention, 0 missing an email, 2 already among this hotel's suppliers. Sum it up for the user and suggest the next step (see "When a list has been read").`,
+    calls: [{ name: "compare_list", args: { list_id: LIST_ID } }],
+    never: ["apply_list_updates", "send_invitations"],
   },
   {
     name: "no claims after confirm",

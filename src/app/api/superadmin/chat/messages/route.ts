@@ -110,7 +110,7 @@ async function firstMessage(userId: string, session: SessionState, body: z.infer
     const files = list.files.join(", ");
     const text =
       list.status === "review" || list.status === "done"
-        ? `The list ${files} (list_id ${list.list_id}, ${list.hotel}) finished reading: ${String(list.suppliers)} suppliers, ${String(list.ready)} ready, ${String(list.needs_attention)} need attention, ${String(list.missing_email)} missing an email${list.parts_not_read.length > 0 ? `, and ${String(list.parts_not_read.length)} parts could not be read` : ""}. Sum it up for the user and suggest the next step (see "When a list has been read").${list.hotel_id === "none" ? " It is in No hotel: ask which hotel it is for." : ""}`
+        ? `The list ${files} (list_id ${list.list_id}, ${list.hotel}) finished reading: ${String(list.suppliers)} suppliers, ${String(list.ready)} ready, ${String(list.needs_attention)} need attention, ${String(list.missing_email)} missing an email${list.already_in_hotel > 0 ? `, ${String(list.already_in_hotel)} already among this hotel's suppliers` : ""}${list.parts_not_read.length > 0 ? `, and ${String(list.parts_not_read.length)} parts could not be read` : ""}. Sum it up for the user and suggest the next step (see "When a list has been read").${list.hotel_id === "none" ? " It is in No hotel: ask which hotel it is for." : ""}`
         : `The list ${files} (list_id ${list.list_id}) could not be read: ${list.error ?? list.status}. Tell the user.`;
     return { message: dashboardNote(text), kind: "event" };
   }

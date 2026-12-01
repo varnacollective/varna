@@ -37,7 +37,8 @@ vi.mock("@/lib/email-outbox/run", () => ({ sendQueuedEmails }));
 const moveUpload = vi.fn(() => Promise.resolve({ ok: true, from: null, to: "CLT-001", moved: true }));
 vi.mock("@/lib/list-uploads/move-upload", () => ({ moveUpload }));
 const decideMany = vi.fn((_l: string, ids: string[]) => Promise.resolve({ updated: ids, skipped: [] }));
-vi.mock("@/lib/list-uploads/review", () => ({ decideMany, changeSupplier: vi.fn() }));
+const changeSupplier = vi.fn(() => Promise.resolve({ ok: true }));
+vi.mock("@/lib/list-uploads/review", () => ({ decideMany, changeSupplier }));
 vi.mock("@/lib/list-uploads/create-hotel", () => ({ removeUnusedHotel: vi.fn(() => Promise.resolve("The hotel already has lists or suppliers, so it can't be removed.")) }));
 
 const { cancelAction, confirmAction, undoAction } = await import("@/lib/chat/actions");
@@ -103,6 +104,20 @@ describe("undo", () => {
     await undoAction("admin-1", "a1");
     expect(decideMany).toHaveBeenCalledWith(LIST, [S1], "pending", "admin-1");
     expect(decideMany).toHaveBeenCalledWith(LIST, [S2], "rejected", "admin-1");
+  });
+
+  it("puts updated suppliers back and brings the new list's copies back", async () => {
+    stored = action({
+      tool: "apply_list_updates",
+      status: "done",
+      undo: {
+        updated: [{ list_id: LIST, supplier_id: S1, fields: { email: null } }],
+        set_aside: [{ list_id: LIST, supplier_id: S2, decision: "pending" }],
+      },
+    });
+    expect(await undoAction("admin-1", "a1")).toMatchObject({ ok: true });
+    expect(changeSupplier).toHaveBeenCalledWith(LIST, S1, { fields: { email: null } }, "admin-1");
+    expect(decideMany).toHaveBeenCalledWith(LIST, [S2], "pending", "admin-1");
   });
 
   it("says why when it can't, and leaves the card as it was", async () => {
