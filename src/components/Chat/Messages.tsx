@@ -1,6 +1,8 @@
 "use client";
 
-import { Info, Paperclip } from "lucide-react";
+import { useState } from "react";
+import { Eye, Info, Paperclip } from "lucide-react";
+import FilePreview, { type PreviewTarget } from "@/components/ListUpload/FilePreview";
 import type { ChatPart } from "@/agents/list/ai/provider";
 import type { ChatActionRow, ChatMessageRow } from "@/lib/chat/types";
 import ActionCard from "./ActionCard";
@@ -19,6 +21,21 @@ interface Props {
 const ENTER =
   "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] starting:translate-y-1.5 starting:opacity-0 motion-reduce:transition-none";
 
+/** Fetches a file attached in the chat (for FilePreview). */
+function attachedFile(id: string): () => Promise<Blob> {
+  return async () => {
+    const link = await fetch(`/api/superadmin/chat/attachments/${id}`);
+    if (!link.ok) {
+      const body = (await link.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? "The file could not be opened.");
+    }
+    const { url } = (await link.json()) as { url: string };
+    const file = await fetch(url);
+    if (!file.ok) throw new Error("The file could not be downloaded.");
+    return file.blob();
+  };
+}
+
 const textOf = (parts: ChatPart[]) =>
   parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim();
 
@@ -31,8 +48,10 @@ function resultCard(part: Extract<ChatPart, { type: "tool_result" }>): { listId:
 }
 
 export default function Messages({ messages, actions, onAct, onListRead }: Props) {
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
   return (
     <>
+      {preview && <FilePreview {...preview} onClose={() => setPreview(null)} />}
       {messages.map((m) => {
         if (m.kind === "event") {
           return (
@@ -65,10 +84,17 @@ export default function Messages({ messages, actions, onAct, onListRead }: Props
             <div key={m.id} className={`${ENTER} flex max-w-[85%] flex-col gap-1.5 self-end rounded-[var(--sa-radius-md)] bg-[var(--sa-accent-tint)] px-3 py-2 text-[13px] text-[var(--sa-ink)]`}>
               {text && <p className="whitespace-pre-wrap break-words">{text}</p>}
               {m.attachments.map((a) => (
-                <span key={a.id} className="inline-flex items-center gap-1.5 text-[12px] text-[var(--sa-ink-2)]">
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setPreview({ name: a.file_name, load: attachedFile(a.id) })}
+                  aria-label={`Preview ${a.file_name}`}
+                  className="group/file inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-[var(--sa-radius-sm)] bg-[var(--sa-white)]/60 px-2 py-1 text-left text-[12px] text-[var(--sa-ink-2)] hover:bg-[var(--sa-white)] hover:text-[var(--sa-ink)]"
+                >
                   <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden />
                   <span className="truncate">{a.file_name}</span>
-                </span>
+                  <Eye className="ml-auto h-3.5 w-3.5 shrink-0 text-[var(--sa-accent)] opacity-70 group-hover/file:opacity-100" aria-hidden />
+                </button>
               ))}
             </div>
           );

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, Paperclip, X } from "lucide-react";
+import FilePreview, { type PreviewTarget } from "@/components/ListUpload/FilePreview";
 import { ACCEPT_ATTRIBUTE, ACCEPTED_FILE, MAX_FILE_BYTES, MAX_FILES } from "@/lib/list-uploads/files";
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
 export default function Composer({ busy, draft, setDraft, onSend, inputRef }: Props) {
   const [files, setFiles] = useState<File[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   function add(list: FileList | File[]) {
@@ -55,7 +57,15 @@ export default function Composer({ busy, draft, setDraft, onSend, inputRef }: Pr
         <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="Attached files">
           {files.map((f, i) => (
             <li key={`${f.name}-${String(i)}`} className="inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--sa-sand)] py-0.5 pl-2.5 pr-1 text-[12px]">
-              <span className="truncate">{f.name}</span>
+              <button
+                type="button"
+                title="Preview"
+                aria-label={`Preview ${f.name}`}
+                className="cursor-pointer truncate hover:underline"
+                onClick={() => setPreview({ name: f.name, load: () => Promise.resolve(f) })}
+              >
+                {f.name}
+              </button>
               <button
                 type="button"
                 aria-label={`Remove ${f.name}`}
@@ -68,6 +78,7 @@ export default function Composer({ busy, draft, setDraft, onSend, inputRef }: Pr
           ))}
         </ul>
       )}
+      {preview && <FilePreview {...preview} onClose={() => setPreview(null)} />}
       {problem && <p role="alert" className="mb-2 text-[12px] text-[var(--sa-danger-fg)]">{problem}</p>}
       <div className="flex items-end gap-2 rounded-[var(--sa-radius-md)] border border-[var(--sa-border-strong)] bg-[var(--sa-white)] p-1.5 focus-within:border-[var(--sa-accent)]">
         <input
