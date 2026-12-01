@@ -15,8 +15,12 @@ async function handle(request: Request): Promise<Response> {
   const origin = new URL(request.url).origin;
   const token = bearerToken(request);
   if (!token) return signInRequired(origin);
-  const caller = await callerFrom(token);
-  if (!caller) return signInRequired(origin, "invalid_token");
+  const checked = await callerFrom(token);
+  if (!("caller" in checked)) {
+    console.warn("[mcp] token refused", { reason: checked.refused, detail: checked.detail ?? null });
+    return signInRequired(origin, "invalid_token");
+  }
+  const { caller } = checked;
 
   const server = connectorServer(caller.userId, origin);
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
