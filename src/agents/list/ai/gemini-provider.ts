@@ -1,15 +1,23 @@
+import { randomUUID } from "node:crypto";
 import type {
+  ChatMessage,
+  ChatPart,
   LLMProvider,
   LLMRequest,
   LLMResponse,
   LLMMessage,
+  ToolChatProvider,
+  ToolChatRequest,
+  ToolChatResponse,
 } from "./provider";
 
 /**
  * Google Gemini, through its REST API (no SDK needed).
  *
- * - Asks for plain JSON (`responseMimeType`). The answer's shape is described
- *   in the task instructions and checked by the executor, not by the model.
+ * - `complete` asks for plain JSON (`responseMimeType`). The answer's shape is
+ *   described in the task instructions and checked by the executor.
+ * - `chat` holds a conversation with tools (Gemini function calling). The
+ *   model only asks for calls; the caller checks and runs them.
  * - Rate limits (HTTP 429) and server errors are retried here, waiting as long
  *   as Gemini asks. A used-up daily quota is not retried: it fails at once.
  * - `thinkingLevel` sets how much the model thinks before answering
@@ -68,7 +76,7 @@ export class GeminiError extends Error {
   }
 }
 
-export class GeminiProvider implements LLMProvider {
+export class GeminiProvider implements LLMProvider, ToolChatProvider {
   readonly name = "gemini";
   private readonly options: GeminiOptions;
   private nextStart = 0;
@@ -85,10 +93,28 @@ export class GeminiProvider implements LLMProvider {
     const body = JSON.stringify(
       toGeminiRequest(request, this.options.thinkingLevel),
     );
+    return this.post(body, (data) => fromGeminiResponse(data, this.options.model));
+  }
+
+  async chat(request: ToolChatRequest): Promise<ToolChatResponse> {
+    const body = JSON.stringify(
+      toGeminiChatRequest(request, this.options.thinkingLevel),
+    );
+    return this.post(body, (data, text) =>
+      fromGeminiChatResponse(data, text, this.options.model),
+    );
+  }
+
+  /** Send one request, retrying rate limits, outages and network errors. */
+  private async post<T>(
+    body: string,
+    read: (data: unknown, text: string) => T,
+  ): Promise<T> {
     for (let retry = 0; ; retry++) {
       await this.waitForSlot();
       try {
-        return await this.send(body);
+        const text = await this.send(body);
+        return read(parseJson(text), text);
       } catch (error) {
         const retryable = error instanceof GeminiError ? error.retryable : true;
         if (!retryable || retry >= this.options.maxRetries) throw error;
@@ -110,7 +136,7 @@ export class GeminiProvider implements LLMProvider {
     if (wait > 0) await sleep(wait);
   }
 
-  private async send(body: string): Promise<LLMResponse> {
+  private async send(body: string): Promise<string> {
     const { baseUrl, model, apiKey, timeoutMs } = this.options;
     const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
     let res: Response;
@@ -130,7 +156,7 @@ export class GeminiProvider implements LLMProvider {
     }
     const text = await res.text();
     if (!res.ok) throw httpError(res.status, text);
-    return fromGeminiResponse(parseJson(text), model);
+    return text;
   }
 }
 
@@ -236,6 +262,120 @@ function fromGeminiResponse(data: unknown, model: string): LLMResponse {
     usage: {
       inputTokens: usage.promptTokenCount ?? 0,
       // Thinking tokens are billed as output.
+      outputTokens:
+        (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
+      thinkingTokens: usage.thoughtsTokenCount ?? 0,
+    },
+    truncated: candidate.finishReason === "MAX_TOKENS",
+  };
+}
+
+// ---- conversations with tools --------------------------------------------------
+
+interface GeminiChatPart {
+  text?: string;
+  thought?: boolean;
+  thoughtSignature?: string;
+  functionCall?: { name?: string; args?: unknown };
+  functionResponse?: { name: string; response: Record<string, unknown> };
+}
+
+function toGeminiChatRequest(request: ToolChatRequest, thinkingLevel?: ThinkingLevel) {
+  return {
+    systemInstruction: { parts: [{ text: request.system }] },
+    contents: request.messages.map((m: ChatMessage) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: m.parts.map(toGeminiPart),
+    })),
+    ...(request.tools.length === 0
+      ? {}
+      : {
+          tools: [
+            {
+              functionDeclarations: request.tools.map((t) => ({
+                name: t.name,
+                description: t.description,
+                parametersJsonSchema: withoutSchemaKey(t.parameters),
+              })),
+            },
+          ],
+        }),
+    generationConfig: {
+      maxOutputTokens: request.maxOutputTokens,
+      ...(thinkingLevel === undefined
+        ? {}
+        : { thinkingConfig: { thinkingLevel } }),
+    },
+  };
+}
+
+function toGeminiPart(part: ChatPart): GeminiChatPart {
+  switch (part.type) {
+    case "text":
+      return { text: part.text, ...signed(part.signature) };
+    case "tool_call":
+      return {
+        functionCall: { name: part.name, args: part.args },
+        ...signed(part.signature),
+      };
+    case "tool_result":
+      return {
+        functionResponse: { name: part.name, response: { result: part.result } },
+      };
+  }
+}
+
+function signed(signature: string | undefined) {
+  return signature === undefined ? {} : { thoughtSignature: signature };
+}
+
+/** Gemini reads JSON Schema but not the "$schema" key some tools add. */
+function withoutSchemaKey(schema: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(schema).filter(([k]) => k !== "$schema"));
+}
+
+function fromGeminiChatResponse(data: unknown, raw: string, model: string): ToolChatResponse {
+  const response = data as GeminiResponse & {
+    candidates?: { content?: { parts?: GeminiChatPart[] } }[];
+  };
+  const candidate = response.candidates?.[0];
+  if (!candidate) {
+    const reason = response.promptFeedback?.blockReason ?? "no answer";
+    throw new GeminiError(`Gemini returned no answer (${reason})`);
+  }
+  if (candidate.finishReason === "MALFORMED_FUNCTION_CALL") {
+    // The model wrote a tool call that doesn't parse: asking again usually works.
+    throw new GeminiError("Gemini wrote a malformed tool call", undefined, true);
+  }
+  if (!USABLE_FINISH.has(candidate.finishReason)) {
+    throw new GeminiError(
+      `Gemini stopped the answer (${candidate.finishReason ?? "unknown"})`,
+    );
+  }
+  const parts: ChatPart[] = [];
+  for (const p of (candidate.content?.parts ?? []) as GeminiChatPart[]) {
+    if (p.thought === true) continue;
+    const signature = signed(p.thoughtSignature).thoughtSignature;
+    const extra = signature === undefined ? {} : { signature };
+    if (p.functionCall) {
+      parts.push({
+        type: "tool_call",
+        id: randomUUID(),
+        name: p.functionCall.name ?? "",
+        args: p.functionCall.args ?? {},
+        ...extra,
+      });
+    } else if (typeof p.text === "string" && (p.text !== "" || signature !== undefined)) {
+      parts.push({ type: "text", text: p.text, ...extra });
+    }
+  }
+  const usage = response.usageMetadata ?? {};
+  return {
+    parts,
+    raw,
+    model: response.modelVersion ?? model,
+    usage: {
+      inputTokens: usage.promptTokenCount ?? 0,
       outputTokens:
         (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
       thinkingTokens: usage.thoughtsTokenCount ?? 0,

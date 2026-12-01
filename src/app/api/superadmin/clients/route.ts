@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { CLIENT_COLUMNS, OUTREACH_MODES, toClientRecord, type ClientMasterRow } from "@/lib/clients";
+import { createHotel } from "@/lib/list-uploads/create-hotel";
 
 export async function GET() {
   try {
@@ -41,31 +42,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unknown outreach mode" }, { status: 400 });
     }
 
-    // The database gives the hotel its code (CLT-012, …).
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("client_master")
-      .insert({
-        client_name: name.trim(),
-        procurement_contact_name: contact_name?.trim() || null,
-        contact_email: contact_email?.trim() || null,
-        outreach_mode,
-        account_status: "Active",
-      })
-      .select(CLIENT_COLUMNS)
-      .single<ClientMasterRow>();
-
-    if (error) throw error;
-
-    await supabase.from("audit_log").insert({
-      user_id: session.userId || "superadmin",
-      action: "create_client",
-      entity_type: "client",
-      entity_id: data.client_id,
-      after_state: data,
-    });
-
-    return NextResponse.json({ success: true, client: toClientRecord(data) });
+    const client = await createHotel({ name, contact_name, contact_email, outreach_mode }, session.userId || "superadmin");
+    return NextResponse.json({ success: true, client });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

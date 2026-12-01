@@ -1,7 +1,7 @@
 /**
  * The one interface every AI model is called through. Adapters (one per
  * provider) implement it; the rest of the code never knows which provider is
- * in use. No provider is chosen yet: only the mock adapter exists.
+ * in use.
  */
 
 /** A file sent to the model with a message (a PDF or an image). */
@@ -55,4 +55,56 @@ export interface LLMProvider {
   /** Provider name for records, e.g. "mock". */
   readonly name: string;
   complete(request: LLMRequest): Promise<LLMResponse>;
+}
+
+// ---- conversations with tools ------------------------------------------------
+
+/**
+ * A tool the model may call: its name, what it does, and the JSON Schema of
+ * its arguments. The model only asks for a call; our code checks the
+ * arguments and runs it (or not).
+ */
+export interface ToolSpec {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+/**
+ * One piece of a message. `signature` is the provider's opaque token for a
+ * piece (Gemini's thought signature): kept as it came and sent back with the
+ * history, never read.
+ */
+export type ChatPart =
+  | { type: "text"; text: string; signature?: string }
+  | { type: "tool_call"; id: string; name: string; args: unknown; signature?: string }
+  | { type: "tool_result"; id: string; name: string; result: unknown };
+
+/** Tool results go back in a "user" message, right after the call. */
+export interface ChatMessage {
+  role: "user" | "assistant";
+  parts: ChatPart[];
+}
+
+export interface ToolChatRequest {
+  system: string;
+  messages: readonly ChatMessage[];
+  tools: readonly ToolSpec[];
+  maxOutputTokens: number;
+}
+
+export interface ToolChatResponse {
+  /** Text and tool calls, in the order the model gave them. */
+  parts: ChatPart[];
+  /** The provider's answer exactly as returned (kept as evidence). */
+  raw: string;
+  model: string;
+  usage: LLMUsage;
+  truncated: boolean;
+}
+
+/** A provider that can hold a conversation and ask for tool calls. */
+export interface ToolChatProvider {
+  readonly name: string;
+  chat(request: ToolChatRequest): Promise<ToolChatResponse>;
 }

@@ -105,7 +105,8 @@ export async function readUpload(
 
     await markBadEmailDomains(rows);
     await markExistingSuppliers(db, rows);
-    await markInOtherLists(db, rows, { clientId: upload.client_id, uploadId });
+    // The list may have been moved to a hotel while it was being read.
+    await markInOtherLists(db, rows, { clientId: await currentHotel(db, uploadId, upload.client_id), uploadId });
     linkRelated(rows);
     await insertBatches(db, "list_upload_suppliers", rows);
     await insertBatches(db, "list_upload_ai_calls", calls.flatMap(({ file, call }) =>
@@ -190,6 +191,15 @@ async function readFile(
     if (signal.aborted) throw error;
     return { error: errorMessage(error) };
   }
+}
+
+async function currentHotel(db: SupabaseClient, uploadId: string, fallback: string | null): Promise<string | null> {
+  const { data } = await db
+    .from("list_uploads")
+    .select("client_id")
+    .eq("id", uploadId)
+    .maybeSingle<{ client_id: string | null }>();
+  return data ? data.client_id : fallback;
 }
 
 /** Name the other rows in "may be the same supplier" and "same email" issues. */
