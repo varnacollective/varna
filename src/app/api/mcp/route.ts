@@ -14,10 +14,19 @@ export const maxDuration = 300;
 async function handle(request: Request): Promise<Response> {
   const origin = new URL(request.url).origin;
   const token = bearerToken(request);
-  if (!token) return signInRequired(origin);
+  if (!token) {
+    // A header that isn't "Bearer <token>" is logged; no header is just the first step of signing in.
+    if (request.headers.has("authorization")) console.warn("[mcp] no bearer token", { agent: request.headers.get("user-agent") });
+    return signInRequired(origin);
+  }
   const checked = await callerFrom(token);
   if (!("caller" in checked)) {
-    console.warn("[mcp] token refused", { reason: checked.refused, detail: checked.detail ?? null });
+    console.warn("[mcp] token refused", {
+      reason: checked.refused,
+      detail: checked.detail ?? null,
+      method: request.method,
+      agent: request.headers.get("user-agent"),
+    });
     return signInRequired(origin, "invalid_token");
   }
   const { caller } = checked;
