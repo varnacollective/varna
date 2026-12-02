@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { UploadCloud, FileText, CheckCircle2, Trash2, AlertCircle } from "lucide-react";
+import { MAX_FILE_BYTES, MAX_VIDEO_BYTES, limitLabel } from "@/lib/supplier-uploads/rules";
+import { uploadFile } from "./upload-file";
 import { PartnerDocument } from "./types";
 
 interface FileUploadSlotProps {
@@ -31,50 +33,37 @@ export function FileUploadSlot({
   dontHave = false,
   onDontHaveChange,
 }: FileUploadSlotProps) {
-  const [isUploading, setIsUploading] = useState(false);
+  const [progress, setProgress] = useState<{ name: string; index: number; total: number; fraction: number } | null>(null);
+  const isUploading = progress !== null;
+  const forVideo = accept.includes("video");
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Filter docs matching this questionRef
   const matchedDocs = documents.filter((d) => d.question_ref === questionRef);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
 
-    setIsUploading(true);
     setUploadError(null);
-
-    const newDocs: PartnerDocument[] = [];
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("questionRef", questionRef);
-
+    const added: PartnerDocument[] = [];
+    const errors: string[] = [];
+    for (const [i, file] of files.entries()) {
+      setProgress({ name: file.name, index: i + 1, total: files.length, fraction: 0 });
       try {
-        const res = await fetch(`/api/invitation/${slug}/upload`, {
-          method: "POST",
-          body: formData,
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "Upload failed");
-        }
-        if (data.document) {
-          newDocs.push(data.document);
-        }
-      } catch (err: any) {
-        setUploadError(err.message || "Failed to upload file");
+        added.push(
+          await uploadFile(slug, questionRef, file, (fraction) =>
+            setProgress({ name: file.name, index: i + 1, total: files.length, fraction }),
+          ),
+        );
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : `"${file.name}" couldn't be uploaded.`);
       }
     }
-
-    if (newDocs.length > 0) {
-      onDocumentsChange([...documents, ...newDocs]);
-    }
-    setIsUploading(false);
-    // Reset input
-    e.target.value = "";
+    setProgress(null);
+    if (added.length > 0) onDocumentsChange([...documents, ...added]);
+    if (errors.length > 0) setUploadError(errors.join(" "));
   };
 
   const handleDelete = async (docId: string) => {
@@ -92,7 +81,9 @@ export function FileUploadSlot({
     <div className="space-y-3 pt-2">
       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
         <label className="text-sm font-semibold text-[#1E1A16]">{label}</label>
-        <span className="text-xs text-[#9A8E84]">Max 25 MB · PDF, image, Word, Excel</span>
+        <span className="text-xs text-[#9A8E84]">
+          {forVideo ? `Up to ${limitLabel(MAX_VIDEO_BYTES)} · MP4, MOV, WebM` : `Up to ${limitLabel(MAX_FILE_BYTES)} per file · PDF, photo, Word, Excel`}
+        </span>
       </div>
 
       {hint && <p className="text-xs text-[#6B6259]">{hint}</p>}
@@ -109,19 +100,42 @@ export function FileUploadSlot({
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
         />
 
-        <div className="flex flex-col items-center justify-center gap-2 pointer-events-none">
-          <div className="w-10 h-10 rounded-full bg-[#FFFFFF] border border-[#E7DFD3] flex items-center justify-center text-[#9A4A2E] shadow-sm">
-            <UploadCloud className="w-5 h-5" />
+        {progress ? (
+          <div className="pointer-events-none space-y-2 text-left" aria-live="polite">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="truncate font-medium text-[#1E1A16]">
+                Uploading {progress.name}
+                {progress.total > 1 && ` (${String(progress.index)} of ${String(progress.total)})`}
+              </span>
+              <span className="shrink-0 tabular-nums text-[#6B6259]">{Math.round(progress.fraction * 100)}%</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={`Uploading ${progress.name}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress.fraction * 100)}
+              className="h-2 w-full overflow-hidden rounded-full bg-[#E7DFD3]"
+            >
+              <div
+                className="h-full rounded-full bg-[#9A4A2E] transition-[width] duration-200"
+                style={{ width: `${String(Math.max(2, Math.round(progress.fraction * 100)))}%` }}
+              />
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-medium text-[#1E1A16]">
-              {isUploading ? "Uploading file..." : "Click or drag files here to upload"}
-            </p>
-            <p className="text-xs text-[#6B6259] mt-0.5">
-              Supports scans, phone photos, or digital documents
-            </p>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 pointer-events-none">
+            <div className="w-10 h-10 rounded-full bg-[#FFFFFF] border border-[#E7DFD3] flex items-center justify-center text-[#9A4A2E] shadow-sm">
+              <UploadCloud className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-[#1E1A16]">
+                {forVideo ? "Click or drag a video here to upload" : "Click or drag files here to upload"}
+              </p>
+              {!forVideo && <p className="text-xs text-[#6B6259] mt-0.5">You can choose several files at once</p>}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {uploadError && (

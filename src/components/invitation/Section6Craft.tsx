@@ -368,7 +368,7 @@ export function Section6Craft({
                 slug={slug}
                 questionRef="6.9_production_video"
                 label="Upload raw video file"
-                hint="Accepts MP4, MOV, WebM up to 500 MB"
+                hint="MP4, MOV or WebM, up to 50 MB. For a bigger video, choose Drive / YouTube Link above."
                 accept="video/*,.mp4,.mov,.webm,.mkv"
                 documents={documents}
                 onDocumentsChange={onDocumentsChange}
