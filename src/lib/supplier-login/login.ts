@@ -65,6 +65,7 @@ export interface SupplierLoginStore {
   markUsed(codeId: string, now: Date): Promise<boolean>;
   insertSession(session: { invitationId: string; tokenHash: string; expiresAt: Date }): Promise<void>;
   hasSession(invitationId: string, tokenHash: string, now: Date): Promise<boolean>;
+  deleteSession(invitationId: string, tokenHash: string): Promise<void>;
 }
 
 export type CodeRequest =
@@ -177,12 +178,25 @@ export async function checkSession(
   return store.hasSession(invitation.id, sha256(token), now);
 }
 
-/** "s****@example.com": enough for the supplier to recognise their address. */
+/** Ends a session on the server, so the token can't be used again. */
+export async function endSession(store: SupplierLoginStore, invitationId: string, token: string | undefined): Promise<void> {
+  if (!token) return;
+  await store.deleteSession(invitationId, sha256(token));
+}
+
+/**
+ * "sh****z@example.com": enough for the supplier to recognise their address,
+ * without showing all of it to anyone who has the link. Short names show
+ * less, so most of the name always stays hidden.
+ */
 export function maskAddress(email: string): string {
   const at = email.lastIndexOf("@");
   if (at < 1) return "your email address";
   const name = email.slice(0, at);
-  return `${name.slice(0, 1)}${"*".repeat(Math.max(3, name.length - 1))}${email.slice(at)}`;
+  const domain = email.slice(at);
+  if (name.length <= 3) return `${name.slice(0, 1)}****${domain}`;
+  if (name.length <= 5) return `${name.slice(0, 2)}****${domain}`;
+  return `${name.slice(0, 2)}****${name.slice(-1)}${domain}`;
 }
 
 /** The code email. Plain and short; the code is the only variable part. */
@@ -190,14 +204,14 @@ export function codeEmail(code: string, minutes: number): { subject: string; tex
   const subject = `Your Varna sign-in code: ${code}`;
   const text = [
     `Your sign-in code is ${code}.`,
-    `Enter it on the assessment page to continue. It works for ${String(minutes)} minutes.`,
+    `Enter it on the assessment page to continue. It expires in ${String(minutes)} minutes.`,
     "Never share this code with anyone. Varna will never ask you for it.",
     "If you didn't ask for this code, you can ignore this email.",
     "Varna Collective",
   ].join("\n\n");
   const html = `<p>Your sign-in code is:</p>
 <p style="font-size:28px;font-weight:600;letter-spacing:6px;margin:16px 0">${code}</p>
-<p>Enter it on the assessment page to continue. It works for ${String(minutes)} minutes.</p>
+<p>Enter it on the assessment page to continue. It expires in ${String(minutes)} minutes.</p>
 <p><strong>Never share this code with anyone.</strong> Varna will never ask you for it.</p>
 <p>If you didn't ask for this code, you can ignore this email.</p>
 <p>Varna Collective</p>`;

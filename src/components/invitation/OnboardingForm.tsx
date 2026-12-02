@@ -12,7 +12,8 @@ import { Section6Craft } from "./Section6Craft";
 import { Section7Sustainability } from "./Section7Sustainability";
 import { ReviewStep } from "./ReviewStep";
 import { ThankYouStep } from "./ThankYouStep";
-import { ArrowLeft, ArrowRight, Check, Save } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import SectionNav from "./SectionNav";
 
 interface OnboardingFormProps {
   invitation: PartnerInvitation;
@@ -109,20 +110,24 @@ export function OnboardingForm({
     }
   };
 
-  // Submit handler
-  const handleSubmit = async () => {
+  // Submit: resolves to an error message for the Review page, or null when it worked.
+  const handleSubmit = async (): Promise<string | null> => {
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     try {
       const res = await fetch(`/api/invitation/${invitation.slug}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ answers }),
       });
-      if (res.ok) {
-        setCurrentStep(9);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: unknown };
+        return typeof data.error === "string" ? data.error : "Submitting failed. Please try again.";
       }
-    } catch (err) {
-      console.error("Submit error:", err);
+      setCurrentStep(9);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return null;
+    } catch {
+      return "No connection. Please check your internet and try again.";
     }
   };
 
@@ -147,57 +152,56 @@ export function OnboardingForm({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Calculate progress %
-  const totalVisibleSections = isCraft ? 7 : 6;
-  let currentVisibleSection = currentStep;
-  if (!isCraft && currentStep >= 7) {
-    currentVisibleSection = currentStep - 1;
-  }
-  const progressPercent =
-    currentStep === 0
-      ? 0
-      : currentStep === 8
-      ? 95
-      : currentStep === 9
-      ? 100
-      : Math.round((currentVisibleSection / totalVisibleSections) * 100);
+  const goToStep = (step: number) => {
+    setCurrentStep(step);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Opens a section and scrolls to a question, found by its number ("3.2b ...").
+  const goToQuestion = (step: number, ref?: string) => {
+    goToStep(step);
+    if (!ref) return;
+    window.setTimeout(() => {
+      const target = Array.from(document.querySelectorAll("label, h3, h4, p, span")).find((el) =>
+        (el.textContent ?? "").trimStart().startsWith(`${ref} `),
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
+  };
 
   return (
     <div className="space-y-6">
-      {/* Sticky Top Stepper Bar for Steps 1 through 8 */}
+      {/* Section bar: jump to any section; saving status on the right. */}
       {currentStep >= 1 && currentStep <= 8 && (
-        <div className="sticky top-16 z-20 bg-[#FAF7F2]/95 backdrop-blur-sm pt-2 pb-4 border-b border-[#E7DFD3] space-y-2">
-          <div className="flex items-center justify-between text-xs text-[#6B6259]">
-            <span className="font-semibold text-[#1E1A16]">
-              {currentStep <= 7 ? `Section ${currentStep} of 7` : "Review & Submit"} ·{" "}
-              {progressPercent}% complete
-            </span>
-
-            <div className="flex items-center gap-2">
-              {saveStatus === "saving" && (
-                <span className="text-[11px] text-[#9A8E84] flex items-center gap-1">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#9A4A2E] animate-ping" />
-                  Saving...
-                </span>
-              )}
+        <div className="sticky top-14 z-20 -mx-4 border-b border-[#E7DFD3] bg-[#FAF7F2]/95 px-4 py-3 backdrop-blur-sm sm:mx-0 sm:px-0">
+          <div className="flex items-center justify-between gap-3">
+            <SectionNav current={currentStep} showCraft={isCraft} onJump={goToStep} />
+            <div className="flex shrink-0 items-center" aria-live="polite">
+              {saveStatus === "saving" && <span className="text-[12px] text-[#6B6259]">Saving…</span>}
               {saveStatus === "saved" && (
                 <span className="inv-saved-badge">
-                  <Check className="w-3 h-3" /> Saved ✓
+                  <Check className="w-3 h-3" aria-hidden="true" /> Saved
                 </span>
               )}
               {saveStatus === "error" && (
-                <span className="text-[11px] text-[#C0392B]">Error saving draft</span>
+                <button
+                  type="button"
+                  onClick={() => void triggerSave(answers)}
+                  className="text-[12px] text-[#C0392B] underline underline-offset-2"
+                >
+                  Couldn&apos;t save. Try again
+                </button>
               )}
             </div>
           </div>
-
-          <div className="inv-progress-track">
-            <div
-              className="inv-progress-fill"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
         </div>
+      )}
+
+      {currentStep >= 1 && currentStep <= 7 && (
+        <p className="text-[14px] text-[#6B6259]">
+          Questions marked <span className="font-bold text-[#C0392B]" aria-hidden="true">*</span>
+          <span className="sr-only">with a star</span> are required.
+        </p>
       )}
 
       {/* Step Router */}
@@ -277,16 +281,7 @@ export function OnboardingForm({
       )}
 
       {currentStep === 8 && (
-        <ReviewStep
-          invitation={invitation}
-          answers={answers}
-          documents={documents}
-          onGoToStep={(s) => {
-            setCurrentStep(s);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          onSubmit={handleSubmit}
-        />
+        <ReviewStep answers={answers} documents={documents} onGoTo={goToQuestion} onSubmit={handleSubmit} />
       )}
 
       {currentStep === 9 && (
@@ -305,25 +300,14 @@ export function OnboardingForm({
             <span>Back</span>
           </button>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => triggerSave(answers)}
-              className="inv-btn-ghost text-xs text-[#6B6259]"
-            >
-              <Save className="w-3.5 h-3.5 mr-1" />
-              <span>Save Draft</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={goToNextStep}
-              className="inv-btn-primary text-xs sm:text-sm py-2.5 px-6 shadow-sm group"
-            >
-              <span>{currentStep === 7 ? "Continue to Review" : "Next Section"}</span>
-              <ArrowRight className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={goToNextStep}
+            className="inv-btn-primary text-xs sm:text-sm py-2.5 px-6 shadow-sm group"
+          >
+            <span>{currentStep === 7 ? "Continue to Review" : "Next Section"}</span>
+            <ArrowRight className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" />
+          </button>
         </div>
       )}
 

@@ -130,10 +130,20 @@ export default async function InvitationPage({ params }: PageProps) {
     expiresAt: invitation.expires_at ? new Date(invitation.expires_at) : null,
   });
   if (!signedIn) {
+    // Which hotel asked, so the supplier knows why they're here (matches the email).
+    let hotelName: string | null = null;
+    if (invitation.client_id) {
+      const { data: hotel } = await admin
+        .from("client_master")
+        .select("client_name")
+        .eq("client_id", invitation.client_id)
+        .maybeSingle<{ client_name: string | null }>();
+      hotelName = hotel?.client_name ?? null;
+    }
     return (
       <SupplierLogin
         slug={slug}
-        enterpriseName={invitation.enterprise_name}
+        hotelName={hotelName}
         maskedEmail={maskAddress(invitation.contact_email)}
       />
     );

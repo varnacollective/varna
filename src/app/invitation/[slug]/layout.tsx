@@ -1,64 +1,54 @@
 import React from "react";
-import Image from "next/image";
 import "../invitation-styles.css";
+import SignOutButton from "@/components/invitation/SignOutButton";
+import { invitationForSlug, isSignedIn } from "@/lib/supplier-login/server";
 
 export const metadata = {
   title: "Varna Enterprise Assessment | Partner Onboarding",
   description: "Proprietary Sustainability Standard framework for partner evaluation.",
 };
 
-export default function InvitationLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="inv-root min-h-screen flex flex-col bg-[#FAF7F2] text-[#1E1A16] antialiased">
-      {/* Top Header */}
-      <header className="w-full border-b border-[#E7DFD3] bg-[#FFFFFF]/90 backdrop-blur-sm sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/Varnawordmark.svg"
-              alt="Varna Collective"
-              width={130}
-              height={32}
-              priority
-              className="h-7 w-auto"
-            />
-            <span className="hidden sm:inline-block text-[11px] uppercase tracking-widest text-[#6B6259] font-medium border-l border-[#E7DFD3] pl-3 py-0.5">
-              Enterprise Assessment
-            </span>
-          </div>
+const helpEmail = process.env.VARNA_HELP_EMAIL || "yuvraj@varnacollective.com";
 
-          <div className="text-xs text-[#6B6259] flex items-center gap-2">
-            <span className="inline-block w-2 h-2 rounded-full bg-[#2D7D46]" />
-            <span>Secure Partner Portal</span>
-          </div>
+/** Signed in for this link? Then the header offers "Sign out". */
+async function signedInFor(slug: string): Promise<boolean> {
+  try {
+    const invitation = await invitationForSlug(slug);
+    return invitation !== null && (await isSignedIn(invitation));
+  } catch {
+    return false;
+  }
+}
+
+export default async function InvitationLayout({ children, params }: LayoutProps<"/invitation/[slug]">) {
+  const { slug } = await params;
+  const signedIn = await signedInFor(slug);
+  return (
+    // 100dvh, not 100vh: on phones the browser bar would otherwise push the footer off screen.
+    <div className="inv-root flex min-h-[100dvh] flex-col bg-[#FAF7F2] text-[#1E1A16] antialiased">
+      {/* Same header on every screen size: the name, and Sign out when signed in. */}
+      <header className="sticky top-0 z-30 w-full border-b border-[#E7DFD3] bg-white">
+        <div className="flex h-14 w-full items-center justify-between gap-3 px-4 sm:px-8">
+          {/* Text, not an image: the logo file is square with a tiny wordmark. */}
+          <span
+            className="text-[21px] font-semibold leading-none tracking-wide text-[#9A4A2E]"
+            style={{ fontFamily: "var(--font-serif)" }}
+          >
+            Varna Collective
+          </span>
+          {signedIn && <SignOutButton slug={slug} />}
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        {children}
-      </main>
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-10">{children}</main>
 
-      {/* Clean Editorial Footer */}
-      <footer className="w-full border-t border-[#E7DFD3] bg-[#FAF7F2] py-8 mt-auto">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B6259]">
-          <p className="font-serif italic text-sm text-[#1E1A16]">
-            Varna Collective · Evidence to Impact
-          </p>
-          <p>
-            Confidential partner assessment · Need help? Contact{" "}
-            <a
-              href="mailto:yuvraj@varnacollective.com"
-              className="text-[#9A4A2E] hover:underline font-medium"
-            >
-              yuvraj@varnacollective.com
-            </a>
-          </p>
-        </div>
+      <footer className="w-full border-t border-[#E7DFD3] bg-white">
+        <p className="mx-auto w-full max-w-4xl px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-[15px] text-[#6B6259] sm:px-6">
+          Questions? Email{" "}
+          <a href={`mailto:${helpEmail}`} className="font-medium text-[#9A4A2E] underline underline-offset-2">
+            {helpEmail}
+          </a>
+        </p>
       </footer>
     </div>
   );

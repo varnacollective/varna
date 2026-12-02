@@ -97,8 +97,8 @@ export function Section7Sustainability({
         {/* 7.1 Track Energy */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              7.1 Do you currently track your electricity or energy use? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              7.1 Do you currently track your electricity or energy use? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               For example: keeping electricity bills together, recording units consumed each month,
@@ -126,9 +126,9 @@ export function Section7Sustainability({
 
         {/* 7.2 Environmental Changes */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             7.2 Have you made any specific changes to reduce your environmental impact?{" "}
-            <span className="text-[#9A4A2E]">*</span>
+            <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <div className="space-y-2 pt-1">
             {IMPACT_CHANGES_OPTIONS.map((opt) => {
@@ -152,7 +152,7 @@ export function Section7Sustainability({
         {/* 7.2a Conditional on Environmental Changes */}
         {show7_2a && (
           <div className="inv-card p-5 space-y-2 bg-[#FAF7F2] border-[#9A4A2E]/40 animate-in fade-in">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               7.2a Describe what you have done
             </label>
             <p className="inv-hint">
@@ -172,9 +172,9 @@ export function Section7Sustainability({
         {/* 7.2b Formal Sustainability Report */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               7.2b Does your enterprise produce any formal sustainability/impact report?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: Even a simple annual summary shared with customers counts.
@@ -202,7 +202,7 @@ export function Section7Sustainability({
         {/* 7.3 Worker Policies */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               7.3 Do you have any written policies about how you treat your workers?
             </label>
             <p className="inv-hint">
@@ -233,9 +233,9 @@ export function Section7Sustainability({
         {/* 7.4 Sourcing Consideration */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               7.4 When you buy materials from suppliers, do you think about where they come from or how they are produced?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               For example: do you prefer suppliers who treat their workers fairly, who use
@@ -264,9 +264,9 @@ export function Section7Sustainability({
         {/* 7.5 List Every Certification */}
         <div className="inv-card p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               7.5 List every certification, registration, or government scheme you are part of.{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <button
               type="button"
@@ -297,9 +297,9 @@ export function Section7Sustainability({
         {/* 7.6 UN SDGs Multi Cards */}
         <div className="inv-card p-5 space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               7.6 Which UN Sustainable Development Goals does your enterprise most directly contribute to?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Not sure which ones apply? Think about what your enterprise does: if you provide
@@ -332,9 +332,9 @@ export function Section7Sustainability({
 
         {/* 7.7 SDG Contribution In One Sentence */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             7.7 In one sentence, how does your enterprise contribute to the SDG you feel most strongly about?{" "}
-            <span className="text-[#9A4A2E]">*</span>
+            <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">
             Examples: "We contribute to SDG 5 — Gender Equality — by running a 100% women-led
@@ -356,13 +356,13 @@ export function Section7Sustainability({
         {/* 7.8 All Certificates Upload Grouped */}
         <div className="inv-card p-5 space-y-5">
           <div className="border-b border-[#E7DFD3] pb-2">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              7.8 All certificates: upload <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              7.8 All certificates: upload <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Please upload every certificate and registration document you hold. Each certificate
               you upload will be listed on your Varna profile and contributes positively to your
-              assessment score. Each slot supports "I'll add this later" with a date.
+              assessment score.
             </p>
           </div>
 
@@ -374,7 +374,6 @@ export function Section7Sustainability({
               hint="Udyam, FSSAI, state artisan registry, MSME scheme approvals"
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
             />
 
             <FileUploadSlot
@@ -384,7 +383,6 @@ export function Section7Sustainability({
               hint="GI tag user cert, Pehchaan cards, Craftmark, artisan awards"
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
             />
 
             <FileUploadSlot
@@ -394,14 +392,13 @@ export function Section7Sustainability({
               hint="GOTS, OEKO-TEX, Fair Trade, ISO, organic certs, testing reports"
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
             />
           </div>
         </div>
 
         {/* Final Notes for Relationship Manager */}
         <div className="inv-card p-5 space-y-2 bg-[#FAF7F2] border-[#E7DFD3]">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             Final: Any final notes or questions for your Varna relationship manager? (optional)
           </label>
           <p className="inv-hint">

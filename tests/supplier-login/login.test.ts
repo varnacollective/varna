@@ -4,6 +4,7 @@ import {
   checkSession,
   codeEmail,
   DEFAULT_LIMITS,
+  endSession,
   maskAddress,
   requestCode,
   sha256,
@@ -54,6 +55,10 @@ class FakeStore implements SupplierLoginStore {
   }
   insertSession(session: { invitationId: string; tokenHash: string; expiresAt: Date }): Promise<void> {
     this.sessions.push(session);
+    return Promise.resolve();
+  }
+  deleteSession(invitationId: string, tokenHash: string): Promise<void> {
+    this.sessions = this.sessions.filter((s) => !(s.invitationId === invitationId && s.tokenHash === tokenHash));
     return Promise.resolve();
   }
   hasSession(invitationId: string, tokenHash: string, now: Date): Promise<boolean> {
@@ -232,17 +237,37 @@ describe("checkSession", () => {
   });
 });
 
+describe("endSession", () => {
+  it("signing out stops the token working, and only that session", async () => {
+    const { store, invitation, setNow } = setup();
+    const first = await checkCode(store, invitation, await newCode(store, invitation), later(MIN));
+    setNow(later(3 * MIN));
+    const second = await checkCode(store, invitation, await newCode(store, invitation, later(3 * MIN)), later(4 * MIN));
+    if (!first.ok || !second.ok) throw new Error("expected ok");
+
+    await endSession(store, invitation.id, first.token);
+    expect(await checkSession(store, invitation, first.token, later(5 * MIN))).toBe(false);
+    expect(await checkSession(store, invitation, second.token, later(5 * MIN))).toBe(true);
+  });
+
+  it("does nothing without a token", async () => {
+    const { store, invitation } = setup();
+    await expect(endSession(store, invitation.id, undefined)).resolves.toBeUndefined();
+  });
+});
+
 describe("maskAddress and codeEmail", () => {
   it("masks the address", () => {
-    expect(maskAddress("owner@example.com")).toBe("o****@example.com");
-    expect(maskAddress("ab@x.com")).toBe("a***@x.com");
+    expect(maskAddress("shawnexample@gmail.com")).toBe("sh****e@gmail.com");
+    expect(maskAddress("owner@example.com")).toBe("ow****@example.com");
+    expect(maskAddress("ab@x.com")).toBe("a****@x.com");
     expect(maskAddress("broken")).toBe("your email address");
   });
 
   it("puts the code and lifetime in the email", () => {
     const email = codeEmail("042517", 10);
     expect(email.subject).toContain("042517");
-    expect(email.text).toContain("10 minutes");
+    expect(email.text).toContain("It expires in 10 minutes.");
     expect(email.html).toContain("042517");
     expect(email.text).toContain("Never share this code");
   });

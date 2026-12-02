@@ -92,9 +92,9 @@ export function Section4People({
       <div className="space-y-6">
         {/* 4.1 Women Workers */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             4.1 Of the total workers you mentioned in Section 1, how many are women?{" "}
-            <span className="text-[#9A4A2E]">*</span>
+            <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">
             Example: If you have 15 workers total and 12 are women, write 12. Write 0 if none of
@@ -128,9 +128,9 @@ export function Section4People({
         {/* 4.2 Primary Income Source */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               4.2 Is this work the primary source of income for your employees?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               We want to understand whether working here is the primary livelihood for your team,
@@ -160,9 +160,9 @@ export function Section4People({
 
         {/* 4.3 Minimum Wage */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             4.3 Does your organization ensure that all workers/employees are paid above the
-            government minimum wage? <span className="text-[#9A4A2E]">*</span>
+            government minimum wage? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <div className="space-y-2 pt-1">
             {["Yes", "No", "Other"].map((opt) => {
@@ -186,9 +186,9 @@ export function Section4People({
         {/* 4.4 ESI Enrollment */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               4.4 Are your workers enrolled in ESI (Employees' State Insurance)?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               ESI is a government health and insurance scheme for workers. If you have more than 10
@@ -220,9 +220,9 @@ export function Section4People({
         {/* 4.5 Written Agreements */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               4.5 Do you have any written agreements with your workers about their pay and working
-              conditions? <span className="text-[#9A4A2E]">*</span>
+              conditions? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Even a simple signed letter counts. This does not have to be a formal legal contract.
@@ -250,9 +250,9 @@ export function Section4People({
         {/* 4.6 Health and Safety */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               4.6 How would you describe workplace health and safety in your production area?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Examples of basic safety measures: providing masks, gloves, or protective clothing;
@@ -281,8 +281,8 @@ export function Section4People({
         {/* 4.7 Social Certifications */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              4.7 Do you hold any social certifications? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              4.7 Do you hold any social certifications? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: Not sure what these are? Most enterprises do not have these at first. Select
@@ -328,17 +328,14 @@ export function Section4People({
             hint="Upload your ESI enrollment certificate and any social certifications. If you do not have these documents yet, leave this blank."
             documents={documents}
             onDocumentsChange={onDocumentsChange}
-            allowLater={true}
-            laterDate={answers.q4_8_social_docs_later || ""}
-            onLaterDateChange={(date) => onChange({ q4_8_social_docs_later: date })}
           />
         </div>
 
         {/* 4.9 Community Support Story */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             4.9 If your enterprise supports a local community through livelihood opportunities and other ways we would love to know about it.{" "}
-            <span className="text-[#9A4A2E]">*</span>
+            <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">
             Example: "All 18 of our artisans are women from Bagru village. Most of them learned block

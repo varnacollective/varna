@@ -1,17 +1,21 @@
 "use client";
 
-import { useId, useState, type SyntheticEvent } from "react";
+import { useEffect, useId, useState, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Lock } from "lucide-react";
+import { Lock, MailCheck } from "lucide-react";
 
 interface Props {
   slug: string;
-  enterpriseName: string;
+  /** The hotel that asked for the assessment, if any. */
+  hotelName: string | null;
   /** The invited address, masked (e.g. "s****@example.com"). */
   maskedEmail: string;
 }
 
 type Step = "start" | "code";
+
+/** Seconds before another code can be asked for (the server allows one a minute). */
+const RESEND_SECONDS = 60;
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string }> {
   try {
@@ -29,15 +33,21 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
 }
 
 /** Sign-in for suppliers: a code is emailed to the invited address. */
-export default function SupplierLogin({ slug, enterpriseName, maskedEmail }: Props) {
+export default function SupplierLogin({ slug, hotelName, maskedEmail }: Props) {
   const router = useRouter();
   const codeId = useId();
   const [step, setStep] = useState<Step>("start");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [wait, setWait] = useState(0);
   const base = `/api/invitation/${encodeURIComponent(slug)}/login`;
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
 
   async function sendCode() {
     setBusy(true);
@@ -50,7 +60,7 @@ export default function SupplierLogin({ slug, enterpriseName, maskedEmail }: Pro
     }
     setStep("code");
     setCode("");
-    setNotice(`We've emailed a 6-digit code to ${maskedEmail}.`);
+    setWait(RESEND_SECONDS);
   }
 
   async function verify(event: SyntheticEvent) {
@@ -66,78 +76,98 @@ export default function SupplierLogin({ slug, enterpriseName, maskedEmail }: Pro
     router.refresh();
   }
 
+  const codeReady = code.replace(/\s/g, "").length === 6;
+
+  const intro = hotelName ? (
+    <>
+      <strong className="text-[#1E1A16]">{hotelName}</strong> has asked you to complete the{" "}
+      <strong className="text-[#1E1A16]">Varna sustainability assessment</strong>.
+    </>
+  ) : (
+    <>
+      You&apos;ve been asked to complete the <strong className="text-[#1E1A16]">Varna sustainability assessment</strong>.
+    </>
+  );
+
   return (
-    <div className="py-8 sm:py-12 max-w-md mx-auto">
-      <div className="inv-card p-6 sm:p-8 space-y-6">
-        <div className="space-y-3 text-center">
-          <div className="w-12 h-12 rounded-full bg-[#FAF7F2] border border-[#E7DFD3] text-[#9A4A2E] flex items-center justify-center mx-auto">
-            <Lock className="w-6 h-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-serif text-[#1E1A16] font-normal">Sign in to your assessment</h1>
-          <p className="text-sm text-[#6B6259] leading-relaxed">
-            To keep <strong className="text-[#1E1A16]">{enterpriseName}</strong>&apos;s information safe, we&apos;ll email
-            a sign-in code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>.
-          </p>
+    // Fills the space between header and footer, with the card in the middle.
+    <div className="flex flex-1 items-center justify-center">
+      <div className="w-full max-w-[440px] space-y-6 rounded-2xl border border-[#E7DFD3] bg-white p-6 shadow-sm sm:p-8">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FAF7F2] text-[#9A4A2E]">
+            {step === "start" ? <Lock className="h-5 w-5" aria-hidden="true" /> : <MailCheck className="h-5 w-5" aria-hidden="true" />}
+          </span>
+          <h1 className="text-[24px] font-semibold normal-case leading-tight tracking-normal text-[#1E1A16]">
+            {step === "start" ? "Sign in" : "Enter your code"}
+          </h1>
         </div>
 
-        <div aria-live="polite" className="space-y-2">
-          {notice && step === "code" && <p className="text-sm text-[#2D7D46] text-center">{notice}</p>}
-          {error && (
-            <p role="alert" className="text-sm text-[#B42318] text-center">
-              {error}
-            </p>
+        <p className="text-[16px] leading-relaxed text-[#4A433D]">
+          {step === "start" ? (
+            <>
+              {intro}
+              <span className="mt-3 block">
+                We&apos;ll send a sign-in code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>.
+              </span>
+            </>
+          ) : (
+            <>
+              We sent it to <strong className="text-[#1E1A16]">{maskedEmail}</strong>. If you don&apos;t see it in a minute,
+              check your spam folder.
+            </>
           )}
-        </div>
+        </p>
+
+        {error && (
+          <p role="alert" className="rounded-lg bg-[#FDECEA] px-3 py-2 text-[16px] text-[#B42318]">
+            {error}
+          </p>
+        )}
 
         {step === "start" ? (
           <button
             type="button"
             onClick={() => void sendCode()}
             disabled={busy}
-            className="inv-btn-primary w-full py-3 text-sm font-medium disabled:opacity-60"
+            className="inv-btn-primary w-full !py-3.5 !text-[16px] font-medium disabled:opacity-60"
           >
             {busy ? "Sending…" : "Email me a code"}
           </button>
         ) : (
-          <form onSubmit={(e) => void verify(e)} className="space-y-4">
-            <div className="space-y-2">
-              <label htmlFor={codeId} className="block text-sm font-medium text-[#1E1A16]">
-                6-digit code
-              </label>
-              <input
-                id={codeId}
-                className="inv-input w-full text-center text-xl tracking-[0.4em]"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9 ]*"
-                maxLength={7}
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                autoFocus
-              />
-            </div>
+          <form onSubmit={(e) => void verify(e)} className="space-y-3">
+            <label htmlFor={codeId} className="sr-only">
+              6-digit code
+            </label>
+            <input
+              id={codeId}
+              className="inv-input w-full py-3 text-center text-2xl tracking-[0.4em]"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]*"
+              maxLength={7}
+              placeholder="······"
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoFocus
+            />
             <button
               type="submit"
-              disabled={busy || code.replace(/\s/g, "").length !== 6}
-              className="inv-btn-primary w-full py-3 text-sm font-medium disabled:opacity-60"
+              disabled={busy || !codeReady}
+              className="inv-btn-primary w-full !py-3.5 !text-[16px] font-medium disabled:opacity-60"
             >
               {busy ? "Checking…" : "Sign in"}
             </button>
             <button
               type="button"
               onClick={() => void sendCode()}
-              disabled={busy}
-              className="inv-btn-ghost w-full py-2 text-sm disabled:opacity-60"
+              disabled={busy || wait > 0}
+              className="w-full py-1.5 text-[15px] text-[#9A4A2E] underline-offset-2 hover:underline disabled:text-[#6B6259] disabled:no-underline"
             >
-              Send a new code
+              {wait > 0 ? `Send a new code in ${String(wait)}s` : "Send a new code"}
             </button>
           </form>
         )}
-
-        <p className="text-xs text-[#6B6259] text-center leading-relaxed">
-          The code works for 10 minutes. You&apos;ll stay signed in on this device.
-        </p>
       </div>
     </div>
   );

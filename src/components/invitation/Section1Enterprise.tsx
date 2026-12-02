@@ -86,8 +86,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
       <div className="space-y-6">
         {/* 1.1 Legal Name */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
-            1.1 Full legal name of your enterprise <span className="text-[#9A4A2E]">*</span>
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
+            1.1 Full legal name of your enterprise <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">
             Hint: As it appears on your GST or Udyam registration certificate.
@@ -104,7 +104,7 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
 
         {/* 1.2 Brand Name */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             1.2 Brand name or trading name
           </label>
           <p className="inv-hint">
@@ -121,8 +121,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
 
         {/* 1.3 Year Founded */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
-            1.3 Year founded or formally registered <span className="text-[#9A4A2E]">*</span>
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
+            1.3 Year founded or formally registered <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">Example: 2018</p>
           <input
@@ -139,8 +139,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
         {/* 1.4 & 1.5 Location: District & State */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="inv-card p-5 space-y-2">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              1.4 Which district are you based in? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              1.4 Which district are you based in? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">Example: Bagru, Kutch, Wayanad, Mandi</p>
             <input
@@ -154,8 +154,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
           </div>
 
           <div className="inv-card p-5 space-y-2">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              1.5 Which state? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              1.5 Which state? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">Select your state or union territory</p>
             <select
@@ -176,8 +176,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
         {/* 1.6 & 1.7 Contact: Email & Phone */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="inv-card p-5 space-y-2">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              1.6 Primary contact email address <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              1.6 Primary contact email address <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: This is where we will send your assessment report and profile for review.
@@ -193,8 +193,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
           </div>
 
           <div className="inv-card p-5 space-y-2">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              1.7 Primary contact phone number <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              1.7 Primary contact phone number <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: Include country code if outside India. Example: +91 98765 43210.
@@ -212,7 +212,7 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
 
         {/* 1.8 Udyam Registration */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             1.8 Udyam Registration Number
           </label>
           <p className="inv-hint">
@@ -252,7 +252,7 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
 
         {/* 1.9 GSTIN */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             1.9 GSTIN (GST Identification Number)
           </label>
           <p className="inv-hint">
@@ -281,8 +281,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
         {/* 1.10 Enterprise Description (Multi) */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              1.10 Which of the following best describes your enterprise? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              1.10 Which of the following best describes your enterprise? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">Select all that apply.</p>
           </div>
@@ -308,8 +308,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
         {/* 1.11 Women-Owned / Women-Led */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              1.11 Is your enterprise women-owned or women-led? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              1.11 Is your enterprise women-owned or women-led? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: Women-owned = more than 50% of the enterprise is owned by women. Women-led = the
@@ -337,9 +337,9 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
 
         {/* 1.12 Cooperative / SHG / Collective */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             1.12 Is your enterprise a cooperative, self-help group (SHG), or artisan collective?{" "}
-            <span className="text-[#9A4A2E]">*</span>
+            <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <div className="grid grid-cols-2 gap-3 pt-1">
             {["Yes", "No"].map((opt) => {
@@ -363,7 +363,7 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
         {/* 1.13 Conditional Cooperative Description */}
         {answers.q1_12_cooperative === "Yes" && (
           <div className="inv-card p-5 space-y-2 bg-[#FAF7F2] border-[#9A4A2E]/40 animate-in fade-in">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               1.13 Briefly describe how your cooperative or collective is structured
             </label>
             <p className="inv-hint">
@@ -384,8 +384,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
         {/* 1.14 Annual Turnover */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              1.14 Approximate annual turnover (total sales per year) <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              1.14 Approximate annual turnover (total sales per year) <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: Kept completely confidential, used only for classification purposes, never shared
@@ -413,8 +413,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
 
         {/* 1.15 Total Workers */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
-            1.15 How many people work in your enterprise in total? <span className="text-[#9A4A2E]">*</span>
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
+            1.15 How many people work in your enterprise in total? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">
             Hint: Count everyone who works regularly: full time, part time, and regular piece-rate
@@ -435,8 +435,8 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
 
         {/* 1.16 Founding Story */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
-            1.16 Tell us your founding story <span className="text-[#9A4A2E]">*</span>
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
+            1.16 Tell us your founding story <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">
             Why did you start this enterprise? What were you trying to create or continue? We will
@@ -455,7 +455,7 @@ export function Section1Enterprise({ answers, onChange }: Section1Props) {
 
         {/* 1.17 Differentiation */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             1.17 What makes your products different from products a hotel could buy from a conventional supplier?
           </label>
           <p className="inv-hint">

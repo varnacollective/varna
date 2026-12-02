@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, CheckSquare, Clock, ShieldCheck, Mail, Share2, AlertTriangle, Copy, Check } from "lucide-react";
+import { ArrowRight, CheckSquare, ShieldCheck, AlertTriangle } from "lucide-react";
 import { PartnerInvitation } from "./types";
 
 interface WelcomeStepProps {
@@ -14,16 +14,6 @@ export function WelcomeStep({ invitation, onStart, onDecline }: WelcomeStepProps
   const [showDeclineModal, setShowDeclineModal] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
   const [isDeclining, setIsDeclining] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-
-  const handleCopyLink = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2500);
-    }
-  };
-
   const handleConfirmDecline = async () => {
     setIsDeclining(true);
     await onDecline(declineReason);
@@ -36,9 +26,6 @@ export function WelcomeStep({ invitation, onStart, onDecline }: WelcomeStepProps
       {/* Title & Introduction Card */}
       <div className="inv-card p-6 sm:p-10 border-[#E7DFD3] space-y-6">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F3EEE6] text-[#9A4A2E] text-xs font-semibold tracking-wide uppercase">
-            <span>Part A · Brand Onboarding</span>
-          </div>
           <h1 className="text-3xl sm:text-4xl font-serif text-[#1E1A16] font-normal tracking-tight">
             Varna Enterprise Assessment
           </h1>
@@ -137,95 +124,75 @@ export function WelcomeStep({ invitation, onStart, onDecline }: WelcomeStepProps
             </div>
           </div>
           <p className="text-[11px] text-[#9A8E84] italic pt-1">
-            Don't worry if you don't have all of these right now. You can upload them later or mark
-            "I'll add this later".
+            Don't worry if you don't have all of these right now. You can upload them any time before
+            you submit.
           </p>
         </div>
 
-        {/* Primary CTA & Secondary Options */}
-        <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-[#E7DFD3]">
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="inv-btn-secondary text-xs py-2 px-3.5"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-[#2D7D46]" />
-                  <span>Link Copied</span>
-                </>
-              ) : (
-                <>
-                  <Share2 className="w-3.5 h-3.5 text-[#6B6259]" />
-                  <span>Send to a Colleague</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowDeclineModal(true)}
-              className="inv-btn-ghost text-xs text-[#9A8E84] hover:text-[#C0392B]"
-            >
-              We don't supply this client
-            </button>
-          </div>
-
+        {/* One main action. Declining is a quiet link, so it isn't pressed by mistake. */}
+        <div className="flex flex-col-reverse items-center gap-4 border-t border-[#E7DFD3] pt-6 sm:flex-row sm:justify-between">
+          <button
+            type="button"
+            onClick={() => setShowDeclineModal(true)}
+            className="py-2 text-[15px] text-[#6B6259] underline underline-offset-2 hover:text-[#C0392B]"
+          >
+            Not a supplier to this hotel?
+          </button>
           <button
             type="button"
             onClick={onStart}
-            className="inv-btn-primary py-3 px-8 text-base shadow-md group"
+            className="inv-btn-primary group w-full !px-8 !py-3.5 !text-[16px] font-medium sm:w-auto"
           >
-            <span>Begin Assessment</span>
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+            <span>Start the assessment</span>
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
           </button>
         </div>
       </div>
 
       {/* Decline Modal */}
       {showDeclineModal && (
-        <div className="fixed inset-0 z-50 bg-[#1E1A16]/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label="Not a supplier to this hotel?" className="fixed inset-0 z-50 bg-[#1E1A16]/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#FFFFFF] border border-[#E7DFD3] rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
             <div className="flex items-center gap-3 text-[#C0392B]">
               <div className="p-2 rounded-full bg-[#FEE2E2]">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <h3 className="font-serif text-lg font-medium text-[#1E1A16]">
-                Decline Invitation
+                Not a supplier to this hotel?
               </h3>
             </div>
-            <p className="text-xs text-[#6B6259]">
-              If your enterprise does not work with this client or cannot participate in this
-              assessment, let us know below. This link will be archived.
+            <p className="text-[15px] leading-relaxed text-[#6B6259]">
+              Let us know and we won&apos;t ask again. You won&apos;t be able to fill in the
+              assessment from this link afterwards.
             </p>
             <div>
-              <label className="block text-xs font-semibold text-[#1E1A16] mb-1">
+              <label htmlFor="decline-reason" className="block text-[15px] font-semibold text-[#1E1A16] mb-1">
                 Reason (optional)
               </label>
               <textarea
+                id="decline-reason"
                 value={declineReason}
                 onChange={(e) => setDeclineReason(e.target.value)}
                 rows={3}
-                placeholder="e.g. We no longer supply this property, or we do not have capacity at this time..."
-                className="inv-textarea text-xs"
+                placeholder="e.g. We no longer supply this hotel"
+                className="inv-textarea text-[15px]"
               />
             </div>
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setShowDeclineModal(false)}
-                className="inv-btn-secondary text-xs"
+                className="inv-btn-secondary w-full !py-2.5 !text-[15px] sm:w-auto"
               >
-                Cancel
+                Go back
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDecline}
                 disabled={isDeclining}
-                className="bg-[#C0392B] hover:bg-[#991B1B] text-[#FFFFFF] text-xs font-medium px-4 py-2 rounded-lg transition-colors"
+                className="bg-[#C0392B] hover:bg-[#991B1B] text-[#FFFFFF] w-full sm:w-auto text-[15px] font-medium px-4 py-2.5 rounded-lg transition-colors disabled:opacity-60"
               >
-                {isDeclining ? "Submitting..." : "Confirm & Decline"}
+                {isDeclining ? "Sending…" : "Yes, we don’t supply them"}
               </button>
             </div>
           </div>

@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { createAdminClient } from "@/utils/supabase/admin";
-import { checkSession, type LoginInvitation } from "./login";
+import { checkSession, endSession, type LoginInvitation } from "./login";
 import { SupabaseLoginStore } from "./supabase-store";
 
 const InvitationRow = z.object({
@@ -65,6 +65,14 @@ export async function setSessionCookie(invitationId: string, token: string, expi
     path: "/",
     expires: expiresAt,
   });
+}
+
+/** Signs this browser out: the session is deleted on the server and the cookie removed. */
+export async function signOut(invitation: LoginInvitation): Promise<void> {
+  const store = await cookies();
+  const name = cookieName(invitation.id);
+  await endSession(loginStore(), invitation.id, store.get(name)?.value);
+  store.delete(name);
 }
 
 /** Whether this browser has signed in for the invitation. */

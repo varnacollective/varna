@@ -69,11 +69,9 @@ export interface FormAnswers {
   q3_2b_water_measured?: string;
   q3_2c_water_consumption_per_unit?: string;
   q3_2d_water_comparison?: string;
-  q3_2e_water_report_later?: string;
   q3_2f_carbon_footprint_done?: string;
   q3_2g_carbon_footprint_val?: string;
   q3_2h_carbon_footprint_verifier?: string;
-  q3_2i_carbon_report_later?: string;
   q3_3_uses_chemicals?: string;
   q3_4_chemicals_list?: string[];
   q3_4_chemicals_other?: string;
@@ -81,8 +79,6 @@ export interface FormAnswers {
   q3_6_environmental_certs?: string[];
   q3_6_certs_other?: string;
   q3_6a_lca_done?: string;
-  q3_6c_lca_later?: string;
-  q3_7_env_certs_later?: string;
 
   // Section 4
   q4_1_women_workers_count?: number | string;
@@ -93,7 +89,6 @@ export interface FormAnswers {
   q4_6_health_safety?: string;
   q4_7_social_certs?: string[];
   q4_7_certs_other?: string;
-  q4_8_social_docs_later?: string;
   q4_9_community_support?: string;
 
   // Section 5
@@ -106,9 +101,6 @@ export interface FormAnswers {
   q5_5_top_suppliers?: SupplierRow[];
   q5_6_pay_suppliers_on_time?: string;
   q5_7_ethics_policy?: string;
-  q5_8_ethics_policy_later?: string;
-  q5_9_gst_later?: string;
-  q5_9_udyam_later?: string;
 
   // Section 6 (Conditional)
   q6_1_craft_forms?: string;
@@ -121,10 +113,8 @@ export interface FormAnswers {
   q6_8_craftmark_cert?: string;
   q6_9_video_mode?: 'upload' | 'link' | 'whatsapp';
   q6_9_video_link?: string;
-  q6_10_photos_later?: string;
   q6_11_climate_challenges?: string;
   q6_12_artisan_livelihood?: string;
-  q6_13_craft_docs_later?: string;
   q6_14_craft_story?: string;
 
   // Section 7
@@ -137,7 +127,6 @@ export interface FormAnswers {
   q7_5_all_certifications?: string;
   q7_6_sdgs?: string[];
   q7_7_sdg_contribution_sentence?: string;
-  q7_8_certs_later?: string;
   q7_final_notes?: string;
 
   // Any additional key/value
