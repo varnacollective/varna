@@ -124,8 +124,8 @@ export function WelcomeStep({ invitation, onStart, onDecline }: WelcomeStepProps
             </div>
           </div>
           <p className="text-[11px] text-[#9A8E84] italic pt-1">
-            Don't worry if you don't have all of these right now. You can upload them later or mark
-            "I'll add this later".
+            Don't worry if you don't have all of these right now. You can upload them any time before
+            you submit.
           </p>
         </div>
 

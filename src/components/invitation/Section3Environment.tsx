@@ -296,9 +296,6 @@ export function Section3Environment({
               hint="Upload any third-party audit, internal measurement sheet, or summary."
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
-              laterDate={answers.q3_2e_water_report_later || ""}
-              onLaterDateChange={(date) => onChange({ q3_2e_water_report_later: date })}
             />
           </div>
         )}
@@ -390,9 +387,6 @@ export function Section3Environment({
               hint="Any document that shows the methodology and the result, even a one-page summary counts."
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
-              laterDate={answers.q3_2i_carbon_report_later || ""}
-              onLaterDateChange={(date) => onChange({ q3_2i_carbon_report_later: date })}
             />
           </div>
         )}
@@ -577,9 +571,6 @@ export function Section3Environment({
               hint="Attach your formal or screening Life Cycle Assessment study."
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
-              laterDate={answers.q3_6c_lca_later || ""}
-              onLaterDateChange={(date) => onChange({ q3_6c_lca_later: date })}
             />
           </div>
         )}
@@ -593,9 +584,6 @@ export function Section3Environment({
             hint="Please upload your environmental certificates here (e.g. GOTS, OEKO-TEX, ISO 14001, organic test reports)."
             documents={documents}
             onDocumentsChange={onDocumentsChange}
-            allowLater={true}
-            laterDate={answers.q3_7_env_certs_later || ""}
-            onLaterDateChange={(date) => onChange({ q3_7_env_certs_later: date })}
           />
         </div>
       </div>

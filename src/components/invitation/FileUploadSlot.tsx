@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { UploadCloud, FileText, CheckCircle2, Trash2, Calendar, AlertCircle } from "lucide-react";
+import { UploadCloud, FileText, CheckCircle2, Trash2, AlertCircle } from "lucide-react";
 import { PartnerDocument } from "./types";
 
 interface FileUploadSlotProps {
@@ -13,9 +13,6 @@ interface FileUploadSlotProps {
   multiple?: boolean;
   documents: PartnerDocument[];
   onDocumentsChange: (docs: PartnerDocument[]) => void;
-  allowLater?: boolean;
-  laterDate?: string;
-  onLaterDateChange?: (date: string) => void;
   allowDontHave?: boolean;
   dontHave?: boolean;
   onDontHaveChange?: (val: boolean) => void;
@@ -30,16 +27,12 @@ export function FileUploadSlot({
   multiple = true,
   documents,
   onDocumentsChange,
-  allowLater = true,
-  laterDate = "",
-  onLaterDateChange,
   allowDontHave = false,
   dontHave = false,
   onDontHaveChange,
 }: FileUploadSlotProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [showLaterPicker, setShowLaterPicker] = useState(Boolean(laterDate));
 
   // Filter docs matching this questionRef
   const matchedDocs = documents.filter((d) => d.question_ref === questionRef);
@@ -173,44 +166,8 @@ export function FileUploadSlot({
         </div>
       )}
 
-      {/* Alternative Options: Add Later & Don't Have */}
-      <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-        {allowLater && (
-          <div className="flex items-center gap-2">
-            {!showLaterPicker ? (
-              <button
-                type="button"
-                onClick={() => setShowLaterPicker(true)}
-                className="text-[#9A4A2E] hover:underline font-medium flex items-center gap-1"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                I will add this later
-              </button>
-            ) : (
-              <div className="flex items-center gap-2 bg-[#FAF7F2] p-1.5 px-3 rounded-lg border border-[#E7DFD3]">
-                <span className="text-[#6B6259]">Will upload by:</span>
-                <input
-                  type="date"
-                  value={laterDate}
-                  onChange={(e) => onLaterDateChange?.(e.target.value)}
-                  className="bg-[#FFFFFF] border border-[#E7DFD3] rounded px-2 py-0.5 text-xs text-[#1E1A16]"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowLaterPicker(false);
-                    onLaterDateChange?.("");
-                  }}
-                  className="text-[#9A8E84] hover:text-[#C0392B] text-xs font-semibold ml-1"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {allowDontHave && (
+      {allowDontHave && (
+        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
           <label className="flex items-center gap-1.5 text-[#6B6259] cursor-pointer">
             <input
               type="checkbox"
@@ -220,8 +177,8 @@ export function FileUploadSlot({
             />
             <span>I do not have this document (creates review item for Varna team)</span>
           </label>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -328,9 +328,6 @@ export function Section4People({
             hint="Upload your ESI enrollment certificate and any social certifications. If you do not have these documents yet, leave this blank."
             documents={documents}
             onDocumentsChange={onDocumentsChange}
-            allowLater={true}
-            laterDate={answers.q4_8_social_docs_later || ""}
-            onLaterDateChange={(date) => onChange({ q4_8_social_docs_later: date })}
           />
         </div>
 

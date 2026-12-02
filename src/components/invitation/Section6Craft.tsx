@@ -372,7 +372,6 @@ export function Section6Craft({
                 accept="video/*,.mp4,.mov,.webm,.mkv"
                 documents={documents}
                 onDocumentsChange={onDocumentsChange}
-                allowLater={true}
               />
             )}
 
@@ -416,9 +415,6 @@ export function Section6Craft({
             accept="image/*"
             documents={documents}
             onDocumentsChange={onDocumentsChange}
-            allowLater={true}
-            laterDate={answers.q6_10_photos_later || ""}
-            onLaterDateChange={(date) => onChange({ q6_10_photos_later: date })}
           />
         </div>
 
@@ -494,9 +490,6 @@ export function Section6Craft({
             hint="Upload GI tag user certificate, Pehchaan Cards, Craftmark certificate, state/national artisan award certificates, or master artisan recognition."
             documents={documents}
             onDocumentsChange={onDocumentsChange}
-            allowLater={true}
-            laterDate={answers.q6_13_craft_docs_later || ""}
-            onLaterDateChange={(date) => onChange({ q6_13_craft_docs_later: date })}
           />
         </div>
 

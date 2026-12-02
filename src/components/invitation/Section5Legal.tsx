@@ -356,9 +356,6 @@ export function Section5Legal({
             hint="If you have a written ethics or sourcing policy, upload it. Leave blank if you do not have one yet."
             documents={documents}
             onDocumentsChange={onDocumentsChange}
-            allowLater={true}
-            laterDate={answers.q5_8_ethics_policy_later || ""}
-            onLaterDateChange={(date) => onChange({ q5_8_ethics_policy_later: date })}
           />
         </div>
 
@@ -369,8 +366,8 @@ export function Section5Legal({
               5.9 GST and Udyam certificates: upload <span className="text-[#9A4A2E]">*</span>
             </label>
             <p className="inv-hint">
-              These are required for assessment verification. Each slot supports "I'll add this
-              later" if you do not have the scan right now.
+              These are required for assessment verification. If you don&apos;t have the scan right
+              now, you can come back and upload it any time before you submit.
             </p>
           </div>
 
@@ -382,9 +379,6 @@ export function Section5Legal({
               hint="Form GST REG-06 or official registration document"
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
-              laterDate={answers.q5_9_gst_later || ""}
-              onLaterDateChange={(date) => onChange({ q5_9_gst_later: date })}
             />
 
             <FileUploadSlot
@@ -394,9 +388,6 @@ export function Section5Legal({
               hint="Ministry of MSME official certificate"
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
-              laterDate={answers.q5_9_udyam_later || ""}
-              onLaterDateChange={(date) => onChange({ q5_9_udyam_later: date })}
             />
           </div>
         </div>

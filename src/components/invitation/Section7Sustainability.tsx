@@ -362,7 +362,7 @@ export function Section7Sustainability({
             <p className="inv-hint">
               Please upload every certificate and registration document you hold. Each certificate
               you upload will be listed on your Varna profile and contributes positively to your
-              assessment score. Each slot supports "I'll add this later" with a date.
+              assessment score.
             </p>
           </div>
 
@@ -374,7 +374,6 @@ export function Section7Sustainability({
               hint="Udyam, FSSAI, state artisan registry, MSME scheme approvals"
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
             />
 
             <FileUploadSlot
@@ -384,7 +383,6 @@ export function Section7Sustainability({
               hint="GI tag user cert, Pehchaan cards, Craftmark, artisan awards"
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
             />
 
             <FileUploadSlot
@@ -394,7 +392,6 @@ export function Section7Sustainability({
               hint="GOTS, OEKO-TEX, Fair Trade, ISO, organic certs, testing reports"
               documents={documents}
               onDocumentsChange={onDocumentsChange}
-              allowLater={true}
             />
           </div>
         </div>
