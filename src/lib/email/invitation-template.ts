@@ -82,12 +82,12 @@ export function renderInvitationEmail(params: InvitationEmailParams): RenderedEm
     : `Varna Collective has asked ${enterprise_name} to complete a short sustainability assessment.`;
   const why =
     "It covers how you work with the environment, your people, your community and your craft. Your answers help us recognise what you already do well, and are shared only for this purpose.";
-  const signIn = `When you open the link, we'll email a 6-digit sign-in code to this address (no password needed).`;
+  const signIn = `When you open the link, we'll email a 6-digit sign-in code to this address.`;
 
   const greeting = name ? `Dear ${name},` : "Hello,";
 
   const p = (text: string, extra = "") =>
-    `<p style="margin:0 0 16px 0;font-family:${FONT};font-size:15px;line-height:24px;color:${TEXT};${extra}">${text}</p>`;
+    `<p style="margin:0 0 16px 0;font-family:${FONT};font-size:16px;line-height:26px;color:${TEXT};${extra}">${text}</p>`;
 
   const html = `<!DOCTYPE html>
 <html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -106,7 +106,7 @@ export function renderInvitationEmail(params: InvitationEmailParams): RenderedEm
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background-color:#FFFFFF;border:1px solid ${LINE};border-radius:12px;">
 <tr><td style="padding:24px 28px 0 28px;">
 <div style="font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:28px;font-weight:bold;letter-spacing:0.5px;color:${ACCENT};">Varna Collective</div>
-${hotel ? `<div style="font-family:${FONT};font-size:13px;line-height:20px;color:${MUTED};">On behalf of ${escapeHtml(hotel)}</div>` : ""}
+${hotel ? `<div style="font-family:${FONT};font-size:15px;line-height:22px;color:${MUTED};">On behalf of ${escapeHtml(hotel)}</div>` : ""}
 </td></tr>
 <tr><td style="padding:20px 28px 8px 28px;">
 ${p(escapeHtml(greeting))}
@@ -114,7 +114,7 @@ ${p(escapeHtml(ask))}
 ${p(escapeHtml(why))}
 ${
   note
-    ? `<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0;"><tr><td style="border-left:3px solid ${ACCENT};padding:4px 0 4px 14px;font-family:${FONT};font-size:15px;line-height:24px;color:${TEXT};">${escapeHtml(note)}</td></tr></table>`
+    ? `<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0;"><tr><td style="border-left:3px solid ${ACCENT};padding:4px 0 4px 14px;font-family:${FONT};font-size:16px;line-height:26px;color:${TEXT};">${escapeHtml(note)}</td></tr></table>`
     : ""
 }
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:8px 0 20px 0;">
@@ -130,17 +130,17 @@ ${
 <!--<![endif]-->
 </td></tr>
 </table>
-${p(escapeHtml(signIn), `color:${MUTED};font-size:14px;line-height:22px;`)}
+${p(escapeHtml(signIn))}
 ${p(`<strong>What to expect:</strong> about 20–30 minutes. Your answers save as you go, so you can stop and come back anytime${expiry ? ` before ${escapeHtml(expiry)}` : ""}.`)}
 ${p("<strong>Keep these handy:</strong>", "margin-bottom:8px;")}
-<ul style="margin:0 0 16px 0;padding-left:20px;font-family:${FONT};font-size:15px;line-height:24px;color:${TEXT};">
+<ul style="margin:0 0 16px 0;padding-left:20px;font-family:${FONT};font-size:16px;line-height:26px;color:${TEXT};">
 ${DOCUMENTS.map((d) => `<li>${escapeHtml(d)}</li>`).join("\n")}
 </ul>
 ${p(`Questions? Use <strong>Need help?</strong> on the assessment page, or email <a href="mailto:${escapeHtml(helpEmail)}" style="color:${ACCENT};">${escapeHtml(helpEmail)}</a>.`)}
 </td></tr>
 <tr><td style="padding:16px 28px 24px 28px;border-top:1px solid ${LINE};">
-<p style="margin:0 0 8px 0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};">If the button doesn't work, copy this link into your browser:<br><a href="${escapeHtml(invitation_url)}" style="color:${ACCENT};word-break:break-all;">${escapeHtml(invitation_url)}</a></p>
-<p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};">Varna Collective · Evidence to Impact. You received this because ${hotel ? escapeHtml(hotel) : "Varna Collective"} asked for an assessment from ${escapeHtml(enterprise_name)}.</p>
+<p style="margin:0 0 8px 0;font-family:${FONT};font-size:14px;line-height:22px;color:${MUTED};">If the button doesn't work, copy this link into your browser:<br><a href="${escapeHtml(invitation_url)}" style="color:${ACCENT};word-break:break-all;">${escapeHtml(invitation_url)}</a></p>
+<p style="margin:0;font-family:${FONT};font-size:14px;line-height:22px;color:${MUTED};">Varna Collective · Evidence to Impact. You received this because ${hotel ? escapeHtml(hotel) : "Varna Collective"} asked for an assessment from ${escapeHtml(enterprise_name)}.</p>
 </td></tr>
 </table>
 </td></tr>
