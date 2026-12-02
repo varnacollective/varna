@@ -43,7 +43,7 @@ export default async function InvitationLayout({ children, params }: LayoutProps
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-10">{children}</main>
 
       <footer className="w-full border-t border-[#E7DFD3] bg-white">
-        <p className="mx-auto w-full max-w-4xl px-4 py-4 text-center text-[14px] text-[#6B6259] sm:px-6">
+        <p className="mx-auto w-full max-w-4xl px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-[15px] text-[#6B6259] sm:px-6">
           Questions? Email{" "}
           <a href={`mailto:${helpEmail}`} className="font-medium text-[#9A4A2E] underline underline-offset-2">
             {helpEmail}
