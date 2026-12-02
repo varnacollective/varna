@@ -6,7 +6,6 @@ import { Lock, MailCheck } from "lucide-react";
 
 interface Props {
   slug: string;
-  enterpriseName: string;
   /** The hotel that asked for the assessment, if any. */
   hotelName: string | null;
   /** The invited address, masked (e.g. "s****@example.com"). */
@@ -34,7 +33,7 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
 }
 
 /** Sign-in for suppliers: a code is emailed to the invited address. */
-export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedEmail }: Props) {
+export default function SupplierLogin({ slug, hotelName, maskedEmail }: Props) {
   const router = useRouter();
   const codeId = useId();
   const [step, setStep] = useState<Step>("start");
@@ -79,10 +78,14 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
 
   const codeReady = code.replace(/\s/g, "").length === 6;
 
-  const intro = (
+  const intro = hotelName ? (
     <>
-      <strong className="text-[#1E1A16]">{hotelName ?? "Varna Collective"}</strong> has invited{" "}
-      <strong className="text-[#1E1A16]">{enterpriseName}</strong> to complete a sustainability assessment.
+      <strong className="text-[#1E1A16]">{hotelName}</strong> has asked you to complete the{" "}
+      <strong className="text-[#1E1A16]">Varna sustainability assessment</strong>.
+    </>
+  ) : (
+    <>
+      You&apos;ve been asked to complete the <strong className="text-[#1E1A16]">Varna sustainability assessment</strong>.
     </>
   );
 
@@ -104,7 +107,7 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
             <>
               {intro}
               <span className="mt-3 block">
-                To sign in, we&apos;ll email a 6-digit code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>.
+                We&apos;ll send a sign-in code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>.
               </span>
             </>
           ) : (

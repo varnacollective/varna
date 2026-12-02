@@ -140,7 +140,6 @@ export default async function InvitationPage({ params }: PageProps) {
     return (
       <SupplierLogin
         slug={slug}
-        enterpriseName={invitation.enterprise_name}
         hotelName={hotelName}
         maskedEmail={maskAddress(invitation.contact_email)}
       />
