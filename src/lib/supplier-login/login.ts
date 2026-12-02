@@ -65,6 +65,7 @@ export interface SupplierLoginStore {
   markUsed(codeId: string, now: Date): Promise<boolean>;
   insertSession(session: { invitationId: string; tokenHash: string; expiresAt: Date }): Promise<void>;
   hasSession(invitationId: string, tokenHash: string, now: Date): Promise<boolean>;
+  deleteSession(invitationId: string, tokenHash: string): Promise<void>;
 }
 
 export type CodeRequest =
@@ -175,6 +176,12 @@ export async function checkSession(
 ): Promise<boolean> {
   if (!token || token.length < 20 || !invitationOpen(invitation, now)) return false;
   return store.hasSession(invitation.id, sha256(token), now);
+}
+
+/** Ends a session on the server, so the token can't be used again. */
+export async function endSession(store: SupplierLoginStore, invitationId: string, token: string | undefined): Promise<void> {
+  if (!token) return;
+  await store.deleteSession(invitationId, sha256(token));
 }
 
 /** "s****@example.com": enough for the supplier to recognise their address. */

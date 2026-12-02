@@ -97,6 +97,15 @@ export class SupabaseLoginStore implements SupplierLoginStore {
     if (error) throw new Error(`Saving the supplier session failed: ${error.message}`);
   }
 
+  async deleteSession(invitationId: string, tokenHash: string): Promise<void> {
+    const { error } = await this.db
+      .from("supplier_sessions")
+      .delete()
+      .eq("invitation_id", invitationId)
+      .eq("token_hash", tokenHash);
+    if (error) throw new Error(`Ending the supplier session failed: ${error.message}`);
+  }
+
   async hasSession(invitationId: string, tokenHash: string, now: Date): Promise<boolean> {
     const { data, error } = await this.db
       .from("supplier_sessions")

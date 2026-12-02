@@ -1,5 +1,7 @@
 import React from "react";
 import "../invitation-styles.css";
+import SignOutButton from "@/components/invitation/SignOutButton";
+import { invitationForSlug, isSignedIn } from "@/lib/supplier-login/server";
 
 export const metadata = {
   title: "Varna Enterprise Assessment | Partner Onboarding",
@@ -8,16 +10,24 @@ export const metadata = {
 
 const helpEmail = process.env.VARNA_HELP_EMAIL || "yuvraj@varnacollective.com";
 
-export default function InvitationLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+/** Signed in for this link? Then the header offers "Sign out". */
+async function signedInFor(slug: string): Promise<boolean> {
+  try {
+    const invitation = await invitationForSlug(slug);
+    return invitation !== null && (await isSignedIn(invitation));
+  } catch {
+    return false;
+  }
+}
+
+export default async function InvitationLayout({ children, params }: LayoutProps<"/invitation/[slug]">) {
+  const { slug } = await params;
+  const signedIn = await signedInFor(slug);
   return (
     <div className="inv-root min-h-screen flex flex-col bg-[#FAF7F2] text-[#1E1A16] antialiased">
       {/* Top Header */}
       <header className="w-full border-b border-[#E7DFD3] bg-[#FFFFFF]/90 backdrop-blur-sm sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           {/* Text, not an image: the logo file is square with a tiny wordmark. */}
           <div className="flex items-baseline gap-3">
             <span
@@ -30,17 +40,12 @@ export default function InvitationLayout({
               Enterprise Assessment
             </span>
           </div>
-
-          <div className="text-[13px] text-[#6B6259] flex items-center gap-2">
-            <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full bg-[#2D7D46]" />
-            <span className="hidden sm:inline">Secure Partner Portal</span>
-            <span className="sm:hidden">Secure</span>
-          </div>
+          {signedIn && <SignOutButton slug={slug} />}
         </div>
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {children}
       </main>
 
