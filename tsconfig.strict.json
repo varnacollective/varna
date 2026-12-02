@@ -62,6 +62,12 @@
     "src/app/api/invitation/[slug]/copy/**/*",
     "src/components/invitation/CopyChoice.tsx",
     "tests/existing-suppliers/**/*",
+    "src/lib/reminders/**/*",
+    "src/lib/email/layout.ts",
+    "src/lib/email/reminder-template.ts",
+    "src/components/Reminders/**/*",
+    "src/app/api/superadmin/invitations/[id]/reminders/**/*",
+    "tests/reminders/**/*",
     "src/components/invitation/HelpChat.tsx",
     "tests/supplier-help/**/*",
     "vitest.config.mts"

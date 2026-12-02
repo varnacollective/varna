@@ -31,6 +31,8 @@ export async function outboxProgress(
       .from("email_outbox")
       .select("invitation_id, status, last_error, next_attempt_at, created_at")
       .in("invitation_id", invitationIds)
+      // The invite itself; reminders aren't part of sending a list.
+      .eq("kind", "invite")
       .order("created_at", { ascending: false })
       .overrideTypes<(EmailProgress & { created_at: string })[], { merge: false }>(),
     db

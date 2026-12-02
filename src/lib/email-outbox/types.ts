@@ -13,6 +13,8 @@ export interface OutboxEmail {
   text_body: string;
   /** Tries so far, including the one being made now. */
   attempts: number;
+  /** A reminder leaves the invitation's status alone (it may already be opened). */
+  kind?: "invite" | "reminder";
 }
 
 export type ClaimResult =

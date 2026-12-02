@@ -64,6 +64,12 @@ const eslintConfig = defineConfig([
       "src/app/api/invitation/[[]slug]/copy/**/*.ts",
       "src/components/invitation/CopyChoice.tsx",
       "tests/existing-suppliers/**/*.ts",
+      "src/lib/reminders/**/*.ts",
+      "src/lib/email/layout.ts",
+      "src/lib/email/reminder-template.ts",
+      "src/components/Reminders/**/*.tsx",
+      "src/app/api/superadmin/invitations/[[]id]/reminders/**/*.ts",
+      "tests/reminders/**/*.ts",
     ],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {

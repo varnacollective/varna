@@ -11,6 +11,9 @@ export interface QueuedEmail {
   html_body: string;
   text_body: string;
   created_by: string;
+  /** Defaults to "invite". A reminder carries its number, and each number is queued once. */
+  kind?: "invite" | "reminder";
+  reminder_number?: number;
 }
 
 export type QueueOutcome = { ok: true; id: string } | { ok: false; error: string };
