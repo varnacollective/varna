@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
-import { ArrowRight, HelpCircle, Send, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowRight, ArrowUp, MessageCircle, X } from "lucide-react";
 import type { Requirement } from "@/lib/assessment/required";
 
 type ReplyKind = "answer" | "missing" | "off_topic" | "handoff";
@@ -27,6 +27,8 @@ interface Props {
 
 const KINDS: readonly string[] = ["answer", "missing", "off_topic", "handoff"];
 const LEFT_TO_FILL = "What's left to fill?";
+/** Questions offered on an empty chat. Repeats are answered from saved answers. */
+const SUGGESTIONS = ["Which files can I upload?", "Will my answers be saved?"];
 /** Longer lists point to the Review page instead. */
 const SHOWN_MISSING = 6;
 const REVIEW_STEP = 8;
@@ -44,7 +46,54 @@ function isMessage(value: unknown): value is Message {
   );
 }
 
-/** "Need help?" for suppliers: answers from the FAQ, or the team replies. */
+/** Small phones get the whole screen; the page behind shouldn't scroll. */
+function useLockScroll(locked: boolean) {
+  useEffect(() => {
+    if (!locked || !window.matchMedia("(max-width: 639px)").matches) return;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = before;
+    };
+  }, [locked]);
+}
+
+function UserBubble({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex justify-end">
+      <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[var(--inv-accent)] px-3.5 py-2.5 text-[15px] leading-snug text-white">
+        {children}
+      </p>
+    </div>
+  );
+}
+
+function BotBubble({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
+  return (
+    <div
+      className={`max-w-[85%] space-y-2 break-words rounded-2xl rounded-bl-md border border-[var(--inv-border)] bg-white px-3.5 py-2.5 text-[15px] leading-snug ${
+        muted ? "text-[var(--inv-muted)]" : "text-[var(--inv-ink)]"
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Chip({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="shrink-0 rounded-full border border-[var(--inv-border-strong)] bg-white px-3 py-1.5 text-[14px] text-[var(--inv-ink)] hover:bg-[var(--inv-sand)] disabled:opacity-50"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** "Need help?" for suppliers: answers from the team's facts, or the team replies. */
 export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[] | null>(null);
@@ -53,9 +102,13 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const inputId = useId();
   const url = `/api/invitation/${encodeURIComponent(slug)}/help`;
+  const formHelp = missing !== undefined && onGoTo !== undefined;
+
+  useLockScroll(open);
 
   useEffect(() => {
     if (!open || messages !== null) return;
@@ -86,15 +139,28 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
   }, [open]);
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, pending]);
 
-  async function send(event?: SyntheticEvent) {
-    event?.preventDefault();
-    const question = draft.trim();
+  // The box grows with the text, up to about four lines.
+  useEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${String(Math.min(box.scrollHeight, 120))}px`;
+  }, [draft, open]);
+
+  function close() {
+    setOpen(false);
+    window.setTimeout(() => launcherRef.current?.focus(), 0);
+  }
+
+  async function ask(text: string) {
+    const question = text.trim();
     if (!question || pending) return;
     setPending(question);
     setError(null);
+    setDraft("");
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -104,13 +170,14 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
       const data = (await res.json().catch(() => ({}))) as { message?: unknown; error?: unknown };
       if (!res.ok || !isMessage(data.message)) {
         setError(typeof data.error === "string" ? data.error : "Something went wrong. Please try again.");
+        setDraft(question);
       } else {
         const message = data.message;
         setMessages((prev) => [...(prev ?? []), message]);
-        setDraft("");
       }
     } catch {
       setError("No connection. Please check your internet and try again.");
+      setDraft(question);
     }
     setPending(null);
     inputRef.current?.focus();
@@ -134,103 +201,91 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
     onGoTo?.(step, ref);
   }
 
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void ask(draft);
+    }
+  }
+
   const lastMissingId = messages?.findLast((m) => m.kind === "missing")?.id;
-  const formHelp = missing !== undefined && onGoTo !== undefined;
+  const empty = messages !== null && messages.length === 0 && !pending;
 
   function missingList() {
     if (!missing) return null;
     if (missing.length === 0) {
       return (
-        <div className="mr-8 space-y-2 rounded-2xl rounded-bl-sm border border-[#E7DFD3] px-3 py-2 text-sm text-[#1E1A16]">
+        <BotBubble>
           <p>All required questions are answered. You can submit on the Review page.</p>
-          <button type="button" onClick={() => goTo(REVIEW_STEP)} className="font-medium text-[#9A4A2E] underline underline-offset-2">
+          <button type="button" onClick={() => goTo(REVIEW_STEP)} className="font-medium text-[var(--inv-accent)] underline underline-offset-2">
             Go to Review
           </button>
-        </div>
+        </BotBubble>
       );
     }
     const shown = missing.slice(0, SHOWN_MISSING);
     const more = missing.length - shown.length;
     return (
-      <div className="mr-8 space-y-1 rounded-2xl rounded-bl-sm border border-[#E7DFD3] px-3 py-2 text-sm text-[#1E1A16]">
-        <p className="pb-1">
+      <BotBubble>
+        <p>
           {missing.length === 1 ? "1 required question is left." : `${String(missing.length)} required questions are left.`} Tap
           one to go to it.
         </p>
-        <ul>
+        <ul className="-mx-1.5">
           {shown.map((m) => (
             <li key={`${m.ref}-${m.label}`}>
               <button
                 type="button"
                 onClick={() => goTo(m.step, m.ref)}
-                className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-left hover:bg-[#FAF7F2]"
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1.5 text-left hover:bg-[var(--inv-canvas)]"
               >
                 <span>
                   <span className="font-semibold">{m.ref}</span> {m.label}
                 </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#9A4A2E]" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--inv-accent)]" aria-hidden="true" />
               </button>
             </li>
           ))}
         </ul>
         {more > 0 && (
-          <button type="button" onClick={() => goTo(REVIEW_STEP)} className="pt-1 font-medium text-[#9A4A2E] underline underline-offset-2">
+          <button type="button" onClick={() => goTo(REVIEW_STEP)} className="font-medium text-[var(--inv-accent)] underline underline-offset-2">
             See all {missing.length} on the Review page
           </button>
         )}
-      </div>
+      </BotBubble>
     );
   }
 
   function reply(m: Message) {
-    if (m.kind === "missing" && formHelp) {
-      return m.id === lastMissingId ? (
-        missingList()
-      ) : (
-        <p className="mr-8 rounded-2xl rounded-bl-sm border border-[#E7DFD3] px-3 py-2 text-sm text-[#6B6259]">
-          Showed what was left to fill at the time.
-        </p>
-      );
+    if (m.kind === "missing") {
+      if (formHelp && m.id === lastMissingId) return missingList();
+      return <BotBubble muted>The Review page lists what&apos;s still required.</BotBubble>;
     }
     return (
-      <div className="mr-8 space-y-2">
-        <p
-          className={`whitespace-pre-wrap rounded-2xl rounded-bl-sm border px-3 py-2 text-sm ${
-            m.waiting ? "border-dashed border-[#E7DFD3] text-[#6B6259]" : "border-[#E7DFD3] text-[#1E1A16]"
-          }`}
-        >
-          {m.kind === "missing" ? "The Review page lists what's still required." : m.answer}
-        </p>
+      <div className="space-y-2">
+        <BotBubble muted={m.waiting}>
+          <p className="whitespace-pre-wrap">{m.answer}</p>
+          {m.waiting && <p className="text-[13px] text-[var(--inv-caption)]">Waiting for the Varna team</p>}
+        </BotBubble>
         {m.kind === "off_topic" && formHelp && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={showLeftToFill} className="inv-btn-secondary !py-1.5 !text-[13px]">
-              {LEFT_TO_FILL}
-            </button>
-            <button type="button" onClick={() => setOpen(false)} className="inv-btn-secondary !py-1.5 !text-[13px]">
-              Continue the form
-            </button>
+            <Chip onClick={showLeftToFill}>{LEFT_TO_FILL}</Chip>
+            <Chip onClick={close}>Continue the form</Chip>
           </div>
         )}
       </div>
     );
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      void send();
-    }
-    if (event.key === "Escape") setOpen(false);
-  }
-
   if (!open) {
     return (
       <button
+        ref={launcherRef}
         type="button"
         onClick={() => setOpen(true)}
-        className="inv-btn-primary fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full px-4 py-3 text-sm font-medium shadow-lg"
+        className="inv-btn-primary fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 !rounded-full !px-5 !py-3 !text-[15px] shadow-lg sm:bottom-6 sm:right-6"
       >
-        <HelpCircle className="h-5 w-5" aria-hidden="true" />
+        <MessageCircle className="h-5 w-5" aria-hidden="true" />
         Need help?
       </button>
     );
@@ -240,88 +295,124 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
     <section
       role="dialog"
       aria-labelledby={titleId}
-      className="fixed inset-x-0 bottom-0 z-40 flex max-h-[85vh] flex-col border border-[#E7DFD3] bg-white shadow-2xl sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[380px] sm:rounded-2xl"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+      className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[var(--inv-canvas)] sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,calc(100dvh-6rem))] sm:w-[400px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[var(--inv-border)] sm:shadow-2xl"
     >
-      <header className="flex items-center justify-between border-b border-[#E7DFD3] px-4 py-3">
-        <h2 id={titleId} className="text-base font-medium text-[#1E1A16]">
-          Questions about the assessment
-        </h2>
+      <header className="flex items-center gap-3 border-b border-[var(--inv-border)] bg-white px-4 py-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--inv-accent-tint)] text-[var(--inv-accent)]">
+          <MessageCircle className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className="text-[16px] font-semibold normal-case tracking-normal text-[var(--inv-ink)]">
+            Help
+          </h2>
+          <p className="text-[13px] text-[var(--inv-muted)]">Questions about the assessment</p>
+        </div>
         <button
           type="button"
-          onClick={() => setOpen(false)}
-          className="rounded p-1 text-[#6B6259] hover:bg-[#FAF7F2]"
+          onClick={close}
+          className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--inv-muted)] hover:bg-[var(--inv-sand)]"
           aria-label="Close help"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>
 
-      <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
-        {messages === null && <p className="text-sm text-[#6B6259]">Loading…</p>}
-        {messages?.length === 0 && !pending && (
-          <p className="text-sm leading-relaxed text-[#6B6259]">
-            Ask anything about filling in the assessment, for example which files you can upload.
-          </p>
+      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+        {messages === null && (
+          <div className="space-y-3" aria-label="Loading">
+            <div className="h-10 w-2/3 animate-pulse rounded-2xl bg-[var(--inv-sand)]" />
+            <div className="ml-auto h-10 w-1/2 animate-pulse rounded-2xl bg-[var(--inv-sand)]" />
+          </div>
         )}
+
+        {empty && (
+          <div className="space-y-3">
+            <BotBubble>
+              <p>Hi! Ask me anything about filling in the assessment.</p>
+            </BotBubble>
+            <div className="flex flex-wrap gap-2">
+              {formHelp && <Chip onClick={showLeftToFill}>{LEFT_TO_FILL}</Chip>}
+              {SUGGESTIONS.map((s) => (
+                <Chip key={s} onClick={() => void ask(s)}>
+                  {s}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
+
         {messages?.map((m) => (
           <div key={m.id} className="space-y-2">
-            <p className="ml-8 whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[#F3EEE6] px-3 py-2 text-sm text-[#1E1A16]">
-              {m.question}
-            </p>
+            <UserBubble>{m.question}</UserBubble>
             {reply(m)}
           </div>
         ))}
+
         {pending && (
           <div className="space-y-2">
-            <p className="ml-8 whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[#F3EEE6] px-3 py-2 text-sm text-[#1E1A16]">
-              {pending}
-            </p>
-            <p className="mr-8 text-sm text-[#6B6259]">Finding the answer…</p>
+            <UserBubble>{pending}</UserBubble>
+            <div className="inline-flex items-center gap-1 rounded-2xl rounded-bl-md border border-[var(--inv-border)] bg-white px-4 py-3.5" aria-label="Finding the answer">
+              {[0, 150, 300].map((delay) => (
+                <span
+                  key={delay}
+                  className="h-2 w-2 animate-bounce rounded-full bg-[var(--inv-caption)]"
+                  style={{ animationDelay: `${String(delay)}ms` }}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>
 
-      <form onSubmit={(e) => void send(e)} className="space-y-2 border-t border-[#E7DFD3] px-4 py-3">
-        {formHelp && (
-          <button
-            type="button"
-            onClick={showLeftToFill}
-            disabled={pending !== null}
-            className="rounded-full border border-[#E7DFD3] px-3 py-1 text-[13px] text-[#1E1A16] hover:bg-[#FAF7F2] disabled:opacity-50"
-          >
-            {LEFT_TO_FILL}
-          </button>
-        )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(draft);
+        }}
+        className="space-y-2 border-t border-[var(--inv-border)] bg-white px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      >
         {error && (
-          <p role="alert" className="text-sm text-[#B42318]">
+          <p role="alert" className="px-1 text-[14px] text-[var(--inv-danger)]">
             {error}
           </p>
+        )}
+        {formHelp && !empty && messages !== null && (
+          <div className="flex gap-2 overflow-x-auto px-1">
+            <Chip onClick={showLeftToFill} disabled={pending !== null}>
+              {LEFT_TO_FILL}
+            </Chip>
+          </div>
         )}
         <label htmlFor={inputId} className="sr-only">
           Your question
         </label>
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 rounded-3xl border border-[var(--inv-border-strong)] bg-white py-1.5 pl-4 pr-1.5 focus-within:border-[var(--inv-accent)]">
           <textarea
             id={inputId}
             ref={inputRef}
-            rows={2}
+            rows={1}
             maxLength={maxChars}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Type your question"
-            className="inv-textarea min-h-[44px] flex-1 resize-none text-sm"
+            className="max-h-[120px] min-h-[36px] flex-1 resize-none border-0 bg-transparent py-1.5 text-[16px] leading-snug text-[var(--inv-ink)] outline-none placeholder:text-[var(--inv-caption)] focus:ring-0"
           />
           <button
             type="submit"
             disabled={!draft.trim() || pending !== null}
-            className="inv-btn-primary inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--inv-accent)] text-white hover:bg-[var(--inv-accent-hover)] disabled:bg-[var(--inv-sand)] disabled:text-[var(--inv-caption)]"
             aria-label="Send question"
           >
-            <Send className="h-4 w-4" aria-hidden="true" />
+            <ArrowUp className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <p className="text-xs text-[#6B6259]">Your questions are saved so the Varna team can help you.</p>
+        <p className="px-1 text-center text-[12px] text-[var(--inv-caption)]">
+          The Varna team can see your questions.
+        </p>
       </form>
     </section>
   );
