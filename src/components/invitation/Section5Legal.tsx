@@ -74,8 +74,8 @@ export function Section5Legal({
       <div className="space-y-6">
         {/* 5.1 GST Registration */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
-            5.1 Is your enterprise registered under GST? <span className="text-[#9A4A2E]">*</span>
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
+            5.1 Is your enterprise registered under GST? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <div className="space-y-2 pt-1">
             {GST_OPTIONS.map((opt) => {
@@ -99,9 +99,9 @@ export function Section5Legal({
         {/* 5.2 Udyam Registration */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               5.2 Is your enterprise registered under Udyam (the government MSME registration)?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               If you are not registered yet, you can do so free at udyam.gov.in. It takes about 15
@@ -130,9 +130,9 @@ export function Section5Legal({
         {/* 5.3 Legal Cases */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               5.3 Are there any active legal cases or regulatory proceedings against your enterprise?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               For example: a tax dispute, a labour complaint, an environmental fine, or any court or
@@ -161,7 +161,7 @@ export function Section5Legal({
         {/* 5.3a Conditional on Legal Cases = Yes */}
         {answers.q5_3_legal_cases === "Yes" && (
           <div className="inv-card p-5 space-y-2 bg-[#FAF7F2] border-[#9A4A2E]/40 animate-in fade-in">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               5.3a Briefly describe the nature of the proceedings
             </label>
             <textarea
@@ -176,9 +176,9 @@ export function Section5Legal({
 
         {/* 5.4 Product Safety Recalls */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             5.4 Have there been any product safety complaints, recalls, or regulatory actions related to
-            your products in the last 2 years? <span className="text-[#9A4A2E]">*</span>
+            your products in the last 2 years? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <div className="grid grid-cols-2 gap-3 pt-1">
             {["Yes", "No"].map((opt) => {
@@ -202,7 +202,7 @@ export function Section5Legal({
         {/* 5.4a Conditional on Product Recalls = Yes */}
         {answers.q5_4_product_recalls === "Yes" && (
           <div className="inv-card p-5 space-y-2 bg-[#FAF7F2] border-[#9A4A2E]/40 animate-in fade-in">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               5.4a Briefly describe what happened
             </label>
             <textarea
@@ -218,8 +218,8 @@ export function Section5Legal({
         {/* 5.5 Top 3 Raw Material Suppliers */}
         <div className="inv-card p-5 space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              5.5 Who are your top 3 raw material suppliers? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              5.5 Who are your top 3 raw material suppliers? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: The people or companies you buy your main materials from. Example rows: Ramesh
@@ -295,8 +295,8 @@ export function Section5Legal({
 
         {/* 5.6 Pay Suppliers on Time */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
-            5.6 Do you pay your suppliers on time? <span className="text-[#9A4A2E]">*</span>
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
+            5.6 Do you pay your suppliers on time? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <div className="space-y-2 pt-1">
             {PAYMENT_OPTIONS.map((opt) => {
@@ -320,7 +320,7 @@ export function Section5Legal({
         {/* 5.7 Written Ethics / Sourcing Policy */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               5.7 Does your enterprise have any written ethics or responsible sourcing policy?
             </label>
             <p className="inv-hint">
@@ -362,8 +362,8 @@ export function Section5Legal({
         {/* 5.9 Mandatory GST and Udyam Uploads */}
         <div className="inv-card p-5 space-y-5">
           <div className="border-b border-[#E7DFD3] pb-2">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              5.9 GST and Udyam certificates: upload <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              5.9 GST and Udyam certificates: upload <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               These are required for assessment verification. If you don&apos;t have the scan right

@@ -80,7 +80,7 @@ export function FileUploadSlot({
   return (
     <div className="space-y-3 pt-2">
       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-        <label className="text-sm font-semibold text-[#1E1A16]">{label}</label>
+        <label className="text-[15px] font-semibold text-[#1E1A16]">{label}</label>
         <span className="text-xs text-[#9A8E84]">
           {forVideo ? `Up to ${limitLabel(MAX_VIDEO_BYTES)} · MP4, MOV, WebM` : `Up to ${limitLabel(MAX_FILE_BYTES)} per file · PDF, photo, Word, Excel`}
         </span>

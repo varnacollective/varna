@@ -110,20 +110,24 @@ export function OnboardingForm({
     }
   };
 
-  // Submit handler
-  const handleSubmit = async () => {
+  // Submit: resolves to an error message for the Review page, or null when it worked.
+  const handleSubmit = async (): Promise<string | null> => {
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     try {
       const res = await fetch(`/api/invitation/${invitation.slug}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ answers }),
       });
-      if (res.ok) {
-        setCurrentStep(9);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: unknown };
+        return typeof data.error === "string" ? data.error : "Submitting failed. Please try again.";
       }
-    } catch (err) {
-      console.error("Submit error:", err);
+      setCurrentStep(9);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return null;
+    } catch {
+      return "No connection. Please check your internet and try again.";
     }
   };
 
@@ -153,6 +157,18 @@ export function OnboardingForm({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // Opens a section and scrolls to a question, found by its number ("3.2b ...").
+  const goToQuestion = (step: number, ref?: string) => {
+    goToStep(step);
+    if (!ref) return;
+    window.setTimeout(() => {
+      const target = Array.from(document.querySelectorAll("label, h3, h4, p, span")).find((el) =>
+        (el.textContent ?? "").trimStart().startsWith(`${ref} `),
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
+  };
+
   return (
     <div className="space-y-6">
       {/* Section bar: jump to any section; saving status on the right. */}
@@ -179,6 +195,13 @@ export function OnboardingForm({
             </div>
           </div>
         </div>
+      )}
+
+      {currentStep >= 1 && currentStep <= 7 && (
+        <p className="text-[14px] text-[#6B6259]">
+          Questions marked <span className="font-bold text-[#C0392B]" aria-hidden="true">*</span>
+          <span className="sr-only">with a star</span> are required.
+        </p>
       )}
 
       {/* Step Router */}
@@ -258,13 +281,7 @@ export function OnboardingForm({
       )}
 
       {currentStep === 8 && (
-        <ReviewStep
-          invitation={invitation}
-          answers={answers}
-          documents={documents}
-          onGoToStep={goToStep}
-          onSubmit={handleSubmit}
-        />
+        <ReviewStep answers={answers} documents={documents} onGoTo={goToQuestion} onSubmit={handleSubmit} />
       )}
 
       {currentStep === 9 && (

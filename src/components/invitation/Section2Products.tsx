@@ -46,9 +46,9 @@ export function Section2Products({ answers, onChange }: Section2Props) {
 
       <div className="inv-card p-6 space-y-4">
         <div>
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             2.1 Which category/categories do your products represent and give a brief product overview?{" "}
-            <span className="text-[#9A4A2E]">*</span>
+            <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">
             Hint: Select relevant category chips below or describe your product range in your own

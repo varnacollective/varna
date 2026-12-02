@@ -110,7 +110,7 @@ export function Section6Craft({
       <div className="space-y-6">
         {/* 6.1 Craft Forms */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             6.1 Name(s) of the primary craft forms used in your products
           </label>
           <p className="inv-hint">
@@ -128,7 +128,7 @@ export function Section6Craft({
 
         {/* 6.2 Craft Tradition Age */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             6.2 How long has this craft tradition existed in your region or community?
           </label>
           <div className="space-y-2 pt-1">
@@ -152,7 +152,7 @@ export function Section6Craft({
 
         {/* 6.3 Artisan Lineage */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             6.3 How did your artisans learn this craft?
           </label>
           <p className="inv-hint">
@@ -173,7 +173,7 @@ export function Section6Craft({
         {/* 6.4 GI Tag */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               6.4 Does your craft tradition have a Geographical Indication tag (GI tag)?
             </label>
             <p className="inv-hint">
@@ -204,7 +204,7 @@ export function Section6Craft({
         {/* 6.5 Conditional on GI Tag = Yes */}
         {answers.q6_4_gi_tag_held === "Yes: our craft has a GI tag" && (
           <div className="inv-card p-5 space-y-2 bg-[#FAF7F2] border-[#9A4A2E]/40 animate-in fade-in">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               6.5 Exact name of the GI tag
             </label>
             <p className="inv-hint">As it appears on the GI Registry at ipindia.gov.in</p>
@@ -221,7 +221,7 @@ export function Section6Craft({
         {/* 6.6 Pehchaan Card */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               6.6 Do you or any of your artisans hold a Pehchaan Card?
             </label>
             <p className="inv-hint">
@@ -253,7 +253,7 @@ export function Section6Craft({
         {/* 6.7 Conditional on Pehchaan Card = Yes */}
         {answers.q6_6_pehchaan_card === "Yes: I or some of our artisans hold a Pehchaan Card" && (
           <div className="inv-card p-5 space-y-2 bg-[#FAF7F2] border-[#9A4A2E]/40 animate-in fade-in">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               6.7 Share one Pehchaan Card number for verification
             </label>
             <p className="inv-hint">
@@ -272,7 +272,7 @@ export function Section6Craft({
         {/* 6.8 Craftmark Certification */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               6.8 Do you hold a Craftmark certification?
             </label>
             <p className="inv-hint">
@@ -421,7 +421,7 @@ export function Section6Craft({
         {/* 6.11 Climate Challenges */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               6.11 Is your district or area exposed to significant climate challenges?
             </label>
             <p className="inv-hint">
@@ -454,7 +454,7 @@ export function Section6Craft({
         {/* 6.12 Artisan Livelihood */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               6.12 Is this craft the primary livelihood for the artisan families in your community?
             </label>
             <p className="inv-hint">
@@ -495,8 +495,8 @@ export function Section6Craft({
 
         {/* 6.14 Craft Story */}
         <div className="inv-card p-5 space-y-2">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
-            6.14 Tell us your craft story <span className="text-[#9A4A2E]">*</span>
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
+            6.14 Tell us your craft story <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <p className="inv-hint">
             Describe your tradition: its history in your region, what makes your technique special,

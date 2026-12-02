@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireSupplier } from "@/lib/supplier-login/server";
+import { missingRequired } from "@/lib/assessment/required";
 
 export async function POST(
   req: NextRequest,
@@ -34,6 +35,9 @@ export async function POST(
     if (invitation.status === "declined") {
       return NextResponse.json({ error: "Invitation was previously declined." }, { status: 403 });
     }
+    if (invitation.status === "submitted" || invitation.status === "registration_completed") {
+      return NextResponse.json({ error: "This assessment has already been submitted." }, { status: 409 });
+    }
 
     const now = new Date().toISOString();
 
@@ -53,6 +57,25 @@ export async function POST(
 
     if (!effectiveAnswers) {
       effectiveAnswers = {};
+    }
+
+    // Required questions must be answered: the same rules the Review page shows.
+    const { data: uploaded } = await admin
+      .from("partner_documents")
+      .select("question_ref")
+      .eq("invitation_id", invitation.id);
+    const missing = missingRequired(
+      typeof effectiveAnswers === "object" && effectiveAnswers !== null ? effectiveAnswers : {},
+      uploaded ?? [],
+    );
+    if (missing.length > 0) {
+      return NextResponse.json(
+        {
+          error: `Please answer the required questions first (${missing.map((m) => m.ref).join(", ")}).`,
+          missing: missing.map((m) => ({ ref: m.ref, label: m.label, step: m.step })),
+        },
+        { status: 400 },
+      );
     }
 
     // 3. Lock as submitted response

@@ -144,9 +144,9 @@ export function Section3Environment({
       <div className="space-y-6">
         {/* 3.1 Water Source */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             3.1 Main source of water usage in your manufacturing facility{" "}
-            <span className="text-[#9A4A2E]">*</span>
+            <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <div className="space-y-2 pt-1">
             {WATER_SOURCES.map((src) => {
@@ -170,9 +170,9 @@ export function Section3Environment({
         {/* 3.2 Water Reduction Actions */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               3.2 Have you taken any actions to reduce the water consumption in your production?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: For example: reusing water from one process in the next, switching to a
@@ -201,7 +201,7 @@ export function Section3Environment({
         {/* 3.2a Conditional Water Reduction Description */}
         {show3_2a && (
           <div className="inv-card p-5 space-y-2 bg-[#FAF7F2] border-[#9A4A2E]/40 animate-in fade-in">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               3.2a If you have taken steps to reduce your water consumption describe briefly what you do
             </label>
             <p className="inv-hint">
@@ -220,9 +220,9 @@ export function Section3Environment({
 
         {/* 3.2b Water Measured */}
         <div className="inv-card p-5 space-y-3">
-          <label className="block text-sm font-semibold text-[#1E1A16]">
+          <label className="block text-[15px] font-semibold text-[#1E1A16]">
             3.2b Has your enterprise ever formally measured your water consumption or water footprint?{" "}
-            <span className="text-[#9A4A2E]">*</span>
+            <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
           </label>
           <div className="space-y-2 pt-1">
             {WATER_MEASURED_OPTIONS.map((opt) => {
@@ -252,8 +252,8 @@ export function Section3Environment({
 
             {/* 3.2c */}
             <div className="space-y-1">
-              <label className="block text-sm font-semibold text-[#1E1A16]">
-                3.2c Approximate water consumption per unit of product? <span className="text-[#9A4A2E]">*</span>
+              <label className="block text-[15px] font-semibold text-[#1E1A16]">
+                3.2c Approximate water consumption per unit of product? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
               </label>
               <p className="inv-hint">
                 Write the number and unit. If you only have a total monthly figure that is fine too.
@@ -271,7 +271,7 @@ export function Section3Environment({
 
             {/* 3.2d */}
             <div className="space-y-1">
-              <label className="block text-sm font-semibold text-[#1E1A16]">
+              <label className="block text-[15px] font-semibold text-[#1E1A16]">
                 3.2d How does this compare to conventional production in your category? (optional)
               </label>
               <p className="inv-hint">
@@ -303,9 +303,9 @@ export function Section3Environment({
         {/* 3.2f Formal Carbon Footprint */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               3.2f Has your enterprise ever had a formal carbon footprint calculation done for your
-              products or operations? <span className="text-[#9A4A2E]">*</span>
+              products or operations? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: A carbon footprint calculation tells you how much CO2 your production emits. It
@@ -341,7 +341,7 @@ export function Section3Environment({
 
             {/* 3.2g */}
             <div className="space-y-1">
-              <label className="block text-sm font-semibold text-[#1E1A16]">
+              <label className="block text-[15px] font-semibold text-[#1E1A16]">
                 3.2g What is the carbon footprint of your main product?
               </label>
               <p className="inv-hint">
@@ -361,7 +361,7 @@ export function Section3Environment({
 
             {/* 3.2h */}
             <div className="space-y-1">
-              <label className="block text-sm font-semibold text-[#1E1A16]">
+              <label className="block text-[15px] font-semibold text-[#1E1A16]">
                 3.2h Who calculated or verified this carbon footprint?
               </label>
               <p className="inv-hint">
@@ -394,8 +394,8 @@ export function Section3Environment({
         {/* 3.3 Chemicals Used */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              3.3 Do you use any chemicals in your production process? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              3.3 Do you use any chemicals in your production process? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Chemicals include: dyes, bleaches, adhesives, varnishes, preservatives, industrial
@@ -424,7 +424,7 @@ export function Section3Environment({
         {/* 3.4 Conditional on Chemicals = Yes */}
         {answers.q3_3_uses_chemicals === "Yes" && (
           <div className="inv-card p-5 space-y-3 bg-[#FAF7F2] border-[#9A4A2E]/40 animate-in fade-in">
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               3.4 Which of the following do you use?
             </label>
             <div className="space-y-2 pt-1">
@@ -459,9 +459,9 @@ export function Section3Environment({
         {/* 3.5 Chemical Approach */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               3.5 How would you describe your approach to the chemicals or inputs you use?{" "}
-              <span className="text-[#9A4A2E]">*</span>
+              <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Choose the option that best matches your current situation. (Be honest, we use this to
@@ -490,8 +490,8 @@ export function Section3Environment({
         {/* 3.6 Environmental Certifications */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
-              3.6 Do you have any environmental certifications? <span className="text-[#9A4A2E]">*</span>
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
+              3.6 Do you have any environmental certifications? <span className="ml-0.5 font-bold text-[#C0392B]" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
             </label>
             <p className="inv-hint">
               Hint: Not sure what these are? Most enterprises starting out do not have these yet.
@@ -532,7 +532,7 @@ export function Section3Environment({
         {/* 3.6a Life Cycle Assessment */}
         <div className="inv-card p-5 space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-[#1E1A16]">
+            <label className="block text-[15px] font-semibold text-[#1E1A16]">
               3.6a Has your enterprise had any formal Life Cycle Assessment (LCA) done?
             </label>
             <p className="inv-hint">

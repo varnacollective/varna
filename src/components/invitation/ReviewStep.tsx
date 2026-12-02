@@ -1,486 +1,176 @@
 "use client";
 
-import React, { useState } from "react";
-import { FormAnswers, PartnerDocument, PartnerInvitation } from "./types";
-import { CheckCircle2, AlertCircle, Edit3, ArrowRight, ShieldCheck, FileText, Send } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, ArrowRight, CheckCircle2, FileText, Send } from "lucide-react";
+import { isCraft, missingRequired } from "@/lib/assessment/required";
+import { SECTIONS } from "./SectionNav";
+import type { FormAnswers, PartnerDocument } from "./types";
 
 interface ReviewStepProps {
-  invitation: PartnerInvitation;
   answers: FormAnswers;
   documents: PartnerDocument[];
-  onGoToStep: (stepNumber: number) => void;
-  onSubmit: () => Promise<void>;
+  /** Opens a section; with a question number, scrolls to that question. */
+  onGoTo: (step: number, ref?: string) => void;
+  /** Submits; resolves to an error message, or null when it worked. */
+  onSubmit: () => Promise<string | null>;
 }
 
-export function ReviewStep({
-  invitation,
-  answers,
-  documents,
-  onGoToStep,
-  onSubmit,
-}: ReviewStepProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
+/** "5.9_gst_certificate" → "5.9" */
+function questionNumber(ref: string | null | undefined): string {
+  return ref?.split("_")[0] ?? "";
+}
 
-  // Determine craft enterprise
-  const descList = answers.q1_10_description || [];
-  const isCraft = descList.some(
-    (d) =>
-      d.includes("Craft-based production") ||
-      d.includes("We combine more than one of the above")
-  );
+/** The last page: what's still required, each section at a glance, and Submit. */
+export function ReviewStep({ answers, documents, onGoTo, onSubmit }: ReviewStepProps) {
+  const [confirming, setConfirming] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Check outstanding mandatory items
-  const missingItems: { label: string; step: number }[] = [];
+  const missing = missingRequired(answers, documents);
+  const sections = SECTIONS.filter((s) => s.step !== 6 || isCraft(answers));
+  const ready = missing.length === 0;
 
-  if (!answers.q1_1_legal_name) missingItems.push({ label: "1.1 Full legal name", step: 1 });
-  if (!answers.q1_3_year_founded) missingItems.push({ label: "1.3 Year founded", step: 1 });
-  if (!answers.q1_4_district) missingItems.push({ label: "1.4 District", step: 1 });
-  if (!answers.q1_5_state) missingItems.push({ label: "1.5 State", step: 1 });
-  if (!answers.q1_6_email) missingItems.push({ label: "1.6 Contact email", step: 1 });
-  if (!answers.q1_7_phone) missingItems.push({ label: "1.7 Contact phone", step: 1 });
-  if (!answers.q1_10_description || answers.q1_10_description.length === 0)
-    missingItems.push({ label: "1.10 Enterprise description", step: 1 });
-  if (!answers.q1_11_women_owned) missingItems.push({ label: "1.11 Women-owned/led declaration", step: 1 });
-  if (!answers.q1_12_cooperative) missingItems.push({ label: "1.12 Cooperative structure", step: 1 });
-  if (!answers.q1_14_turnover) missingItems.push({ label: "1.14 Annual turnover", step: 1 });
-  if (answers.q1_15_workers_count === undefined || answers.q1_15_workers_count === "")
-    missingItems.push({ label: "1.15 Total workforce count", step: 1 });
-  if (!answers.q1_16_founding_story) missingItems.push({ label: "1.16 Founding story", step: 1 });
-
-  if (!answers.q2_1_products_overview) missingItems.push({ label: "2.1 Product overview & categories", step: 2 });
-
-  if (!answers.q3_1_water_source) missingItems.push({ label: "3.1 Water source", step: 3 });
-  if (!answers.q3_2_water_reduction_action) missingItems.push({ label: "3.2 Water reduction actions", step: 3 });
-  if (!answers.q3_2b_water_measured) missingItems.push({ label: "3.2b Water measurement status", step: 3 });
-  if (!answers.q3_2f_carbon_footprint_done) missingItems.push({ label: "3.2f Carbon footprint status", step: 3 });
-  if (!answers.q3_3_uses_chemicals) missingItems.push({ label: "3.3 Chemicals usage declaration", step: 3 });
-  if (!answers.q3_5_chemical_approach) missingItems.push({ label: "3.5 Chemical approach", step: 3 });
-  if (!answers.q3_6_environmental_certs || answers.q3_6_environmental_certs.length === 0)
-    missingItems.push({ label: "3.6 Environmental certifications", step: 3 });
-
-  if (answers.q4_1_women_workers_count === undefined || answers.q4_1_women_workers_count === "")
-    missingItems.push({ label: "4.1 Women workers count", step: 4 });
-  if (!answers.q4_2_primary_income_source) missingItems.push({ label: "4.2 Primary livelihood indicator", step: 4 });
-  if (!answers.q4_3_minimum_wage) missingItems.push({ label: "4.3 Minimum wage assurance", step: 4 });
-  if (!answers.q4_4_esi_enrolled) missingItems.push({ label: "4.4 ESI registration", step: 4 });
-  if (!answers.q4_5_written_agreements) missingItems.push({ label: "4.5 Worker written agreements", step: 4 });
-  if (!answers.q4_6_health_safety) missingItems.push({ label: "4.6 Workplace health & safety", step: 4 });
-  if (!answers.q4_7_social_certs || answers.q4_7_social_certs.length === 0)
-    missingItems.push({ label: "4.7 Social certifications", step: 4 });
-  if (!answers.q4_9_community_support) missingItems.push({ label: "4.9 Community support story", step: 4 });
-
-  if (!answers.q5_1_gst_registered) missingItems.push({ label: "5.1 GST status", step: 5 });
-  if (!answers.q5_2_udyam_registered) missingItems.push({ label: "5.2 Udyam registration status", step: 5 });
-  if (!answers.q5_3_legal_cases) missingItems.push({ label: "5.3 Active legal proceedings declaration", step: 5 });
-  if (!answers.q5_4_product_recalls) missingItems.push({ label: "5.4 Product recall history", step: 5 });
-  if (!answers.q5_6_pay_suppliers_on_time) missingItems.push({ label: "5.6 Supplier payment timeliness", step: 5 });
-
-  if (isCraft && !answers.q6_14_craft_story)
-    missingItems.push({ label: "6.14 Craft tradition story", step: 6 });
-
-  if (!answers.q7_1_track_energy) missingItems.push({ label: "7.1 Energy tracking status", step: 7 });
-  if (!answers.q7_2_environmental_changes) missingItems.push({ label: "7.2 Environmental impact changes", step: 7 });
-  if (!answers.q7_2b_sustainability_report) missingItems.push({ label: "7.2b Sustainability report status", step: 7 });
-  if (!answers.q7_4_supplier_consideration) missingItems.push({ label: "7.4 Responsible sourcing approach", step: 7 });
-  if (!answers.q7_5_all_certifications) missingItems.push({ label: "7.5 Certifications & schemes list", step: 7 });
-  if (!answers.q7_6_sdgs || answers.q7_6_sdgs.length === 0)
-    missingItems.push({ label: "7.6 UN SDG alignment", step: 7 });
-  if (!answers.q7_7_sdg_contribution_sentence)
-    missingItems.push({ label: "7.7 One-sentence SDG contribution", step: 7 });
-
-  const handleFinalSubmit = async () => {
-    setIsSubmitting(true);
-    await onSubmit();
-    setIsSubmitting(false);
-  };
+  async function submit() {
+    setSubmitting(true);
+    setError(null);
+    const problem = await onSubmit();
+    setSubmitting(false);
+    if (problem) {
+      setError(problem);
+      setConfirming(false);
+    }
+  }
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      <div className="space-y-1 border-b border-[#E7DFD3] pb-4">
-        <h2 className="text-3xl font-serif text-[#1E1A16] font-normal">
-          Review Your Assessment
-        </h2>
-        <p className="text-sm text-[#6B6259]">
-          Please review your information below before submitting. You can click "Edit" on any
-          section to make revisions.
-        </p>
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h2 className="text-[28px] font-serif font-normal normal-case text-[#1E1A16]">Review and submit</h2>
+        <p className="text-[16px] text-[#6B6259]">Check your answers, then submit your assessment.</p>
       </div>
 
-      {/* Outstanding Items Banner (submission still allowed per PRD MAN-3) */}
-      {missingItems.length > 0 ? (
-        <div className="p-5 bg-[#FAF7F2] border border-[#B45309]/30 rounded-xl space-y-3">
-          <div className="flex items-center gap-2 text-[#B45309]">
-            <AlertCircle className="w-5 h-5 flex-shrink-0" />
-            <h3 className="font-semibold text-sm">
-              {missingItems.length} Recommended or Mandatory Items Pending
-            </h3>
-          </div>
-          <p className="text-xs text-[#6B6259] leading-relaxed">
-            Per standard procedure, you are allowed to submit now even with items outstanding. Any
-            pending documents or information can be verified with your relationship manager during
-            review.
-          </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {missingItems.slice(0, 8).map((item, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => onGoToStep(item.step)}
-                className="inv-chip text-xs hover:border-[#9A4A2E]"
-              >
-                <span>{item.label}</span>
-                <span className="text-[#9A4A2E] ml-1">Edit →</span>
-              </button>
-            ))}
-            {missingItems.length > 8 && (
-              <span className="text-xs text-[#6B6259] self-center">
-                +{missingItems.length - 8} more
-              </span>
-            )}
-          </div>
+      {/* Status: one line. The questions themselves are listed under their sections. */}
+      {ready ? (
+        <div className="flex items-center gap-3 rounded-xl border border-[#BFE3C9] bg-[#EAF7ED] p-4 text-[16px] text-[#1E5631]">
+          <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+          All required questions are answered.
         </div>
       ) : (
-        <div className="p-4 bg-[#EAF7ED] border border-[#2D7D46]/30 rounded-xl flex items-center gap-3 text-[#1A5C30]">
-          <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
-          <div className="text-xs">
-            <span className="font-bold">All mandatory questions answered!</span>
-            <p>Your responses are complete and ready for final submission.</p>
-          </div>
-        </div>
+        <p className="flex items-center gap-2 rounded-xl border border-[#F0D9C8] bg-[#FDF6F0] p-4 text-[16px] font-semibold text-[#1E1A16]">
+          <AlertCircle className="h-5 w-5 shrink-0 text-[#9A4A2E]" aria-hidden="true" />
+          {missing.length === 1 ? "1 required question left" : `${String(missing.length)} required questions left`}
+        </p>
       )}
 
-      {/* Summary Cards by Section */}
-      <div className="space-y-4">
-        {/* Section 1 Card */}
-        <div className="inv-card p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-2.5">
-            <div>
-              <span className="text-xs font-bold text-[#9A4A2E] uppercase tracking-wider">
-                Section 1
-              </span>
-              <h4 className="text-base font-serif font-medium text-[#1E1A16]">
-                About your enterprise
-              </h4>
-            </div>
-            <button
-              type="button"
-              onClick={() => onGoToStep(1)}
-              className="inv-btn-secondary text-xs py-1.5 px-3"
-            >
-              <Edit3 className="w-3.5 h-3.5 mr-1 text-[#6B6259]" /> Edit
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-[#9A8E84]">Legal Name:</span>
-              <p className="font-medium text-[#1E1A16]">{answers.q1_1_legal_name || "—"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Brand Name:</span>
-              <p className="font-medium text-[#1E1A16]">{answers.q1_2_brand_name || "Same as legal"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Location:</span>
-              <p className="font-medium text-[#1E1A16]">
-                {answers.q1_4_district ? `${answers.q1_4_district}, ${answers.q1_5_state}` : "—"}
-              </p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Workforce:</span>
-              <p className="font-medium text-[#1E1A16]">
-                {answers.q1_15_workers_count ? `${answers.q1_15_workers_count} total workers` : "—"}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 2 Card */}
-        <div className="inv-card p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-2.5">
-            <div>
-              <span className="text-xs font-bold text-[#9A4A2E] uppercase tracking-wider">
-                Section 2
-              </span>
-              <h4 className="text-base font-serif font-medium text-[#1E1A16]">
-                Your products
-              </h4>
-            </div>
-            <button
-              type="button"
-              onClick={() => onGoToStep(2)}
-              className="inv-btn-secondary text-xs py-1.5 px-3"
-            >
-              <Edit3 className="w-3.5 h-3.5 mr-1 text-[#6B6259]" /> Edit
-            </button>
-          </div>
-          <div className="text-xs space-y-1">
-            <span className="text-[#9A8E84]">Product Overview & Offerings:</span>
-            <p className="text-[#1E1A16] whitespace-pre-line line-clamp-3">
-              {answers.q2_1_products_overview || "—"}
-            </p>
-          </div>
-        </div>
-
-        {/* Section 3 Card */}
-        <div className="inv-card p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-2.5">
-            <div>
-              <span className="text-xs font-bold text-[#9A4A2E] uppercase tracking-wider">
-                Section 3
-              </span>
-              <h4 className="text-base font-serif font-medium text-[#1E1A16]">
-                Your environment
-              </h4>
-            </div>
-            <button
-              type="button"
-              onClick={() => onGoToStep(3)}
-              className="inv-btn-secondary text-xs py-1.5 px-3"
-            >
-              <Edit3 className="w-3.5 h-3.5 mr-1 text-[#6B6259]" /> Edit
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-[#9A8E84]">Water Source:</span>
-              <p className="font-medium text-[#1E1A16] truncate">{answers.q3_1_water_source || "—"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Chemicals Approach:</span>
-              <p className="font-medium text-[#1E1A16] truncate">{answers.q3_5_chemical_approach || "—"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Carbon Calculation:</span>
-              <p className="font-medium text-[#1E1A16]">{answers.q3_2f_carbon_footprint_done || "—"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Certifications:</span>
-              <p className="font-medium text-[#1E1A16]">
-                {answers.q3_6_environmental_certs?.join(", ") || "None"}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 4 Card */}
-        <div className="inv-card p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-2.5">
-            <div>
-              <span className="text-xs font-bold text-[#9A4A2E] uppercase tracking-wider">
-                Section 4
-              </span>
-              <h4 className="text-base font-serif font-medium text-[#1E1A16]">
-                Your people and community
-              </h4>
-            </div>
-            <button
-              type="button"
-              onClick={() => onGoToStep(4)}
-              className="inv-btn-secondary text-xs py-1.5 px-3"
-            >
-              <Edit3 className="w-3.5 h-3.5 mr-1 text-[#6B6259]" /> Edit
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-[#9A8E84]">Women Workers:</span>
-              <p className="font-medium text-[#1E1A16]">
-                {answers.q4_1_women_workers_count !== undefined
-                  ? `${answers.q4_1_women_workers_count} women`
-                  : "—"}
-              </p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Primary Livelihood:</span>
-              <p className="font-medium text-[#1E1A16] truncate">{answers.q4_2_primary_income_source || "—"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">ESI Enrolled:</span>
-              <p className="font-medium text-[#1E1A16] truncate">{answers.q4_4_esi_enrolled || "—"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Minimum Wage:</span>
-              <p className="font-medium text-[#1E1A16]">{answers.q4_3_minimum_wage || "—"}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 5 Card */}
-        <div className="inv-card p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-2.5">
-            <div>
-              <span className="text-xs font-bold text-[#9A4A2E] uppercase tracking-wider">
-                Section 5
-              </span>
-              <h4 className="text-base font-serif font-medium text-[#1E1A16]">
-                Legal and compliance
-              </h4>
-            </div>
-            <button
-              type="button"
-              onClick={() => onGoToStep(5)}
-              className="inv-btn-secondary text-xs py-1.5 px-3"
-            >
-              <Edit3 className="w-3.5 h-3.5 mr-1 text-[#6B6259]" /> Edit
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-[#9A8E84]">GST Registered:</span>
-              <p className="font-medium text-[#1E1A16] truncate">{answers.q5_1_gst_registered || "—"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Udyam Registered:</span>
-              <p className="font-medium text-[#1E1A16] truncate">{answers.q5_2_udyam_registered || "—"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Active Legal Cases:</span>
-              <p className="font-medium text-[#1E1A16]">{answers.q5_3_legal_cases || "No"}</p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Supplier Timely Payments:</span>
-              <p className="font-medium text-[#1E1A16] truncate">{answers.q5_6_pay_suppliers_on_time || "—"}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 6 Card (if craft) */}
-        {isCraft && (
-          <div className="inv-card p-5 space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-2.5">
-              <div>
-                <span className="text-xs font-bold text-[#9A4A2E] uppercase tracking-wider">
-                  Section 6
-                </span>
-                <h4 className="text-base font-serif font-medium text-[#1E1A16]">
-                  Craft and cultural heritage
-                </h4>
-              </div>
-              <button
-                type="button"
-                onClick={() => onGoToStep(6)}
-                className="inv-btn-secondary text-xs py-1.5 px-3"
-              >
-                <Edit3 className="w-3.5 h-3.5 mr-1 text-[#6B6259]" /> Edit
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <span className="text-[#9A8E84]">Craft Forms:</span>
-                <p className="font-medium text-[#1E1A16]">{answers.q6_1_craft_forms || "—"}</p>
-              </div>
-              <div>
-                <span className="text-[#9A8E84]">GI Tag / Registry:</span>
-                <p className="font-medium text-[#1E1A16]">{answers.q6_4_gi_tag_held || "—"}</p>
-              </div>
-              <div>
-                <span className="text-[#9A8E84]">Pehchaan / Craftmark:</span>
-                <p className="font-medium text-[#1E1A16]">
-                  {answers.q6_6_pehchaan_card || answers.q6_8_craftmark_cert || "—"}
-                </p>
-              </div>
-              <div>
-                <span className="text-[#9A8E84]">Production Video Mode:</span>
-                <p className="font-medium text-[#1E1A16] capitalize">{answers.q6_9_video_mode || "Upload"}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Section 7 Card */}
-        <div className="inv-card p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-2.5">
-            <div>
-              <span className="text-xs font-bold text-[#9A4A2E] uppercase tracking-wider">
-                Section 7
-              </span>
-              <h4 className="text-base font-serif font-medium text-[#1E1A16]">
-                How you manage your sustainability
-              </h4>
-            </div>
-            <button
-              type="button"
-              onClick={() => onGoToStep(7)}
-              className="inv-btn-secondary text-xs py-1.5 px-3"
-            >
-              <Edit3 className="w-3.5 h-3.5 mr-1 text-[#6B6259]" /> Edit
-            </button>
-          </div>
-          <div className="text-xs space-y-2">
-            <div>
-              <span className="text-[#9A8E84]">UN SDGs Selected:</span>
-              <p className="font-medium text-[#1E1A16]">
-                {answers.q7_6_sdgs?.join(", ") || "None"}
-              </p>
-            </div>
-            <div>
-              <span className="text-[#9A8E84]">Strongest SDG Contribution:</span>
-              <p className="font-serif italic text-sm text-[#1E1A16]">
-                "{answers.q7_7_sdg_contribution_sentence || "—"}"
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Uploaded Documents Summary */}
-        <div className="inv-card p-5 space-y-3 bg-[#FAF7F2]">
-          <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-2.5">
-            <h4 className="text-sm font-bold text-[#1E1A16] uppercase tracking-wider flex items-center gap-2">
-              <FileText className="w-4 h-4 text-[#9A4A2E]" />
-              Uploaded Documents ({documents.length})
-            </h4>
-          </div>
-          {documents.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              {documents.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="p-2 bg-[#FFFFFF] rounded-lg border border-[#E7DFD3] flex items-center justify-between"
-                >
-                  <span className="truncate max-w-[200px] text-[#1E1A16]">{doc.file_name}</span>
-                  <span className="text-[11px] text-[#2D7D46] bg-[#EAF7ED] px-2 py-0.5 rounded-full">
-                    Ready
-                  </span>
+      {/* Each section, with its unanswered required questions. */}
+      <ul className="divide-y divide-[#E7DFD3] overflow-hidden rounded-xl border border-[#E7DFD3] bg-white">
+        {sections.map((s) => {
+          const left = missing.filter((m) => m.step === s.step);
+          const files = documents.filter((d) => questionNumber(d.question_ref).startsWith(`${String(s.step)}.`)).length;
+          return (
+            <li key={s.step} className="space-y-2 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[16px] font-medium text-[#1E1A16]">
+                    {String(s.step)}. {s.title}
+                  </p>
+                  <p className={`text-[14px] ${left.length === 0 ? "text-[#2D7D46]" : "text-[#9A4A2E]"}`}>
+                    {left.length === 0 ? "Done" : `${String(left.length)} required left`}
+                    {files > 0 && <span className="text-[#6B6259]"> · {files === 1 ? "1 file" : `${String(files)} files`}</span>}
+                  </p>
                 </div>
+                <button type="button" onClick={() => onGoTo(s.step)} className="inv-btn-secondary shrink-0 !py-2 !text-[14px]">
+                  Open
+                </button>
+              </div>
+              {left.length > 0 && (
+                <ul className="space-y-0.5">
+                  {left.map((m) => (
+                    <li key={`${m.ref}-${m.label}`}>
+                      <button
+                        type="button"
+                        onClick={() => onGoTo(m.step, m.ref)}
+                        className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-[15px] text-[#1E1A16] hover:bg-[#FAF7F2]"
+                      >
+                        <span>
+                          <span className="font-semibold">{m.ref}</span> {m.label}
+                        </span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#9A4A2E]" aria-label="Answer" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Uploaded files, by question. */}
+      <div className="space-y-2">
+        <h3 className="text-[16px] font-semibold normal-case tracking-normal text-[#1E1A16]">Your files ({documents.length})</h3>
+        {documents.length === 0 ? (
+          <p className="text-[15px] text-[#6B6259]">No files uploaded yet.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {[...documents]
+              .sort((a, b) => questionNumber(a.question_ref).localeCompare(questionNumber(b.question_ref), undefined, { numeric: true }))
+              .map((d) => (
+                <li key={d.id} className="flex items-center gap-2 text-[15px] text-[#1E1A16]">
+                  <FileText className="h-4 w-4 shrink-0 text-[#9A4A2E]" aria-hidden="true" />
+                  <span className="shrink-0 font-semibold">{questionNumber(d.question_ref)}</span>
+                  <span className="truncate">{d.file_name}</span>
+                </li>
               ))}
-            </div>
-          ) : (
-            <p className="text-xs text-[#6B6259] italic">
-              No files uploaded yet. You can upload them now in their respective sections or supply
-              them later during document review.
-            </p>
-          )}
-        </div>
+          </ul>
+        )}
       </div>
 
-      {/* Final Submit Action */}
-      <div className="p-6 bg-[#FFFFFF] border border-[#E7DFD3] rounded-2xl shadow-sm space-y-4">
-        <div className="flex items-start gap-3">
-          <ShieldCheck className="w-5 h-5 text-[#2D7D46] flex-shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <h4 className="font-serif text-base font-medium text-[#1E1A16]">
-              Ready to submit your assessment?
-            </h4>
-            <p className="text-xs text-[#6B6259]">
-              Submitting locks your answers as Version 1. Our evaluation team will review your
-              documentation and compute your preliminary ESG scores. You will see your score first
-              before anything is published.
+      {/* Submit */}
+      <div className="space-y-3 rounded-xl border border-[#E7DFD3] bg-white p-4 sm:p-5">
+        {error && (
+          <p role="alert" className="rounded-lg bg-[#FDECEA] px-3 py-2 text-[15px] text-[#B42318]">
+            {error}
+          </p>
+        )}
+        {!confirming ? (
+          <>
+            <p className="text-[15px] text-[#4A433D]">
+              {ready
+                ? "Please check your answers. You can't change them after you submit."
+                : "You can submit once all required questions are answered."}
             </p>
-          </div>
-        </div>
-
-        <div className="pt-2 flex justify-end">
-          <button
-            type="button"
-            onClick={handleFinalSubmit}
-            disabled={isSubmitting}
-            className="inv-btn-primary py-3 px-8 text-base shadow-md group"
-          >
-            <Send className="w-4 h-4 mr-1" />
-            <span>{isSubmitting ? "Submitting Assessment..." : "Submit Assessment"}</span>
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              disabled={!ready}
+              className="inv-btn-primary w-full !py-3.5 !text-[16px] font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:!px-8"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" /> Submit assessment
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="text-[16px] font-medium text-[#1E1A16]">Submit now? You can&apos;t change your answers afterwards.</p>
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                disabled={submitting}
+                className="inv-btn-secondary w-full !py-3 !text-[15px] sm:w-auto"
+              >
+                Go back
+              </button>
+              <button
+                type="button"
+                onClick={() => void submit()}
+                disabled={submitting}
+                className="inv-btn-primary w-full !py-3 !text-[15px] font-medium disabled:opacity-60 sm:w-auto sm:!px-8"
+              >
+                {submitting ? "Submitting…" : "Yes, submit"}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
