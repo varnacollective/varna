@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { workerSecret } from "@/lib/email-outbox/config";
 import { sendQueuedEmails } from "@/lib/email-outbox/run";
+import { cleanupOpenUploads } from "@/lib/supplier-uploads/server";
 
 /**
  * Sends queued emails. Called every minute by the database's scheduled job
@@ -24,5 +25,13 @@ export function POST(request: Request): Response {
   if (!authorised(request, secret)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   after(() => sendQueuedEmails(BUDGET_MS));
+  // Same every-minute job: delete supplier uploads that were never finished.
+  after(async () => {
+    try {
+      await cleanupOpenUploads();
+    } catch (err) {
+      console.error("[supplier-uploads] Cleanup failed:", err instanceof Error ? err.message : "unknown error");
+    }
+  });
   return Response.json({ started: true }, { status: 202 });
 }

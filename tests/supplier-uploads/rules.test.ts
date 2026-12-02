@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  LIMITS,
   MAX_FILE_BYTES,
   MAX_VIDEO_BYTES,
   MB,
+  contentMatches,
   fileProblem,
   isVideo,
   limitLabel,
+  limitMessage,
   pathBelongsTo,
   storagePath,
 } from "@/lib/supplier-uploads/rules";
@@ -48,5 +51,47 @@ describe("supplier upload rules", () => {
     expect(pathBelongsTo("inv-2/1_a_gst.pdf", "inv-1")).toBe(false);
     expect(pathBelongsTo("inv-1/sub/gst.pdf", "inv-1")).toBe(false);
     expect(pathBelongsTo("inv-10/1_a_gst.pdf", "inv-1")).toBe(false);
+  });
+});
+
+describe("content check", () => {
+  const bytes = (...b: number[]) => new Uint8Array(b);
+  const text = (s: string) => new TextEncoder().encode(s);
+
+  it("accepts files whose content matches their name", () => {
+    expect(contentMatches("gst.pdf", text("%PDF-1.7\n..."))).toBe(true);
+    expect(contentMatches("photo.JPG", bytes(0xff, 0xd8, 0xff, 0xe0))).toBe(true);
+    expect(contentMatches("photo.png", bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0))).toBe(true);
+    expect(contentMatches("photo.webp", text("RIFF\0\0\0\0WEBPVP8 "))).toBe(true);
+    expect(contentMatches("photo.heic", text("\0\0\0\x18ftypheic"))).toBe(true);
+    expect(contentMatches("video.mp4", text("\0\0\0\x20ftypisom"))).toBe(true);
+    expect(contentMatches("video.mov", text("\0\0\0\x08wide"))).toBe(true);
+    expect(contentMatches("video.webm", bytes(0x1a, 0x45, 0xdf, 0xa3, 1))).toBe(true);
+    expect(contentMatches("report.docx", bytes(0x50, 0x4b, 0x03, 0x04, 0x14))).toBe(true);
+    expect(contentMatches("data.csv", text("name,amount\r\nWater,12\n"))).toBe(true);
+  });
+
+  it("refuses a harmful file renamed to look harmless", () => {
+    const windowsProgram = text("MZ\x90\0\x03\0\0\0");
+    expect(contentMatches("certificate.pdf", windowsProgram)).toBe(false);
+    expect(contentMatches("photo.jpg", windowsProgram)).toBe(false);
+    expect(contentMatches("report.docx", windowsProgram)).toBe(false);
+    expect(contentMatches("data.csv", windowsProgram)).toBe(false);
+    expect(contentMatches("video.mp4", windowsProgram)).toBe(false);
+  });
+
+  it("refuses old Office formats, which can carry macros", () => {
+    expect(fileProblem({ name: "policy.doc", size: 1000 })).toMatch(/can't be uploaded/);
+    expect(fileProblem({ name: "sheet.xls", size: 1000 })).toMatch(/can't be uploaded/);
+    expect(contentMatches("policy.doc", bytes(0xd0, 0xcf, 0x11, 0xe0))).toBe(false);
+  });
+});
+
+describe("per-supplier limits", () => {
+  it("explains each limit plainly", () => {
+    expect(limitMessage("files")).toBe(`You've reached the limit of ${String(LIMITS.maxFiles)} files. Remove a file you don't need, or email us.`);
+    expect(limitMessage("bytes")).toBe("You've reached the 200 MB limit for your files. Remove a file you don't need, or email us.");
+    expect(limitMessage("links_per_hour")).toMatch(/last hour/);
+    expect(limitMessage("open_uploads")).toMatch(/other uploads to finish/);
   });
 });

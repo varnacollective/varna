@@ -9,7 +9,35 @@ export const MAX_FILE_BYTES = 10 * MB;
 export const MAX_VIDEO_BYTES = 50 * MB;
 export const BUCKET = "partner-documents";
 
-const DOCUMENTS = ["pdf", "doc", "docx", "xls", "xlsx", "csv"];
+/** Caps per supplier, so one account (even a hacked one) can't fill storage. */
+export const LIMITS = {
+  maxFiles: 50,
+  maxBytes: 200 * MB,
+  linksPerHour: 30,
+  /** Uploads started but not finished, at once. */
+  maxOpen: 5,
+  /** An unfinished upload is deleted after this long (upload links last 2 hours). */
+  openMinutes: 130,
+} as const;
+
+export type LimitHit = "links_per_hour" | "open_uploads" | "files" | "bytes";
+
+/** What the supplier is told when a cap is reached. */
+export function limitMessage(hit: LimitHit): string {
+  switch (hit) {
+    case "links_per_hour":
+      return "You've uploaded a lot in the last hour. Please wait a while and try again.";
+    case "open_uploads":
+      return "Please wait for your other uploads to finish, then try again.";
+    case "files":
+      return `You've reached the limit of ${String(LIMITS.maxFiles)} files. Remove a file you don't need, or email us.`;
+    case "bytes":
+      return `You've reached the ${limitLabel(LIMITS.maxBytes)} limit for your files. Remove a file you don't need, or email us.`;
+  }
+}
+
+// No .doc or .xls: the old Office formats can carry macros.
+const DOCUMENTS = ["pdf", "docx", "xlsx", "csv"];
 const IMAGES = ["jpg", "jpeg", "png", "webp", "heic", "heif"];
 const VIDEOS = ["mp4", "mov", "webm", "mkv", "m4v", "3gp"];
 
@@ -45,7 +73,7 @@ export function sizeLabel(bytes: number): string {
 export function fileProblem(file: FileFacts): string | null {
   const ext = extension(file.name);
   if (![...DOCUMENTS, ...IMAGES, ...VIDEOS].includes(ext)) {
-    return `"${file.name}" can't be uploaded. Use a PDF, photo, Word or Excel file, or a video.`;
+    return `"${file.name}" can't be uploaded. Use a PDF, photo, Word (.docx) or Excel (.xlsx) file, or a video.`;
   }
   if (file.size <= 0) return `"${file.name}" is empty.`;
   const max = maxBytesFor(file.name);
@@ -54,6 +82,58 @@ export function fileProblem(file: FileFacts): string | null {
     return `"${file.name}" is ${sizeLabel(file.size)}. ${kind} can be up to ${limitLabel(max)}.`;
   }
   return null;
+}
+
+/** Bytes the content check reads from the start of a file. */
+export const SNIFF_BYTES = 1024;
+
+function startsWith(bytes: Uint8Array, at: number, ...expected: number[]): boolean {
+  return expected.every((b, i) => bytes[at + i] === b);
+}
+
+function ascii(text: string): number[] {
+  return [...text].map((c) => c.charCodeAt(0));
+}
+
+/**
+ * Whether a file's first bytes match what its name says it is, so a harmful
+ * file renamed to ".pdf" is refused. `bytes` is the start of the file.
+ */
+export function contentMatches(name: string, bytes: Uint8Array): boolean {
+  const ftyp = startsWith(bytes, 4, ...ascii("ftyp"));
+  switch (extension(name)) {
+    case "pdf": {
+      // The header may follow a little leading junk, as PDF readers allow.
+      const head = String.fromCharCode(...bytes.slice(0, SNIFF_BYTES));
+      return head.includes("%PDF-");
+    }
+    case "jpg":
+    case "jpeg":
+      return startsWith(bytes, 0, 0xff, 0xd8, 0xff);
+    case "png":
+      return startsWith(bytes, 0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case "webp":
+      return startsWith(bytes, 0, ...ascii("RIFF")) && startsWith(bytes, 8, ...ascii("WEBP"));
+    case "heic":
+    case "heif":
+    case "mp4":
+    case "m4v":
+    case "3gp":
+      return ftyp;
+    case "mov":
+      return ftyp || ["moov", "mdat", "wide", "free", "skip", "pnot"].some((atom) => startsWith(bytes, 4, ...ascii(atom)));
+    case "webm":
+    case "mkv":
+      return startsWith(bytes, 0, 0x1a, 0x45, 0xdf, 0xa3);
+    case "docx":
+    case "xlsx":
+      return startsWith(bytes, 0, 0x50, 0x4b, 0x03, 0x04);
+    case "csv":
+      // Text: no control characters other than tab and line breaks.
+      return bytes.length > 0 && bytes.every((b) => b >= 0x20 || b === 0x09 || b === 0x0a || b === 0x0d);
+    default:
+      return false;
+  }
 }
 
 /** Where a file is stored: inside the invitation's folder, with a safe name. */

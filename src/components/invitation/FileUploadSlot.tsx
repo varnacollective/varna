@@ -25,7 +25,7 @@ export function FileUploadSlot({
   questionRef,
   label,
   hint,
-  accept = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv",
+  accept = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.docx,.xlsx,.csv",
   multiple = true,
   documents,
   onDocumentsChange,
