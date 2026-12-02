@@ -21,8 +21,8 @@ const optionalText = z
   .transform((v) => (v?.trim() ? cleanWhitespace(v) : null));
 
 export const ManualSupplier = z.strictObject({
-  /** A hotel code, or null for No hotel. Must be chosen. */
-  clientId: z.string({ error: "Choose the hotel, or No hotel." }).trim().min(1, "Choose the hotel, or No hotel.").max(64).nullable(),
+  /** A hotel code, or null for Varna Collective. Must be chosen. */
+  clientId: z.string({ error: "Choose the hotel, or Varna Collective." }).trim().min(1, "Choose the hotel, or Varna Collective.").max(64).nullable(),
   company_name: z.string({ error: "Enter the company name." }).max(300).transform((v) => cleanWhitespace(v)).pipe(z.string().min(1, "Enter the company name.")),
   brand_name: optionalText,
   contact_name: optionalText,

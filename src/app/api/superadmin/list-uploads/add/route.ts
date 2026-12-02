@@ -3,7 +3,7 @@ import { badRequest, superadminId, unauthorized } from "@/lib/list-uploads/auth"
 import { missingHotel } from "@/lib/list-uploads/hotel-check";
 import { ManualSupplier } from "@/lib/list-uploads/manual";
 
-/** Add one supplier by hand, for a hotel or No hotel. It is then reviewed and invited like a supplier from a list. */
+/** Add one supplier by hand, for a hotel or Varna Collective. It is then reviewed and invited like a supplier from a list. */
 export async function POST(request: Request) {
   const userId = await superadminId();
   if (!userId) return unauthorized();

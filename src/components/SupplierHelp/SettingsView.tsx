@@ -75,7 +75,7 @@ export default function SettingsView({ settings, spend, hotels, aiConfigured }: 
   const [addHotel, setAddHotel] = useState("");
 
   const total = spend.reduce((sum, s) => sum + s.costUsd, 0);
-  const hotelName = (id: string | null) => (id ? (hotels.find((h) => h.id === id)?.name ?? id) : "No hotel");
+  const hotelName = (id: string | null) => (id ? (hotels.find((h) => h.id === id)?.name ?? id) : "Varna Collective");
   const pricesSet = form.inputUsdPerMillion !== null && form.outputUsdPerMillion !== null;
 
   async function save() {

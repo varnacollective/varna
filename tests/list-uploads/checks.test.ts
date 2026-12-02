@@ -51,7 +51,7 @@ describe("already among this hotel's suppliers", () => {
     expect(rows[1]?.issues).toEqual([]);
   });
 
-  it("compares No hotel only with No hotel", async () => {
+  it("compares Varna Collective only with Varna Collective", async () => {
     const { db, calls } = fakeDb([]);
     await markInOtherLists(db, [row("asha@example.com")], { clientId: null, uploadId: "u2" });
     expect(calls.filters).toContainEqual(["is", "upload.client_id", null]);

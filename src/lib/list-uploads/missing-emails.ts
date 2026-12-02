@@ -10,7 +10,7 @@ import type { ReviewSupplier } from "./types";
 
 /** The missing-emails Excel: who goes in it, and taking the filled-in emails back. */
 
-/** A hotel's (or No hotel's) suppliers still waiting for an email: not invited, not decided. */
+/** A hotel's (or Varna Collective's) suppliers still waiting for an email: not invited, not decided. */
 export async function missingEmailSuppliers(hotelId: string): Promise<{ hotel: { id: string; name: string }; suppliers: ReviewSupplier[] } | null> {
   const [hotels, uploads] = await Promise.all([listHotels(), listUploads()]);
   const hotel = hotelId === NO_HOTEL ? { id: NO_HOTEL, name: NO_HOTEL_NAME } : hotels.find((h) => h.id === hotelId);

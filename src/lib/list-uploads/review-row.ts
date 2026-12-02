@@ -123,7 +123,7 @@ export function issuesFromChecks(
   return issues;
 }
 
-/** The email is already a supplier of the same hotel (or of No hotel), from another list or added by hand. */
+/** The email is already a supplier of the same hotel (or of Varna Collective), from another list or added by hand. */
 export function inOtherListIssue(place: string): Issue {
   return {
     code: "in_other_list",

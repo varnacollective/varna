@@ -40,7 +40,7 @@ export default function AddSupplierForm({ hotels: initialHotels, categories, ini
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!hotelId) {
-      setError("Choose the hotel, or No hotel.");
+      setError("Choose the hotel, or Varna Collective.");
       return;
     }
     if (!values.company_name.trim()) {
@@ -78,7 +78,7 @@ export default function AddSupplierForm({ hotels: initialHotels, categories, ini
               disabled={saving}
               onChange={(e) => setHotelId(e.target.value)}
             >
-              <option value="" disabled>Choose the hotel, or No hotel</option>
+              <option value="" disabled>Choose the hotel, or Varna Collective</option>
               {hotels.map((h) => (
                 <option key={h.id} value={h.id}>{h.name}</option>
               ))}

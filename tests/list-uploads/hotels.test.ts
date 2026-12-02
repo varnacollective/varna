@@ -61,15 +61,15 @@ describe("summariseHotels", () => {
     { id: "CLT-001", name: "Alpha Hotel" },
   ];
 
-  it("lists No hotel first, then every hotel by name, even with nothing in them", () => {
+  it("lists Varna Collective first, then every hotel by name, even with nothing in them", () => {
     const rows = summariseHotels(hotels, [upload("u1", null, "2026-11-20T10:00:00Z")]);
     expect(rows.map((r) => r.id)).toEqual([NO_HOTEL, "CLT-001", "CLT-002"]);
-    expect(rows[0]).toMatchObject({ name: "No hotel", uploads: 1 });
+    expect(rows[0]).toMatchObject({ name: "Varna Collective", uploads: 1 });
     expect(rows[1]).toMatchObject({ uploads: 0, lastUploadAt: null, counts: emptyCounts() });
   });
 
-  it("always offers No hotel, even when no list has been left without a hotel", () => {
-    expect(summariseHotels([], [])).toMatchObject([{ id: NO_HOTEL, name: "No hotel", uploads: 0 }]);
+  it("always offers Varna Collective, even when no list has been left without a hotel", () => {
+    expect(summariseHotels([], [])).toMatchObject([{ id: NO_HOTEL, name: "Varna Collective", uploads: 0 }]);
   });
 
   it("counts suppliers added by hand, but not as lists", () => {
@@ -130,7 +130,7 @@ describe("links", () => {
     expect(hotelHref("CLT-001", "suppliers", "s1")).toBe("/superadmin/partners/invitations/upload?hotel=CLT-001&open=s1");
   });
 
-  it("offers No hotel first when choosing, and stores it as no hotel code", () => {
+  it("offers Varna Collective first when choosing, and stores it as no hotel code", () => {
     expect(hotelChoices([{ id: "CLT-001", name: "Alpha Hotel" }]).map((h) => h.id)).toEqual([NO_HOTEL, "CLT-001"]);
     expect(hotelCodeOf(NO_HOTEL)).toBeNull();
     expect(hotelCodeOf("CLT-001")).toBe("CLT-001");

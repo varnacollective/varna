@@ -44,11 +44,11 @@ beforeEach(() => {
 });
 
 describe("starting an upload", () => {
-  it("needs a hotel or No hotel to be chosen", async () => {
+  it("needs a hotel or Varna Collective to be chosen", async () => {
     for (const body of [{ files }, { clientId: "", files }, { clientId: "   ", files }]) {
       const response = await post(body);
       expect(response.status).toBe(400);
-      expect(((await response.json()) as { error: string }).error).toBe("Choose the hotel this list is for, or No hotel.");
+      expect(((await response.json()) as { error: string }).error).toBe("Choose the hotel this list is for, or Varna Collective.");
     }
     expect(inserts).toEqual([]);
   });

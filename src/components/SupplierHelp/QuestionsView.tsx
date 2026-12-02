@@ -95,7 +95,7 @@ export default function QuestionsView({ questions, filter, hotelNames, highlight
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--sa-muted)]">
               <strong className="text-[13px] text-[var(--sa-text,inherit)]">{q.enterpriseName}</strong>
-              <span>{q.hotelId ? (hotelNames[q.hotelId] ?? q.hotelId) : "No hotel"}</span>
+              <span>{q.hotelId ? (hotelNames[q.hotelId] ?? q.hotelId) : "Varna Collective"}</span>
               <span>{when(q.createdAt)}</span>
               {q.status === "open" ? (
                 <span className="sa-pill sa-pill-pending">{REASONS[q.openReason ?? ""] ?? "Waiting"}</span>

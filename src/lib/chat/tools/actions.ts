@@ -26,7 +26,7 @@ import { listLink, MAX_ROWS, type ChatContext } from "./context";
  * happens when the user presses Confirm.
  */
 
-const HotelId = z.string().trim().min(1).max(64).describe(`A hotel code such as CLT-001, or "${NO_HOTEL}" for No hotel.`);
+const HotelId = z.string().trim().min(1).max(64).describe(`A hotel code such as CLT-001, or "${NO_HOTEL}" for Varna Collective.`);
 const ListId = z.uuid();
 const MAX_BULK = 1000;
 
@@ -119,7 +119,7 @@ export const actionTools: ChatTool<ChatContext>[] = [
   }),
   defineTool({
     name: "move_list",
-    description: "Move a list (or a supplier added by hand) to another hotel or to No hotel. Lists with invited suppliers can't be moved.",
+    description: "Move a list (or a supplier added by hand) to another hotel or to Varna Collective. Lists with invited suppliers can't be moved.",
     kind: "action",
     input: z.strictObject({ list_id: ListId, hotel_id: HotelId }),
     run: async ({ list_id, hotel_id }, ctx) => {
@@ -140,7 +140,7 @@ export const actionTools: ChatTool<ChatContext>[] = [
   }),
   defineTool({
     name: "add_supplier",
-    description: "Add one supplier by hand for a hotel (or No hotel). It gets the same checks as a supplier read from a list, then waits for review.",
+    description: "Add one supplier by hand for a hotel (or Varna Collective). It gets the same checks as a supplier read from a list, then waits for review.",
     kind: "action",
     input: z.strictObject({
       hotel_id: HotelId,
@@ -241,7 +241,7 @@ export const actionTools: ChatTool<ChatContext>[] = [
   defineTool({
     name: "read_attached_list",
     description:
-      `Read files attached in this chat as a supplier list, for a hotel or "${NO_HOTEL}" (No hotel, when the user didn't say which). Reading runs in the background and takes a minute or two; the user sees its progress.`,
+      `Read files attached in this chat as a supplier list, for a hotel or "${NO_HOTEL}" (Varna Collective, when the user didn't say which). Reading runs in the background and takes a minute or two; the user sees its progress.`,
     kind: "action",
     input: z.strictObject({ attachment_ids: z.array(z.uuid()).min(1).max(20), hotel_id: HotelId }),
     run: async ({ attachment_ids, hotel_id }, ctx) => {

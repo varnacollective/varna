@@ -8,7 +8,7 @@ import type { CheckStatus, Issue } from "./types";
 
 /**
  * Move a list (or a supplier added by hand, which is its own small list) to
- * another hotel, or to No hotel. Lists with invited suppliers stay where
+ * another hotel, or to Varna Collective. Lists with invited suppliers stay where
  * they are: those invitations already name the hotel. "Already among this
  * hotel's suppliers" is worked out again for both hotels.
  */

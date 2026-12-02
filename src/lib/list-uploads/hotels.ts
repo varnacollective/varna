@@ -8,7 +8,7 @@ import type { CheckStatus, Decision, UploadStatus } from "./types";
 
 /** The group for lists and suppliers not linked to a hotel. Always offered. */
 export const NO_HOTEL = "none";
-export const NO_HOTEL_NAME = "No hotel";
+export const NO_HOTEL_NAME = "Varna Collective";
 
 export interface HotelOption {
   id: string;
@@ -66,7 +66,7 @@ export function countByUpload(suppliers: readonly SupplierState[]): Map<string, 
 }
 
 /**
- * "No hotel" first (always, even when empty), then one row per hotel in
+ * "Varna Collective" first (always, even when empty), then one row per hotel in
  * name order. Hotels without uploads are listed too, so they can be picked.
  */
 export function summariseHotels(hotels: readonly HotelOption[], uploads: readonly UploadRow[]): HotelRow[] {
@@ -130,7 +130,7 @@ export function hotelCodeOf(choice: string): string | null {
   return choice === NO_HOTEL ? null : choice;
 }
 
-/** Hotels to choose from when uploading or adding: "No hotel" first. */
+/** Hotels to choose from when uploading or adding: "Varna Collective" first. */
 export function hotelChoices(hotels: readonly HotelOption[]): HotelOption[] {
   return [{ id: NO_HOTEL, name: NO_HOTEL_NAME }, ...hotels];
 }

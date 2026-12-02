@@ -21,7 +21,7 @@ const InvitationRow = z.object({
 
 export interface LinkInvitation extends LoginInvitation {
   status: string;
-  /** Hotel code, or null for "No hotel". */
+  /** Hotel code, or null for "Varna Collective". */
   clientId: string | null;
   enterpriseName: string;
 }

@@ -11,10 +11,10 @@ import { createAdminClient } from "@/utils/supabase/admin";
  * never pass through this server), then calls ./[id]/read.
  */
 
-const CHOOSE_HOTEL = "Choose the hotel this list is for, or No hotel.";
+const CHOOSE_HOTEL = "Choose the hotel this list is for, or Varna Collective.";
 
 const Body = z.strictObject({
-  /** The hotel the list is for: a code from client_master (e.g. CLT-001), or null for "No hotel". Must be chosen. */
+  /** The hotel the list is for: a code from client_master (e.g. CLT-001), or null for "Varna Collective". Must be chosen. */
   clientId: z.string({ error: CHOOSE_HOTEL }).trim().min(1, CHOOSE_HOTEL).max(64).nullable(),
   files: z
     .array(
