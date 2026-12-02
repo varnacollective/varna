@@ -27,6 +27,7 @@ const REASONS: Record<string, string> = {
   ai_off: "The AI is switched off.",
   budget: "The AI budget is used up for this month.",
   ai_failed: "The AI couldn't give a checked answer.",
+  supplier_limit: "The supplier is over their question limit, so the AI didn't answer.",
 };
 
 export function teamQuestionEmail(input: {

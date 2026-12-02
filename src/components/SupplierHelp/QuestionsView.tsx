@@ -14,6 +14,7 @@ const REASONS: Record<string, string> = {
   ai_off: "AI switched off",
   budget: "Budget used up",
   ai_failed: "AI couldn't answer",
+  supplier_limit: "Over supplier limit",
 };
 
 const SOURCES: Record<string, string> = { ai: "Answered by AI", cache: "Saved answer", team: "Answered by the team" };

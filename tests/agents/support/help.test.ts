@@ -192,18 +192,31 @@ describe("askQuestion", () => {
     expect(aiBlocked(READY, { ...NO_USAGE, hotelMonthUsd: 6, hotelBudgetUsd: 10 })).toBeNull();
   });
 
-  it("refuses over the supplier's limits without saving or emailing", async () => {
-    const cases: [HelpUsage, string][] = [
-      [{ ...NO_USAGE, supplierToday: 20 }, "today"],
-      [{ ...NO_USAGE, supplierTotal: 100 }, "most questions"],
-    ];
-    for (const [usage, words] of cases) {
-      const { deps, store, notifier } = setup([], new FakeStore(READY, usage));
+  it("over the supplier's limits, questions go to the team without the AI", async () => {
+    for (const usage of [{ ...NO_USAGE, supplierToday: 20 }, { ...NO_USAGE, supplierTotal: 100 }]) {
+      const { deps, store, notifier, provider } = setup([], new FakeStore(READY, usage));
       const outcome = await askQuestion(deps, ASKER, "Which documents?", NOW);
-      expect(outcome.kind === "refused" && outcome.message).toContain(words);
-      expect(store.saved).toHaveLength(0);
-      expect(notifier.sent).toHaveLength(0);
+      expect(outcome.kind).toBe("handed_off");
+      expect(provider.requests).toHaveLength(0);
+      expect(store.saved[0]?.openReason).toBe("supplier_limit");
+      expect(notifier.sent).toHaveLength(1);
     }
+  });
+
+  it("only the first question past a limit emails the team", async () => {
+    const { deps, store, notifier } = setup([], new FakeStore(READY, { ...NO_USAGE, supplierToday: 21 }));
+    expect((await askQuestion(deps, ASKER, "Which documents?", NOW)).kind).toBe("handed_off");
+    expect(store.saved).toHaveLength(1);
+    expect(notifier.sent).toHaveLength(0);
+  });
+
+  it("over the limits, a saved answer is still free to reuse", async () => {
+    const store = new FakeStore();
+    const { deps, provider } = setup([answered("Please upload your GST certificate.", ["F1"])], store);
+    await askQuestion(deps, ASKER, "Which documents?", NOW);
+    store.usageValue = { ...NO_USAGE, supplierToday: 20 };
+    expect((await askQuestion(deps, ASKER, "Which documents?", NOW)).kind).toBe("answered");
+    expect(provider.requests).toHaveLength(1);
   });
 
   it("refuses empty and overlong questions", async () => {

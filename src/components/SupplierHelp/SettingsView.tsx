@@ -22,8 +22,8 @@ interface Props {
 type NumberKey = "supplierDailyQuestions" | "supplierTotalQuestions" | "maxQuestionChars" | "hotelMonthlyUsd" | "overallMonthlyUsd";
 
 const NUMBERS: { key: NumberKey; label: string; hint: string; step: number }[] = [
-  { key: "supplierDailyQuestions", label: "Questions per supplier per day", hint: "Over this, the supplier is asked to try tomorrow.", step: 1 },
-  { key: "supplierTotalQuestions", label: "Questions per supplier in total", hint: "Over this, the supplier is asked to email the team.", step: 1 },
+  { key: "supplierDailyQuestions", label: "AI answers per supplier per day", hint: "AI answers per supplier per day. Past this their questions go to the team.", step: 1 },
+  { key: "supplierTotalQuestions", label: "AI answers per supplier in total", hint: "AI answers per supplier ever. Past this their questions go to the team.", step: 1 },
   { key: "maxQuestionChars", label: "Longest question (characters)", hint: "Longer questions are refused.", step: 10 },
   { key: "hotelMonthlyUsd", label: "AI budget per hotel per month (US$)", hint: "Default for every hotel; set a hotel's own below.", step: 0.5 },
   { key: "overallMonthlyUsd", label: "AI budget for all hotels per month (US$)", hint: "Over this, all questions go to the team.", step: 1 },
@@ -112,15 +112,36 @@ export default function SettingsView({ settings, spend, hotels, aiConfigured }: 
         <h2 id="ai-title" className="sa-section-title">
           AI answers
         </h2>
-        <label className="flex items-center gap-3">
-          <input
-            type="checkbox"
-            className="h-5 w-5"
-            checked={form.aiEnabled}
-            onChange={(e) => setForm({ ...form, aiEnabled: e.target.checked })}
-          />
-          <span className="text-[14px]">AI answers from the FAQ (off: every question goes to the team)</span>
-        </label>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.aiEnabled}
+            aria-labelledby="ai-switch-label"
+            onClick={() => setForm({ ...form, aiEnabled: !form.aiEnabled })}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sa-accent)] ${
+              form.aiEnabled ? "bg-[var(--sa-accent)]" : "bg-[var(--sa-border)]"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                form.aiEnabled ? "translate-x-6" : "translate-x-1"
+              }`}
+            />
+          </button>
+          <div id="ai-switch-label" className="flex flex-col">
+            <span className="text-[14px] font-semibold">
+              {form.aiEnabled ? "AI on: the AI answers from the FAQ" : "AI off: no AI is used"}
+            </span>
+            <span className="text-[13px] text-[var(--sa-muted)]">
+              {form.aiEnabled
+                ? "Questions the FAQ covers are answered straight away. Anything else goes to the team, who answer by hand."
+                : "Every question goes to the team, who are emailed and answer by hand. Nothing is spent."}
+            </span>
+          </div>
+        </div>
+        <p className="text-[12px] text-[var(--sa-muted)]">Changes apply after you press Save settings.</p>
         {!aiConfigured && (
           <p className="sa-info-strip text-[13px]">The AI isn&apos;t set up on the server (no Gemini key or model), so questions go to the team.</p>
         )}

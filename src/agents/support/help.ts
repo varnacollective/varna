@@ -1,13 +1,15 @@
 /**
  * The supplier help chat: one question in, one outcome out.
  *
- *   refused     the supplier's own limits (message length, questions per
- *               day or in total). Nothing is saved; the supplier is told why.
+ *   refused     empty or too long. Nothing is saved; the supplier is told why.
  *   answered    from the FAQ, by the AI or from a saved answer to the same
  *               question (no new AI call).
  *   handed_off  saved for the team, who are emailed. Happens when the FAQ
- *               doesn't cover it, the AI is off, a budget is used up, or the
- *               AI fails. The supplier never sees an error for these.
+ *               doesn't cover it, the AI is off, a budget is used up, the
+ *               supplier is over their own AI limits (questions per day or
+ *               in total), or the AI fails. The supplier never sees an error.
+ *               Past their limits, only the first question each day emails
+ *               the team (spam guard); the rest are still saved.
  *
  * Every AI call's tokens and cost are saved with the question.
  */
@@ -62,7 +64,7 @@ export interface Asker {
 
 export type QuestionSource = "ai" | "cache" | "team";
 export type QuestionStatus = "answered" | "open";
-export type OpenReason = HandoffReason | "no_faq" | "ai_off" | "budget" | "ai_failed";
+export type OpenReason = HandoffReason | "no_faq" | "ai_off" | "budget" | "ai_failed" | "supplier_limit";
 
 export interface AiCallRecord {
   model: string | null;
@@ -164,12 +166,11 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
   }
 
   const usage = await deps.store.usage(asker, now);
-  if (usage.supplierTotal >= settings.supplierTotalQuestions) {
-    return { kind: "refused", message: "You've asked the most questions this chat allows. Please email the Varna team for more help." };
-  }
-  if (usage.supplierToday >= settings.supplierDailyQuestions) {
-    return { kind: "refused", message: "You've reached today's limit for questions. Please try again tomorrow." };
-  }
+  const overToday = usage.supplierToday >= settings.supplierDailyQuestions;
+  const overTotal = usage.supplierTotal >= settings.supplierTotalQuestions;
+  // The first question past a limit emails the team; later ones are saved quietly.
+  const alreadyOver =
+    usage.supplierToday > settings.supplierDailyQuestions || usage.supplierTotal > settings.supplierTotalQuestions;
 
   const entries = await deps.store.faq(asker.clientId);
   const hash = questionHash(question);
@@ -186,7 +187,7 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
       openReason: reason,
       ai,
     });
-    if (settings.notifyEmails.length > 0) {
+    if (settings.notifyEmails.length > 0 && !(reason === "supplier_limit" && alreadyOver)) {
       await deps.notifier.questionWaiting(settings.notifyEmails, asker, saved, reason).catch(() => undefined);
     }
     return { kind: "handed_off", question: saved };
@@ -207,6 +208,8 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
     });
     return { kind: "answered", question };
   }
+
+  if (overToday || overTotal) return handOff("supplier_limit", null);
 
   const blocked = deps.executor ? aiBlocked(settings, usage) : "ai_off";
   if (blocked || !deps.executor) return handOff(blocked ?? "ai_off", null);
