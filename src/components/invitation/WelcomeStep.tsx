@@ -26,9 +26,6 @@ export function WelcomeStep({ invitation, onStart, onDecline }: WelcomeStepProps
       {/* Title & Introduction Card */}
       <div className="inv-card p-6 sm:p-10 border-[#E7DFD3] space-y-6">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F3EEE6] text-[#9A4A2E] text-xs font-semibold tracking-wide uppercase">
-            <span>Part A · Brand Onboarding</span>
-          </div>
           <h1 className="text-3xl sm:text-4xl font-serif text-[#1E1A16] font-normal tracking-tight">
             Varna Enterprise Assessment
           </h1>
