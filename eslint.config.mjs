@@ -41,6 +41,8 @@ const eslintConfig = defineConfig([
       "src/app/api/invitation/[[]slug]/login/**/*.ts",
       "src/components/invitation/SupplierLogin.tsx",
       "tests/supplier-login/**/*.ts",
+      "src/lib/email/invitation-template.ts",
+      "tests/email/**/*.ts",
       "src/lib/supplier-help/**/*.ts",
       "src/app/api/invitation/[[]slug]/help/**/*.ts",
       "src/app/api/superadmin/supplier-help/**/*.ts",
