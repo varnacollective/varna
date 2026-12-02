@@ -279,7 +279,7 @@ export default function InviteDialog({ suppliers, onInvited, onClose }: Props) {
             <>
               <p className="flex-1 text-xs text-[var(--sa-muted)]">
                 {existing > 0 &&
-                  `${existing === queue.length ? (existing === 1 ? "This supplier is" : "All are") : `${String(existing)} of ${String(queue.length)} are`} already on Varna and get the existing-supplier email. `}
+                  `${existing === queue.length ? (existing === 1 ? "This supplier is" : "All are") : `${String(existing)} of ${String(queue.length)} ${existing === 1 ? "is" : "are"}`} already on Varna and get the existing-supplier email. `}
                 Each email is sent with the supplier&apos;s own details. The server sends them, about {estimate} min for all; you don&apos;t need to keep this open.
               </p>
               <button type="button" className="cursor-pointer sa-btn-primary" onClick={() => void queueAll()}>
