@@ -8,6 +8,9 @@
  *     answer     from the facts, by the AI or from a saved answer to the
  *                same question (no new AI call)
  *     explain    what a form question or term means
+ *     chat       small talk (hi, thanks, ok)
+ *     confirmed  a typed yes or no to the last offer ("nah no need"); works
+ *                like tapping its button
  *     missing    fixed text; the page lists the required questions left
  *     off_topic  fixed text; the page offers a way back to the form
  *     offer      the chat can't answer, and asks whether to send the question
@@ -77,10 +80,21 @@ export interface Asker {
 
 export type QuestionSource = "ai" | "cache" | "team";
 /** What kind of reply the supplier got; the page adds buttons to some (see the top of this file). */
-export type ReplyKind = "answer" | "explain" | "missing" | "off_topic" | "offer" | "declined" | "handoff";
+export type ReplyKind =
+  | "answer"
+  | "explain"
+  | "chat"
+  | "confirmed"
+  | "missing"
+  | "off_topic"
+  | "offer"
+  | "declined"
+  | "handoff";
 export const REPLY_KINDS = [
   "answer",
   "explain",
+  "chat",
+  "confirmed",
   "missing",
   "off_topic",
   "offer",
@@ -133,6 +147,8 @@ export interface HelpStore {
   faq(): Promise<FaqEntry[]>;
   /** An earlier AI answer to the same question, with the same facts and form section. */
   savedAnswer(questionHash: string, faqVersion: string): Promise<{ answer: string; faqIds: string[]; replyKind: ReplyKind } | null>;
+  /** This supplier's latest offer still waiting for a yes or no, since a moment. */
+  pendingOffer(invitationId: string, since: Date): Promise<string | null>;
   /** This supplier's last few exchanges since a moment, oldest first. */
   recent(invitationId: string, since: Date, limit: number): Promise<Exchange[]>;
   saveQuestion(question: NewQuestion): Promise<SavedQuestion>;
@@ -152,7 +168,10 @@ export interface TeamNotifier {
   questionWaiting(to: readonly string[], asker: Asker, question: SavedQuestion, reason: OpenReason): Promise<void>;
 }
 
-export type AskOutcome = { kind: "refused"; message: string } | { kind: "answered"; question: SavedQuestion };
+export type AskOutcome =
+  | { kind: "refused"; message: string }
+  /** `settled`: an earlier offer this message said yes or no to. */
+  | { kind: "answered"; question: SavedQuestion; settled?: SavedQuestion };
 
 export interface HelpDeps {
   store: HelpStore;
@@ -169,6 +188,7 @@ export const OFFER_MESSAGE = `I don't have an answer to that yet. ${SEND_ASK}`;
 export const MANUAL_OFFER_MESSAGE = `I can't answer questions automatically right now. ${SEND_ASK}`;
 export const MISSING_MESSAGE = "Here's what's still required. Tap a question to go to it.";
 export const OFF_TOPIC_MESSAGE = "I can only help with this assessment.";
+export const DECLINED_MESSAGE = "OK. You can ask something else, or keep filling in the form.";
 
 /** How much of the chat the AI sees: the last 5 exchanges from the last hour. */
 export const HISTORY_EXCHANGES = 5;
@@ -275,11 +295,20 @@ export async function askQuestion(
   };
 
   if (!result.ok) return offer("ai_failed", ai, false);
+  if (result.output.type === "confirm") {
+    const since = new Date(now.getTime() - HISTORY_WINDOW_MS);
+    const offerId = await deps.store.pendingOffer(asker.invitationId, since);
+    const choice = result.output.send ? "send" : "decline";
+    const settled = offerId ? await settleOffer(deps, asker, offerId, choice) : null;
+    const answer = settled && choice === "send" ? "Done. I've sent it to the Varna team." : DECLINED_MESSAGE;
+    const outcome = await save({ answer, source: "ai", faqIds: [], openReason: null, replyKind: "confirmed", ai });
+    return settled && outcome.kind === "answered" ? { ...outcome, settled } : outcome;
+  }
   const output = result.output;
   if (output.type === "handoff") return offer(output.reason === "not_covered" ? "not_in_faq" : "needs_person", ai, false);
 
   const text =
-    output.type === "answer" || output.type === "explain"
+    output.type === "answer" || output.type === "explain" || output.type === "chat"
       ? output.text
       : output.type === "missing"
         ? MISSING_MESSAGE

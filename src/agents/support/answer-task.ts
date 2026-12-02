@@ -1,9 +1,10 @@
 /**
  * The help chat's one AI step. The model reads the supplier's message and
- * picks one of five replies: an answer from the facts, an explanation of a
- * question or term in the form, "missing" (the page lists the unanswered
- * required questions), "off_topic" (the page shows a fixed reply), or a
- * handoff (the page offers to send the question to the team).
+ * picks one reply: an answer from the facts, an explanation of a question or
+ * term in the form, small talk, a yes/no to its offer to send a question to
+ * the team, "missing" (the page lists the unanswered required questions),
+ * "off_topic" (the page shows a fixed reply), or a handoff (the page offers
+ * to send the question to the team).
  *
  * The model sees facts under short ids (F1, F2…) so it can't invent a real id;
  * our checks map them back and refuse any answer that cites nothing, cites an
@@ -13,7 +14,7 @@
 import { z } from "zod/v4";
 import type { AiTask } from "../list/ai/task";
 
-export const ANSWER_PROMPT_VERSION = "support-answer-v3";
+export const ANSWER_PROMPT_VERSION = "support-answer-v4";
 
 /** One fact the team wrote: a topic (or question) and what's true about it. */
 export interface FaqEntry {
@@ -42,6 +43,11 @@ export const SupportAnswer = z.discriminatedUnion("type", [
     type: z.literal("explain"),
     text: z.string().min(1).max(600),
   }),
+  z.strictObject({
+    type: z.literal("chat"),
+    text: z.string().min(1).max(300),
+  }),
+  z.strictObject({ type: z.literal("confirm"), send: z.boolean() }),
   z.strictObject({ type: z.literal("missing") }),
   z.strictObject({ type: z.literal("off_topic") }),
   z.strictObject({
@@ -60,6 +66,10 @@ Reply with JSON only, in one of these forms:
    The facts answer the question. List every fact you used.
 {"type":"explain","text":"…"}
    They ask what a question in the form means, or what a term means (like GST, Udyam, ESI or carbon footprint). Explain it using <form_section>, if given, and general knowledge. Don't tell them what to answer, and don't give numbers, dates or links that aren't in <form_section>.
+{"type":"chat","text":"…"}
+   Greetings, thanks, "ok" and other small talk. One short, friendly sentence; point them back to the form if it fits. No facts, numbers or links.
+{"type":"confirm","send":true}
+   They're answering your offer to send their question to the Varna team: true for yes, false for no.
 {"type":"missing"}
    They ask what's left to fill in, or why they can't submit. The page shows them the list.
 {"type":"off_topic"}
@@ -85,7 +95,15 @@ Example
 
 Example
 <question>when is the deadline</question>
-{"type":"handoff","reason":"not_covered"}`;
+{"type":"handoff","reason":"not_covered"}
+
+Example
+<conversation>
+Supplier: when is the deadline
+You: I don't have an answer to that yet. Would you like me to send your question to the Varna team? They'll reply here and by email.
+</conversation>
+<question>nah no need</question>
+{"type":"confirm","send":false}`;
 
 /** Facts, the form section, recent chat and the question, as data blocks; the question comes last. */
 function buildInput(entries: readonly FaqEntry[], section: string, history: readonly Exchange[], question: string): string {
@@ -112,6 +130,9 @@ export function factsIn(text: string): string[] {
 
 /** Our checks on a well-shaped answer. Problems go back to the model for a retry. */
 export function checkAnswer(answer: SupportAnswer, entries: readonly FaqEntry[], section = ""): string[] {
+  if (answer.type === "chat") {
+    return factsIn(answer.text).map((fact) => `The reply says "${fact}". Small talk has no numbers, dates, links or email addresses.`);
+  }
   if (answer.type === "explain") {
     const source = new Set(factsIn(section));
     return factsIn(answer.text)

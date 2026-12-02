@@ -12,6 +12,7 @@ import {
   MISSING_MESSAGE,
   OFF_TOPIC_MESSAGE,
   OFFER_MESSAGE,
+  DECLINED_MESSAGE,
   settleOffer,
   questionHash,
   type Asker,
@@ -64,12 +65,16 @@ class FakeStore implements HelpStore {
   }
   savedAnswer(hash: string, version: string) {
     const hit = this.saved.find(
-      (q) => q.questionHash === hash && q.faqVersion === version && q.source === "ai" && q.replyKind !== "offer",
+      (q) => q.questionHash === hash && q.faqVersion === version && q.source === "ai" && q.replyKind !== "offer" && q.replyKind !== "confirmed",
     );
     return Promise.resolve(hit?.answer ? { answer: hit.answer, faqIds: hit.faqIds, replyKind: hit.replyKind } : null);
   }
   recent() {
     return Promise.resolve(this.recentValue);
+  }
+  pendingOffer(invitationId: string) {
+    const index = this.saved.findLastIndex((q) => q.invitationId === invitationId && q.replyKind === "offer");
+    return Promise.resolve(index === -1 ? null : `q${String(index + 1)}`);
   }
   saveQuestion(q: NewQuestion): Promise<SavedQuestion> {
     this.saved.push(q);
@@ -256,6 +261,40 @@ describe("askQuestion", () => {
     expect(store.saved[0]?.openReason).toBe("ai_failed");
     expect(store.saved[0]?.ai?.attempts).toHaveLength(2);
     expect(notifier.sent).toHaveLength(0);
+  });
+
+  it("a typed 'nah no need' after an offer closes it, like tapping No thanks", async () => {
+    const store = new FakeStore();
+    const { deps, notifier } = setup([handoff("not_covered"), JSON.stringify({ type: "confirm", send: false })], store);
+    await askQuestion(deps, ASKER, "When is the deadline?", NOW);
+    store.recentValue = [{ question: "When is the deadline?", reply: OFFER_MESSAGE }];
+    const outcome = await askQuestion(deps, ASKER, "Nah no need", NOW);
+    expect(store.saved[0]?.replyKind).toBe("declined");
+    expect(store.saved[1]?.replyKind).toBe("confirmed");
+    expect(store.saved[1]?.answer).toBe(DECLINED_MESSAGE);
+    expect(outcome.kind === "answered" && outcome.settled?.id).toBe("q1");
+    expect(notifier.sent).toHaveLength(0);
+  });
+
+  it("a typed 'yes send it' after an offer sends it to the team", async () => {
+    const store = new FakeStore();
+    const { deps, notifier } = setup([handoff("not_covered"), JSON.stringify({ type: "confirm", send: true })], store);
+    await askQuestion(deps, ASKER, "When is the deadline?", NOW);
+    store.recentValue = [{ question: "When is the deadline?", reply: OFFER_MESSAGE }];
+    await askQuestion(deps, ASKER, "yes please", NOW);
+    expect(store.saved[0]?.status).toBe("open");
+    expect(notifier.sent).toHaveLength(1);
+  });
+
+  it("small talk gets a short reply, without numbers or links", async () => {
+    const { deps, store, provider } = setup([
+      JSON.stringify({ type: "chat", text: "You're welcome! Call 1800 123 456 any time." }),
+      JSON.stringify({ type: "chat", text: "You're welcome! Good luck with the form." }),
+    ]);
+    await askQuestion(deps, ASKER, "thanks", NOW);
+    expect(provider.requests).toHaveLength(2);
+    expect(store.saved[0]?.replyKind).toBe("chat");
+    expect(store.saved[0]?.answer).toBe("You're welcome! Good luck with the form.");
   });
 
   it("explains form questions, without numbers that aren't in the section", async () => {

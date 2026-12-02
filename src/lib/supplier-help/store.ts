@@ -129,7 +129,8 @@ export class SupabaseHelpStore implements HelpStore {
       .eq("question_hash", questionHash)
       .eq("faq_version", faqVersion)
       .eq("source", "ai")
-      .in("reply_kind", ["answer", "explain", "missing", "off_topic"])
+      // Not offers or typed yes/no: those depend on the conversation.
+      .in("reply_kind", ["answer", "explain", "chat", "missing", "off_topic"])
       .order("created_at", { ascending: false })
       .limit(1);
     const { data, error } = await query.overrideTypes<
@@ -180,6 +181,20 @@ export class SupabaseHelpStore implements HelpStore {
       .single<unknown>();
     if (error) throw new Error(`Saving the question failed: ${error.message}`);
     return toSaved(QuestionRow.parse(data));
+  }
+
+  async pendingOffer(invitationId: string, since: Date): Promise<string | null> {
+    const { data, error } = await this.db
+      .from("supplier_questions")
+      .select("id")
+      .eq("invitation_id", invitationId)
+      .eq("reply_kind", "offer")
+      .gte("created_at", since.toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .overrideTypes<{ id: string }[], { merge: false }>();
+    if (error) throw new Error(`Reading offers failed: ${error.message}`);
+    return data[0]?.id ?? null;
   }
 
   async settleOffer(invitationId: string, questionId: string, choice: "send" | "decline") {

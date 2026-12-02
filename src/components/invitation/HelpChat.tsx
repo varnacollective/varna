@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ArrowRight, ArrowUp, MessageCircle, X } from "lucide-react";
 import type { Requirement } from "@/lib/assessment/required";
 
-type ReplyKind = "answer" | "explain" | "missing" | "off_topic" | "offer" | "declined" | "handoff";
+type ReplyKind = "answer" | "explain" | "chat" | "confirmed" | "missing" | "off_topic" | "offer" | "declined" | "handoff";
 
 interface Message {
   id: string;
@@ -29,7 +29,7 @@ interface Props {
   section?: () => string;
 }
 
-const KINDS: readonly string[] = ["answer", "explain", "missing", "off_topic", "offer", "declined", "handoff"];
+const KINDS: readonly string[] = ["answer", "explain", "chat", "confirmed", "missing", "off_topic", "offer", "declined", "handoff"];
 const LEFT_TO_FILL = "What's left to fill?";
 /** Questions offered on an empty chat. Repeats are answered from saved answers. */
 const SUGGESTIONS = ["Which files can I upload?", "Will my answers be saved?"];
@@ -221,13 +221,14 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, section: section?.() ?? "" }),
       });
-      const data = (await res.json().catch(() => ({}))) as { message?: unknown; error?: unknown };
+      const data = (await res.json().catch(() => ({}))) as { message?: unknown; updated?: unknown; error?: unknown };
       if (!res.ok || !isMessage(data.message)) {
         setError(typeof data.error === "string" ? data.error : "Something went wrong. Please try again.");
         setDraft(question);
       } else {
         const message = data.message;
-        setMessages((prev) => [...(prev ?? []), message]);
+        const updated = isMessage(data.updated) ? data.updated : null;
+        setMessages((prev) => [...(prev ?? []).map((m) => (updated && m.id === updated.id ? updated : m)), message]);
       }
     } catch {
       setError("No connection. Please check your internet and try again.");
@@ -415,10 +416,9 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
             </Chip>
           </div>
         )}
-        {m.kind === "declined" && <BotBubble muted>OK. You can ask something else, or keep filling in the form.</BotBubble>}
+        {m.kind === "declined" && <p className="px-1 text-[13px] text-[var(--inv-caption)]">Not sent</p>}
         {m.kind === "off_topic" && formHelp && (
           <div className="flex flex-wrap gap-2">
-            <Chip onClick={showLeftToFill}>{LEFT_TO_FILL}</Chip>
             <Chip onClick={close}>Continue the form</Chip>
           </div>
         )}

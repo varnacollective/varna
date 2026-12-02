@@ -73,7 +73,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       body.data.section ?? "",
     );
     if (outcome.kind === "refused") return NextResponse.json({ error: outcome.message }, { status: 429 });
-    return NextResponse.json({ message: view(outcome.question) });
+    // A typed yes or no also changes the earlier offer it answered.
+    return NextResponse.json({ message: view(outcome.question), updated: outcome.settled ? view(outcome.settled) : null });
   } catch (err) {
     console.error("[supplier-help] Answering failed:", err instanceof Error ? err.message : "unknown error");
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
