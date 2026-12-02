@@ -267,7 +267,7 @@ describe("maskAddress and codeEmail", () => {
   it("puts the code and lifetime in the email", () => {
     const email = codeEmail("042517", 10);
     expect(email.subject).toContain("042517");
-    expect(email.text).toContain("10 minutes");
+    expect(email.text).toContain("It expires in 10 minutes.");
     expect(email.html).toContain("042517");
     expect(email.text).toContain("Never share this code");
   });

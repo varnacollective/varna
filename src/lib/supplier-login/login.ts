@@ -204,14 +204,14 @@ export function codeEmail(code: string, minutes: number): { subject: string; tex
   const subject = `Your Varna sign-in code: ${code}`;
   const text = [
     `Your sign-in code is ${code}.`,
-    `Enter it on the assessment page to continue. It works for ${String(minutes)} minutes.`,
+    `Enter it on the assessment page to continue. It expires in ${String(minutes)} minutes.`,
     "Never share this code with anyone. Varna will never ask you for it.",
     "If you didn't ask for this code, you can ignore this email.",
     "Varna Collective",
   ].join("\n\n");
   const html = `<p>Your sign-in code is:</p>
 <p style="font-size:28px;font-weight:600;letter-spacing:6px;margin:16px 0">${code}</p>
-<p>Enter it on the assessment page to continue. It works for ${String(minutes)} minutes.</p>
+<p>Enter it on the assessment page to continue. It expires in ${String(minutes)} minutes.</p>
 <p><strong>Never share this code with anyone.</strong> Varna will never ask you for it.</p>
 <p>If you didn't ask for this code, you can ignore this email.</p>
 <p>Varna Collective</p>`;

@@ -79,14 +79,10 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
 
   const codeReady = code.replace(/\s/g, "").length === 6;
 
-  const intro = hotelName ? (
+  const intro = (
     <>
-      <strong className="text-[#1E1A16]">{hotelName}</strong> has asked <strong className="text-[#1E1A16]">{enterpriseName}</strong> for
-      a sustainability assessment.
-    </>
-  ) : (
-    <>
-      Varna Collective has asked <strong className="text-[#1E1A16]">{enterpriseName}</strong> for a sustainability assessment.
+      <strong className="text-[#1E1A16]">{hotelName ?? "Varna Collective"}</strong> has invited{" "}
+      <strong className="text-[#1E1A16]">{enterpriseName}</strong> to complete a sustainability assessment.
     </>
   );
 
@@ -106,7 +102,10 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
         <p className="text-[16px] leading-relaxed text-[#4A433D]">
           {step === "start" ? (
             <>
-              {intro} We&apos;ll email a 6-digit code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>.
+              {intro}
+              <span className="mt-3 block">
+                To sign in, we&apos;ll email a 6-digit code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>.
+              </span>
             </>
           ) : (
             <>
@@ -166,8 +165,6 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
             </button>
           </form>
         )}
-
-        <p className="text-[14px] leading-relaxed text-[#6B6259]">The code works for 10 minutes. You&apos;ll stay signed in on this device.</p>
       </div>
     </div>
   );
