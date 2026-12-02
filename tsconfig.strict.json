@@ -58,6 +58,10 @@
     "src/app/api/superadmin/supplier-help/**/*",
     "src/app/superadmin/partners/help/**/*",
     "src/components/SupplierHelp/**/*",
+    "src/lib/existing-suppliers/**/*",
+    "src/app/api/invitation/[slug]/copy/**/*",
+    "src/components/invitation/CopyChoice.tsx",
+    "tests/existing-suppliers/**/*",
     "src/components/invitation/HelpChat.tsx",
     "tests/supplier-help/**/*",
     "vitest.config.mts"

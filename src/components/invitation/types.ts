@@ -17,6 +17,8 @@ export interface PartnerInvitation {
   sent_at?: string | null;
   expires_at?: string | null;
   created_at: string;
+  /** Set for a supplier already on Varna: whether they copied their latest assessment. */
+  copy_choice?: 'copy' | 'fresh' | null;
 }
 
 export interface PartnerDocument {

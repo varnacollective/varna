@@ -36,6 +36,9 @@ vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => ({ from: que
 const queueEmail = vi.fn();
 vi.mock("@/lib/email-outbox/queue", () => ({ queueEmail }));
 
+const latestAssessment = vi.fn();
+vi.mock("@/lib/existing-suppliers/lookup", () => ({ latestAssessment }));
+
 const { createInvitation } = await import("@/lib/invitations/create-invitation");
 
 // Synthetic data only.
@@ -54,6 +57,7 @@ beforeEach(() => {
   answers.partner_suppliers = { data: { id: "supplier-1" }, error: null };
   answers.partner_invitations = { data: { id: "invitation-1" }, error: null };
   queueEmail.mockReset().mockResolvedValue({ ok: true, id: "email-1" });
+  latestAssessment.mockReset().mockResolvedValue(null);
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
   vi.stubEnv("SITE_URL", "");
 });
@@ -145,6 +149,43 @@ describe("createInvitation: send", () => {
     const outcome = await createInvitation(input, context);
     expect(outcome).toEqual({ ok: false, status: 500, body: { error: "Failed to create partner supplier: duplicate key" } });
     expect(writes.map((w) => w.table)).toEqual(["partner_suppliers"]);
+    expect(queueEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("createInvitation: suppliers already on Varna", () => {
+  it("previews the existing-supplier email when this email has submitted before", async () => {
+    latestAssessment.mockResolvedValue({ invitationId: "inv-old", submittedAt: "2026-11-12T10:00:00Z" });
+    const outcome = await createInvitation(input, { ...context, action: "preview" });
+    expect(outcome).toMatchObject({ ok: true, kind: "preview", body: { email_kind: "existing" } });
+    if (!outcome.ok || outcome.kind !== "preview") return;
+    expect(outcome.body.preview_html).toContain("already completed a Varna assessment");
+    expect(latestAssessment).toHaveBeenCalledWith(expect.anything(), " Asha@Example.com ");
+  });
+
+  it("sends the existing-supplier email and remembers which assessment can be copied", async () => {
+    latestAssessment.mockResolvedValue({ invitationId: "inv-old", submittedAt: "2026-11-12T10:00:00Z" });
+    const outcome = await createInvitation(input, context);
+    expect(outcome).toMatchObject({ ok: true, body: { email_kind: "existing" } });
+    expect(writes.find((w) => w.table === "partner_invitations")?.values).toMatchObject({ copy_from: "inv-old" });
+    expect(queueEmail).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ text_body: expect.stringContaining("already completed a Varna assessment") as unknown }),
+    );
+  });
+
+  it("new suppliers get the normal invite", async () => {
+    const outcome = await createInvitation(input, context);
+    expect(outcome).toMatchObject({ ok: true, body: { email_kind: "new" } });
+    expect(writes.find((w) => w.table === "partner_invitations")?.values).toMatchObject({ copy_from: null });
+  });
+
+  it("sends nothing when it can't check, so nobody on Varna gets the normal invite", async () => {
+    latestAssessment.mockRejectedValue(new Error("db down"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const outcome = await createInvitation(input, context);
+    expect(outcome).toMatchObject({ ok: false, status: 500 });
+    expect(writes).toEqual([]);
     expect(queueEmail).not.toHaveBeenCalled();
   });
 });

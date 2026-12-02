@@ -29,6 +29,7 @@ function row(n: number, extra: Partial<ReviewSupplier> = {}): ReviewSupplier {
     decision: "pending",
     duplicate_of: null,
     invitation_id: null,
+    on_varna: null,
     invitation: null,
     ...extra,
   };

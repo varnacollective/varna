@@ -11,7 +11,7 @@ function row(id: string, upload_id: string, extra: Partial<ReviewSupplier> = {})
   return {
     id, upload_id, file_id: null, position: 1, company_name: null, brand_name: null, contact_name: null, email: null,
     other_emails: [], phone: null, other_phones: [], city: null, state: null, category: null, check_status: "ready",
-    issues: [], evidence: evidence(), decision: "pending", duplicate_of: null, invitation_id: null, invitation: null, ...extra,
+    issues: [], evidence: evidence(), decision: "pending", duplicate_of: null, invitation_id: null, on_varna: null, invitation: null, ...extra,
   };
 }
 

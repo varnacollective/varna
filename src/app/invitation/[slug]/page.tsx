@@ -11,6 +11,8 @@ import { isSignedIn } from "@/lib/supplier-login/server";
 import HelpChat from "@/components/invitation/HelpChat";
 import { DEFAULT_SETTINGS } from "@/agents/support/help";
 import { helpStore } from "@/lib/supplier-help/config";
+import CopyChoice from "@/components/invitation/CopyChoice";
+import { pendingChoice } from "@/lib/existing-suppliers/copy";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -194,6 +196,27 @@ export default async function InvitationPage({ params }: PageProps) {
       .from("partner_invitations")
       .update({ status: "accepted" })
       .eq("id", invitation.id);
+  }
+
+  // Already on Varna: copy their latest assessment, or start fresh (asked once).
+  const past = await pendingChoice(admin, invitation).catch(() => null);
+  if (past) {
+    let hotelName: string | null = null;
+    if (invitation.client_id) {
+      const { data: hotel } = await admin
+        .from("client_master")
+        .select("client_name")
+        .eq("client_id", invitation.client_id)
+        .maybeSingle<{ client_name: string | null }>();
+      hotelName = hotel?.client_name ?? null;
+    }
+    const submittedOn = new Date(past.submittedAt).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Asia/Kolkata",
+    });
+    return <CopyChoice slug={slug} hotelName={hotelName} submittedOn={submittedOn} />;
   }
 
   // Fetch latest draft

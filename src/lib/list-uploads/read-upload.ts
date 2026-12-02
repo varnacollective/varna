@@ -15,7 +15,7 @@ import {
 } from "@/agents/list/pipeline/extract-workbook";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { listReaders } from "./config";
-import { markBadEmailDomains, markExistingSuppliers, markInOtherLists } from "./checks";
+import { markBadEmailDomains, markExistingSuppliers, markInOtherLists, markSameNameOnVarna } from "./checks";
 import {
   checkStatus,
   linkRelatedRows,
@@ -105,6 +105,7 @@ export async function readUpload(
 
     await markBadEmailDomains(rows);
     await markExistingSuppliers(db, rows);
+    await markSameNameOnVarna(db, rows);
     // The list may have been moved to a hotel while it was being read.
     await markInOtherLists(db, rows, { clientId: await currentHotel(db, uploadId, upload.client_id), uploadId });
     linkRelated(rows);

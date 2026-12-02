@@ -329,10 +329,14 @@ export const actionTools: ChatTool<ChatContext>[] = [
     run: async ({ selection }, ctx) => {
       const { suppliers, place } = await select({ ...selection, only_status: "approved" });
       if (suppliers.length === 0) throw new ToolError("There are no approved suppliers waiting for an invitation there.");
+      // Suppliers already on Varna get the existing-supplier email (decided again when sent).
+      const existing = suppliers.filter((s) => s.on_varna).length;
       const action = await record(ctx, {
         tool: "send_invitations",
         status: "proposed",
-        summary: `Send invitations to ${String(suppliers.length)} supplier${suppliers.length === 1 ? "" : "s"} in ${place}`,
+        summary:
+          `Send invitations to ${String(suppliers.length)} supplier${suppliers.length === 1 ? "" : "s"} in ${place}` +
+          (existing > 0 ? ` (${String(existing)} already on Varna: existing-supplier email)` : ""),
         args: { suppliers: suppliers.map((s) => ({ list_id: s.upload_id, supplier_id: s.id })) },
         undo: null,
       });
@@ -340,7 +344,10 @@ export const actionTools: ChatTool<ChatContext>[] = [
         waiting_for_confirm: true,
         action_id: action.id,
         suppliers: suppliers.length,
-        first: suppliers.slice(0, 10).map((s) => `${s.company_name ?? "?"} <${s.email ?? "?"}>`),
+        already_on_varna: existing,
+        first: suppliers
+          .slice(0, 10)
+          .map((s) => `${s.company_name ?? "?"} <${s.email ?? "?"}>${s.on_varna ? " (existing-supplier email)" : ""}`),
       };
     },
   }),

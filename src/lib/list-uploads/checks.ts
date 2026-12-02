@@ -1,7 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkEmailDomains, domainOf } from "./email-domains";
-import { checkStatus, emailDomainIssue, existingSupplierIssue, inOtherListIssue } from "./review-row";
+import { emailKey, nameKey } from "@/lib/existing-suppliers/names";
+import { onVarnaByName, submittedEmails } from "@/lib/existing-suppliers/lookup";
+import { checkStatus, emailDomainIssue, existingSupplierIssue, inOtherListIssue, sameNameIssue } from "./review-row";
 import type { CheckStatus, Issue } from "./types";
 
 /**
@@ -31,10 +33,15 @@ export async function markBadEmailDomains(rows: CheckedRow[]): Promise<void> {
   }
 }
 
-/** Flag suppliers whose email is already in the supplier list (invited before). */
+/**
+ * Flag suppliers whose email is already in the supplier list (invited
+ * before). Not those who have submitted an assessment: they are "Already on
+ * Varna", shown live, and get the existing-supplier email.
+ */
 export async function markExistingSuppliers(db: SupabaseClient, rows: CheckedRow[]): Promise<void> {
   const emails = emailsOf(rows);
   if (emails.length === 0) return;
+  const onVarna = await submittedEmails(db, emails);
   const { data, error } = await db
     .from("partner_suppliers")
     .select("id, contact_email")
@@ -46,7 +53,7 @@ export async function markExistingSuppliers(db: SupabaseClient, rows: CheckedRow
   );
   for (const row of rows) {
     const id = row.email ? existing.get(row.email.toLowerCase()) : undefined;
-    if (id === undefined) continue;
+    if (id === undefined || onVarna.has(emailKey(row.email))) continue;
     row.duplicate_of = id;
     add(row, existingSupplierIssue());
   }
@@ -83,6 +90,21 @@ export async function markInOtherLists(
     const place = row.email ? places.get(row.email.toLowerCase()) : undefined;
     if (place === undefined || row.duplicate_of) continue;
     add(row, inOtherListIssue(place));
+  }
+}
+
+/**
+ * Warn when the company name matches a supplier already on Varna but the
+ * email is different: it may be the same supplier with another address.
+ * Only a warning; a person checks.
+ */
+export async function markSameNameOnVarna(db: SupabaseClient, rows: CheckedRow[]): Promise<void> {
+  if (!rows.some((r) => nameKey(r.company_name))) return;
+  const byName = await onVarnaByName(db);
+  for (const row of rows) {
+    const matches = byName.get(nameKey(row.company_name)) ?? [];
+    if (matches.length === 0 || matches.some((m) => m.email === emailKey(row.email))) continue;
+    add(row, sameNameIssue(matches.map((m) => m.email)));
   }
 }
 
