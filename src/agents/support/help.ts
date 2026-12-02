@@ -1,18 +1,19 @@
 /**
- * The supplier help chat: one question in, one outcome out.
+ * The supplier help chat: one question in, one reply out.
  *
- *   refused     empty or too long. Nothing is saved; the supplier is told why.
- *   answered    from the facts, by the AI or from a saved answer to the same
- *               question (no new AI call). Two answers are fixed text the page
- *               builds on: "missing" (the page lists the required questions
- *               still unanswered) and "off_topic" (the page offers a way back
- *               to the form). Neither emails the team.
- *   handed_off  saved for the team, who are emailed. Happens when the FAQ
- *               doesn't cover it, the AI is off, a budget is used up, the
- *               supplier is over their own AI limits (questions per day or
- *               in total), or the AI fails. The supplier never sees an error.
- *               Past their limits, only the first question each day emails
- *               the team (spam guard); the rest are still saved.
+ *   refused   empty or too long. Nothing is saved; the supplier is told why.
+ *   answered  saved with one of these reply kinds:
+ *     answer     from the facts, by the AI or from a saved answer to the
+ *                same question (no new AI call)
+ *     explain    what a form question or term means
+ *     missing    fixed text; the page lists the required questions left
+ *     off_topic  fixed text; the page offers a way back to the form
+ *     offer      the chat can't answer, and asks whether to send the question
+ *                to the team. Nothing reaches the team until the supplier
+ *                says yes (sendToTeam); then it's open and the team is
+ *                emailed. "No thanks" marks it declined.
+ *   The AI isn't asked when it's off, a budget is used up or the supplier is
+ *   over their own limits; they get the offer straight away.
  *
  * Every AI call's tokens and cost are saved with the question.
  */
@@ -73,8 +74,17 @@ export interface Asker {
 }
 
 export type QuestionSource = "ai" | "cache" | "team";
-/** What kind of reply the supplier got; the page shows "missing" and "off_topic" with extra buttons. */
-export type ReplyKind = "answer" | "missing" | "off_topic" | "handoff";
+/** What kind of reply the supplier got; the page adds buttons to some (see the top of this file). */
+export type ReplyKind = "answer" | "explain" | "missing" | "off_topic" | "offer" | "declined" | "handoff";
+export const REPLY_KINDS = [
+  "answer",
+  "explain",
+  "missing",
+  "off_topic",
+  "offer",
+  "declined",
+  "handoff",
+] as const satisfies readonly ReplyKind[];
 export type QuestionStatus = "answered" | "open";
 export type OpenReason = HandoffReason | "no_faq" | "ai_off" | "budget" | "ai_failed" | "supplier_limit";
 
@@ -115,27 +125,30 @@ export interface SavedQuestion {
 export interface HelpStore {
   settings(): Promise<HelpSettings>;
   usage(asker: Asker, now: Date): Promise<HelpUsage>;
-  /** Entries for all hotels plus this hotel's own. */
-  faq(clientId: string | null): Promise<FaqEntry[]>;
-  /** An earlier AI answer to the same question, with the same FAQ. */
-  savedAnswer(
-    clientId: string | null,
-    questionHash: string,
-    faqVersion: string,
-  ): Promise<{ answer: string; faqIds: string[]; replyKind: ReplyKind } | null>;
+  /** The team's facts, in order. */
+  faq(): Promise<FaqEntry[]>;
+  /** An earlier AI answer to the same question, with the same facts and form section. */
+  savedAnswer(questionHash: string, faqVersion: string): Promise<{ answer: string; faqIds: string[]; replyKind: ReplyKind } | null>;
   /** This supplier's last few exchanges since a moment, oldest first. */
   recent(invitationId: string, since: Date, limit: number): Promise<Exchange[]>;
   saveQuestion(question: NewQuestion): Promise<SavedQuestion>;
+  /**
+   * The supplier's answer to an offer: "send" makes it an open question for
+   * the team, "decline" closes it. Only this supplier's own offers change;
+   * null when there is no such offer.
+   */
+  settleOffer(
+    invitationId: string,
+    questionId: string,
+    choice: "send" | "decline",
+  ): Promise<{ question: SavedQuestion; reason: OpenReason } | null>;
 }
 
 export interface TeamNotifier {
   questionWaiting(to: readonly string[], asker: Asker, question: SavedQuestion, reason: OpenReason): Promise<void>;
 }
 
-export type AskOutcome =
-  | { kind: "refused"; message: string }
-  | { kind: "answered"; question: SavedQuestion }
-  | { kind: "handed_off"; question: SavedQuestion };
+export type AskOutcome = { kind: "refused"; message: string } | { kind: "answered"; question: SavedQuestion };
 
 export interface HelpDeps {
   store: HelpStore;
@@ -144,8 +157,12 @@ export interface HelpDeps {
   executor: AiExecutor | null;
 }
 
-export const HANDOFF_MESSAGE =
-  "Thanks for your question. I've passed it to the Varna team, and they'll reply to you by email and here.";
+/** Shown on an open question until the team replies. */
+export const HANDOFF_MESSAGE = "Sent. The Varna team will reply here and by email.";
+const SEND_ASK = "Would you like me to send your question to the Varna team? They'll reply here and by email.";
+export const OFFER_MESSAGE = `I don't have an answer to that yet. ${SEND_ASK}`;
+/** When the AI can't be asked (off, budget used up, supplier over their limits). */
+export const MANUAL_OFFER_MESSAGE = `I can't answer questions automatically right now. ${SEND_ASK}`;
 export const MISSING_MESSAGE = "Here's what's still required. Tap a question to go to it.";
 export const OFF_TOPIC_MESSAGE = "I can only help with this assessment.";
 
@@ -163,10 +180,13 @@ export function questionHash(question: string): string {
   return createHash("sha256").update(normal).digest("hex");
 }
 
-/** Changes whenever any FAQ entry this hotel sees changes, so saved answers never outlive their source. */
-export function faqVersion(entries: readonly FaqEntry[]): string {
+/** Changes whenever a fact or the form section changes, so saved answers never outlive their source. */
+export function faqVersion(entries: readonly FaqEntry[], section = ""): string {
   const content = entries.map((e) => [e.id, e.question, e.answer]);
-  return createHash("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 16);
+  return createHash("sha256")
+    .update(JSON.stringify([content, section.trim()]))
+    .digest("hex")
+    .slice(0, 16);
 }
 
 export function costUsd(inputTokens: number, outputTokens: number, settings: HelpSettings): number {
@@ -183,7 +203,13 @@ export function aiBlocked(settings: HelpSettings, usage: HelpUsage): "ai_off" | 
   return null;
 }
 
-export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: string, now: Date): Promise<AskOutcome> {
+export async function askQuestion(
+  deps: HelpDeps,
+  asker: Asker,
+  rawQuestion: string,
+  now: Date,
+  section = "",
+): Promise<AskOutcome> {
   const question = rawQuestion.trim();
   const settings = await deps.store.settings();
   if (question.length === 0) return { kind: "refused", message: "Please type your question." };
@@ -192,60 +218,40 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
   }
 
   const usage = await deps.store.usage(asker, now);
-  const overToday = usage.supplierToday >= settings.supplierDailyQuestions;
-  const overTotal = usage.supplierTotal >= settings.supplierTotalQuestions;
-  // The first question past a limit emails the team; later ones are saved quietly.
-  const alreadyOver =
-    usage.supplierToday > settings.supplierDailyQuestions || usage.supplierTotal > settings.supplierTotalQuestions;
+  const overLimit = usage.supplierToday >= settings.supplierDailyQuestions || usage.supplierTotal >= settings.supplierTotalQuestions;
 
-  const entries = await deps.store.faq(asker.clientId);
+  const entries = await deps.store.faq();
   const hash = questionHash(question);
-  const version = faqVersion(entries);
+  const version = faqVersion(entries, section);
   const base = { invitationId: asker.invitationId, clientId: asker.clientId, question, questionHash: hash, faqVersion: version };
 
-  const handOff = async (reason: OpenReason, ai: AiCallRecord | null): Promise<AskOutcome> => {
-    const saved = await deps.store.saveQuestion({
-      ...base,
-      status: "open",
-      answer: null,
+  const save = async (fields: Omit<NewQuestion, keyof typeof base | "status">): Promise<AskOutcome> => ({
+    kind: "answered",
+    question: await deps.store.saveQuestion({ ...base, status: "answered", ...fields }),
+  });
+  const offer = (reason: OpenReason, ai: AiCallRecord | null, manual: boolean) =>
+    save({
+      answer: manual ? MANUAL_OFFER_MESSAGE : OFFER_MESSAGE,
       source: null,
       faqIds: [],
       openReason: reason,
-      replyKind: "handoff",
+      replyKind: "offer",
       ai,
     });
-    if (settings.notifyEmails.length > 0 && !(reason === "supplier_limit" && alreadyOver)) {
-      await deps.notifier.questionWaiting(settings.notifyEmails, asker, saved, reason).catch(() => undefined);
-    }
-    return { kind: "handed_off", question: saved };
-  };
-
-  if (entries.length === 0) return handOff("no_faq", null);
 
   // A saved answer is reused only when the question stands alone: after
   // earlier messages, "and the second one?" means something different each time.
   const history = await deps.store.recent(asker.invitationId, new Date(now.getTime() - HISTORY_WINDOW_MS), HISTORY_EXCHANGES);
-  const saved = history.length === 0 ? await deps.store.savedAnswer(asker.clientId, hash, version) : null;
+  const saved = history.length === 0 ? await deps.store.savedAnswer(hash, version) : null;
   if (saved) {
-    const question = await deps.store.saveQuestion({
-      ...base,
-      status: "answered",
-      answer: saved.answer,
-      source: "cache",
-      faqIds: saved.faqIds,
-      openReason: null,
-      replyKind: saved.replyKind,
-      ai: null,
-    });
-    return { kind: "answered", question };
+    return save({ answer: saved.answer, source: "cache", faqIds: saved.faqIds, openReason: null, replyKind: saved.replyKind, ai: null });
   }
 
-  if (overToday || overTotal) return handOff("supplier_limit", null);
-
+  if (overLimit) return offer("supplier_limit", null, true);
   const blocked = deps.executor ? aiBlocked(settings, usage) : "ai_off";
-  if (blocked || !deps.executor) return handOff(blocked ?? "ai_off", null);
+  if (blocked || !deps.executor) return offer(blocked ?? "ai_off", null, true);
 
-  const result = await deps.executor.run(answerQuestionTask(entries, question, history));
+  const result = await deps.executor.run(answerQuestionTask(entries, question, { history, section }));
   const inputTokens = result.attempts.reduce((sum, a) => sum + a.inputTokens, 0);
   const outputTokens = result.attempts.reduce((sum, a) => sum + a.outputTokens, 0);
   const ai: AiCallRecord = {
@@ -257,19 +263,40 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
     attempts: result.attempts,
   };
 
-  if (!result.ok) return handOff("ai_failed", ai);
+  if (!result.ok) return offer("ai_failed", ai, false);
   const output = result.output;
-  if (output.type === "handoff") return handOff(output.reason === "not_covered" ? "not_in_faq" : "needs_person", ai);
+  if (output.type === "handoff") return offer(output.reason === "not_covered" ? "not_in_faq" : "needs_person", ai, false);
 
-  const answered = await deps.store.saveQuestion({
-    ...base,
-    status: "answered",
-    answer: output.type === "answer" ? output.text : output.type === "missing" ? MISSING_MESSAGE : OFF_TOPIC_MESSAGE,
-    source: "ai",
-    faqIds: citedIds(output, entries),
-    openReason: null,
-    replyKind: output.type,
-    ai,
-  });
-  return { kind: "answered", question: answered };
+  const text =
+    output.type === "answer" || output.type === "explain"
+      ? output.text
+      : output.type === "missing"
+        ? MISSING_MESSAGE
+        : OFF_TOPIC_MESSAGE;
+  return save({ answer: text, source: "ai", faqIds: citedIds(output, entries), openReason: null, replyKind: output.type, ai });
+}
+
+/**
+ * The supplier said yes or no to sending a question to the team. On yes the
+ * team is emailed, except when the supplier is past their daily limit and
+ * has already sent one today (so the button can't be used to spam the team).
+ */
+export async function settleOffer(
+  deps: Pick<HelpDeps, "store" | "notifier">,
+  asker: Asker,
+  questionId: string,
+  choice: "send" | "decline",
+  now: Date,
+): Promise<SavedQuestion | null> {
+  const settled = await deps.store.settleOffer(asker.invitationId, questionId, choice);
+  if (!settled || choice === "decline") return settled?.question ?? null;
+  const settings = await deps.store.settings();
+  const usage = await deps.store.usage(asker, now);
+  const spamming = usage.supplierToday > settings.supplierDailyQuestions;
+  if (settings.notifyEmails.length > 0 && !spamming) {
+    await deps.notifier
+      .questionWaiting(settings.notifyEmails, asker, settled.question, settled.reason)
+      .catch(() => undefined);
+  }
+  return settled.question;
 }

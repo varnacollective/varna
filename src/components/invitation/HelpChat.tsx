@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ArrowRight, ArrowUp, MessageCircle, X } from "lucide-react";
 import type { Requirement } from "@/lib/assessment/required";
 
-type ReplyKind = "answer" | "missing" | "off_topic" | "handoff";
+type ReplyKind = "answer" | "explain" | "missing" | "off_topic" | "offer" | "declined" | "handoff";
 
 interface Message {
   id: string;
@@ -23,9 +23,11 @@ interface Props {
   missing?: readonly Requirement[];
   /** While the form is open: go to a section, or to one question in it. */
   onGoTo?: (step: number, ref?: string) => void;
+  /** While the form is open: the text of the section on screen, so its questions can be explained. */
+  section?: () => string;
 }
 
-const KINDS: readonly string[] = ["answer", "missing", "off_topic", "handoff"];
+const KINDS: readonly string[] = ["answer", "explain", "missing", "off_topic", "offer", "declined", "handoff"];
 const LEFT_TO_FILL = "What's left to fill?";
 /** Questions offered on an empty chat. Repeats are answered from saved answers. */
 const SUGGESTIONS = ["Which files can I upload?", "Will my answers be saved?"];
@@ -137,7 +139,7 @@ function Chip({ children, onClick, disabled }: { children: ReactNode; onClick: (
 }
 
 /** "Need help?" for suppliers: answers from the team's facts, or the team replies. */
-export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
+export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: Props) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [draft, setDraft] = useState("");
@@ -211,7 +213,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, section: section?.() ?? "" }),
       });
       const data = (await res.json().catch(() => ({}))) as { message?: unknown; error?: unknown };
       if (!res.ok || !isMessage(data.message)) {
@@ -302,6 +304,32 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
     );
   }
 
+  const [settling, setSettling] = useState<string | null>(null);
+
+  /** The supplier's yes or no to sending a question to the team. */
+  async function settle(id: string, choice: "send" | "decline") {
+    if (settling) return;
+    setSettling(id);
+    setError(null);
+    try {
+      const res = await fetch(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, choice }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { message?: unknown; error?: unknown };
+      if (!res.ok || !isMessage(data.message)) {
+        setError(typeof data.error === "string" ? data.error : "Something went wrong. Please try again.");
+      } else {
+        const updated = data.message;
+        setMessages((prev) => prev?.map((m) => (m.id === id ? updated : m)) ?? null);
+      }
+    } catch {
+      setError("No connection. Please check your internet and try again.");
+    }
+    setSettling(null);
+  }
+
   function reply(m: Message) {
     if (m.kind === "missing") {
       if (formHelp && m.id === lastMissingId) return missingList();
@@ -311,8 +339,23 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
       <div className="space-y-2">
         <BotBubble muted={m.waiting}>
           <p className="whitespace-pre-wrap">{m.answer}</p>
-          {m.waiting && <p className="text-[13px] text-[var(--inv-caption)]">Waiting for the Varna team</p>}
         </BotBubble>
+        {m.kind === "offer" && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void settle(m.id, "send")}
+              disabled={settling !== null}
+              className="inv-btn-primary !rounded-full !px-4 !py-1.5 !text-[14px] disabled:opacity-60"
+            >
+              {settling === m.id ? "Sending…" : "Send to the Varna team"}
+            </button>
+            <Chip onClick={() => void settle(m.id, "decline")} disabled={settling !== null}>
+              No thanks
+            </Chip>
+          </div>
+        )}
+        {m.kind === "declined" && <BotBubble muted>OK. You can ask something else, or keep filling in the form.</BotBubble>}
         {m.kind === "off_topic" && formHelp && (
           <div className="flex flex-wrap gap-2">
             <Chip onClick={showLeftToFill}>{LEFT_TO_FILL}</Chip>

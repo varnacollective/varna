@@ -5,11 +5,13 @@ import type { Exchange, FaqEntry } from "@/agents/support/answer-task";
 import {
   DEFAULT_SETTINGS,
   HANDOFF_MESSAGE,
+  REPLY_KINDS,
   type Asker,
   type HelpSettings,
   type HelpStore,
   type HelpUsage,
   type NewQuestion,
+  type OpenReason,
   type ReplyKind,
   type SavedQuestion,
 } from "@/agents/support/help";
@@ -37,8 +39,6 @@ const Usage = z.object({
   overall_month_usd: num,
   hotel_budget_usd: num.nullable(),
 });
-
-const REPLY_KINDS = ["answer", "missing", "off_topic", "handoff"] as const satisfies readonly ReplyKind[];
 
 const QuestionRow = z.object({
   id: z.string(),
@@ -110,26 +110,26 @@ export class SupabaseHelpStore implements HelpStore {
     };
   }
 
-  async faq(clientId: string | null): Promise<FaqEntry[]> {
-    // Hotel codes are plain (e.g. CLT-001); anything else never reaches the filter.
-    if (clientId !== null && !/^[\w-]{1,64}$/.test(clientId)) throw new Error("Unexpected hotel code.");
-    let query = this.db.from("supplier_faq").select("id, question, answer").order("created_at");
-    query = clientId ? query.or(`client_id.is.null,client_id.eq.${clientId}`) : query.is("client_id", null);
-    const { data, error } = await query.overrideTypes<FaqEntry[], { merge: false }>();
-    if (error) throw new Error(`Reading the FAQ failed: ${error.message}`);
+  async faq(): Promise<FaqEntry[]> {
+    const { data, error } = await this.db
+      .from("supplier_faq")
+      .select("id, question, answer")
+      .order("created_at")
+      .overrideTypes<FaqEntry[], { merge: false }>();
+    if (error) throw new Error(`Reading the facts failed: ${error.message}`);
     return data;
   }
 
-  async savedAnswer(clientId: string | null, questionHash: string, faqVersion: string) {
-    let query = this.db
+  async savedAnswer(questionHash: string, faqVersion: string) {
+    const query = this.db
       .from("supplier_questions")
       .select("answer, faq_ids, reply_kind")
       .eq("question_hash", questionHash)
       .eq("faq_version", faqVersion)
       .eq("source", "ai")
+      .in("reply_kind", ["answer", "explain", "missing", "off_topic"])
       .order("created_at", { ascending: false })
       .limit(1);
-    query = clientId ? query.eq("client_id", clientId) : query.is("client_id", null);
     const { data, error } = await query.overrideTypes<
       { answer: string | null; faq_ids: string[]; reply_kind: ReplyKind }[],
       { merge: false }
@@ -178,6 +178,23 @@ export class SupabaseHelpStore implements HelpStore {
       .single<unknown>();
     if (error) throw new Error(`Saving the question failed: ${error.message}`);
     return toSaved(QuestionRow.parse(data));
+  }
+
+  async settleOffer(invitationId: string, questionId: string, choice: "send" | "decline") {
+    const update =
+      choice === "send" ? { status: "open", reply_kind: "handoff", answer: null } : { reply_kind: "declined" };
+    const { data, error } = await this.db
+      .from("supplier_questions")
+      .update(update)
+      .eq("id", questionId)
+      .eq("invitation_id", invitationId)
+      .eq("reply_kind", "offer")
+      .select(`${QUESTION_COLUMNS}, open_reason`)
+      .maybeSingle<unknown>();
+    if (error) throw new Error(`Updating the question failed: ${error.message}`);
+    if (!data) return null;
+    const row = QuestionRow.extend({ open_reason: z.string().nullable() }).parse(data);
+    return { question: toSaved(row), reason: (row.open_reason ?? "not_in_faq") as OpenReason };
   }
 
   /** A supplier's chat, oldest first. */

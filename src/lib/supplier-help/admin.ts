@@ -28,7 +28,6 @@ export interface AdminQuestion {
 
 export interface FaqRow {
   id: string;
-  hotelId: string | null;
   question: string;
   answer: string;
   updatedAt: string;
@@ -154,7 +153,6 @@ export async function replyToQuestion(id: string, reply: string, by: string): Pr
 // ---- FAQ -----------------------------------------------------------------------
 
 export const FaqBody = z.strictObject({
-  hotelId: z.string().trim().regex(/^[\w-]{1,64}$/).nullable(),
   question: z.string().trim().min(1).max(500),
   answer: z.string().trim().min(1).max(4000),
 });
@@ -162,16 +160,16 @@ export const FaqBody = z.strictObject({
 export async function listFaq(): Promise<FaqRow[]> {
   const { data, error } = await createAdminClient()
     .from("supplier_faq")
-    .select("id, client_id, question, answer, updated_at")
+    .select("id, question, answer, updated_at")
     .order("created_at")
-    .overrideTypes<{ id: string; client_id: string | null; question: string; answer: string; updated_at: string }[], { merge: false }>();
-  if (error) throw new Error(`Reading the FAQ failed: ${error.message}`);
-  return data.map((r) => ({ id: r.id, hotelId: r.client_id, question: r.question, answer: r.answer, updatedAt: r.updated_at }));
+    .overrideTypes<{ id: string; question: string; answer: string; updated_at: string }[], { merge: false }>();
+  if (error) throw new Error(`Reading the facts failed: ${error.message}`);
+  return data.map((r) => ({ id: r.id, question: r.question, answer: r.answer, updatedAt: r.updated_at }));
 }
 
 export async function saveFaq(id: string | null, body: z.infer<typeof FaqBody>, by: string): Promise<string | null> {
   const db = createAdminClient();
-  const row = { client_id: body.hotelId, question: body.question, answer: body.answer, updated_at: new Date().toISOString(), updated_by: by };
+  const row = { question: body.question, answer: body.answer, updated_at: new Date().toISOString(), updated_by: by };
   const { error } = id ? await db.from("supplier_faq").update(row).eq("id", id) : await db.from("supplier_faq").insert(row);
   return error ? error.message : null;
 }
@@ -272,13 +270,13 @@ export async function spendThisMonth(now = new Date()): Promise<HotelSpend[]> {
   return rows;
 }
 
-/** Questions asked more than once that the FAQ didn't answer: candidates for new entries. */
+/** Questions asked more than once that the chat couldn't answer: candidates for new facts. */
 export async function faqSuggestions(now = new Date()): Promise<Suggestion[]> {
   const since = new Date(now.getTime() - 90 * 24 * 3_600_000).toISOString();
   const { data, error } = await createAdminClient()
     .from("supplier_questions")
     .select("question, question_hash, client_id")
-    .or("status.eq.open,source.eq.team")
+    .or("status.eq.open,source.eq.team,reply_kind.in.(offer,declined)")
     .gte("created_at", since)
     .limit(2000)
     .overrideTypes<{ question: string; question_hash: string; client_id: string | null }[], { merge: false }>();

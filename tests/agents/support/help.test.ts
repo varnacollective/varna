@@ -8,8 +8,11 @@ import {
   costUsd,
   DEFAULT_SETTINGS,
   faqVersion,
+  MANUAL_OFFER_MESSAGE,
   MISSING_MESSAGE,
   OFF_TOPIC_MESSAGE,
+  OFFER_MESSAGE,
+  settleOffer,
   questionHash,
   type Asker,
   type HelpSettings,
@@ -59,9 +62,9 @@ class FakeStore implements HelpStore {
   faq() {
     return Promise.resolve(this.faqValue);
   }
-  savedAnswer(clientId: string | null, hash: string, version: string) {
+  savedAnswer(hash: string, version: string) {
     const hit = this.saved.find(
-      (q) => q.clientId === clientId && q.questionHash === hash && q.faqVersion === version && q.source === "ai",
+      (q) => q.questionHash === hash && q.faqVersion === version && q.source === "ai" && q.replyKind !== "offer",
     );
     return Promise.resolve(hit?.answer ? { answer: hit.answer, faqIds: hit.faqIds, replyKind: hit.replyKind } : null);
   }
@@ -78,6 +81,14 @@ class FakeStore implements HelpStore {
       replyKind: q.replyKind,
       createdAt: NOW,
     });
+  }
+  settleOffer(invitationId: string, questionId: string, choice: "send" | "decline") {
+    const q = this.saved[Number(questionId.slice(1)) - 1];
+    if (!q || q.invitationId !== invitationId || q.replyKind !== "offer") return Promise.resolve(null);
+    if (choice === "send") Object.assign(q, { status: "open", replyKind: "handoff", answer: null });
+    else q.replyKind = "declined";
+    const question: SavedQuestion = { id: questionId, question: q.question, answer: q.answer, status: q.status, replyKind: q.replyKind, createdAt: NOW };
+    return Promise.resolve({ question, reason: q.openReason ?? "not_in_faq" });
   }
 }
 
@@ -137,7 +148,9 @@ describe("checkAnswer", () => {
   });
 
   it("sends the recent chat before the question, which comes last", () => {
-    const task = answerQuestionTask(FAQ, "and the second one?", [{ question: "Which documents?", reply: "Your GST certificate." }]);
+    const task = answerQuestionTask(FAQ, "and the second one?", {
+      history: [{ question: "Which documents?", reply: "Your GST certificate." }],
+    });
     expect(task.input).toContain("<conversation>\nSupplier: Which documents?\nYou: Your GST certificate.\n</conversation>");
     expect(task.input.endsWith("<question>\nand the second one?\n</question>")).toBe(true);
   });
@@ -167,13 +180,6 @@ describe("askQuestion", () => {
     expect(notifier.sent).toHaveLength(0);
   });
 
-  it("stores 'not covered' handoffs as not in the FAQ", async () => {
-    const { deps, store } = setup([handoff("not_covered")]);
-    await askQuestion(deps, ASKER, "When is the deadline?", NOW);
-    expect(store.saved[0]?.openReason).toBe("not_in_faq");
-    expect(store.saved[0]?.replyKind).toBe("handoff");
-  });
-
   it("sends the recent chat to the AI and doesn't reuse a saved answer mid-conversation", async () => {
     const store = new FakeStore();
     const { deps, provider } = setup(
@@ -201,77 +207,113 @@ describe("askQuestion", () => {
     expect(row?.ai?.model).toBe("mock-model");
   });
 
-  it("retries once when the answer invents a fact, then hands off", async () => {
+  it("when the AI can't answer, offers to send the question to the team without emailing yet", async () => {
+    const { deps, store, notifier } = setup([handoff("not_covered")]);
+    const outcome = await askQuestion(deps, ASKER, "When is the deadline?", NOW);
+    expect(outcome.kind).toBe("answered");
+    expect(store.saved[0]?.replyKind).toBe("offer");
+    expect(store.saved[0]?.answer).toBe(OFFER_MESSAGE);
+    expect(store.saved[0]?.status).toBe("answered");
+    expect(store.saved[0]?.openReason).toBe("not_in_faq");
+    expect(notifier.sent).toHaveLength(0);
+  });
+
+  it("sends an offered question to the team only when the supplier says yes", async () => {
+    const { deps, store, notifier } = setup([handoff("needs_person")]);
+    await askQuestion(deps, ASKER, "Can I have more time?", NOW);
+    const sent = await settleOffer(deps, ASKER, "q1", "send", NOW);
+    expect(sent?.status).toBe("open");
+    expect(sent?.replyKind).toBe("handoff");
+    expect(notifier.sent).toEqual([{ to: ["team@example.com"], reason: "needs_person" }]);
+    // A second tap changes nothing.
+    expect(await settleOffer(deps, ASKER, "q1", "send", NOW)).toBeNull();
+    expect(notifier.sent).toHaveLength(1);
+    expect(store.saved[0]?.status).toBe("open");
+  });
+
+  it("'no thanks' closes the offer and emails nobody", async () => {
+    const { deps, notifier } = setup([handoff("not_covered")]);
+    await askQuestion(deps, ASKER, "When is the deadline?", NOW);
+    expect((await settleOffer(deps, ASKER, "q1", "decline", NOW))?.replyKind).toBe("declined");
+    expect(notifier.sent).toHaveLength(0);
+  });
+
+  it("only the supplier who asked can send their question", async () => {
+    const { deps } = setup([handoff("not_covered")]);
+    await askQuestion(deps, ASKER, "When is the deadline?", NOW);
+    expect(await settleOffer(deps, { ...ASKER, invitationId: "inv-2" }, "q1", "send", NOW)).toBeNull();
+  });
+
+  it("past the daily limit, sending still saves the question but doesn't email the team", async () => {
+    const store = new FakeStore(READY, { ...NO_USAGE, supplierToday: 21 });
+    const { deps, notifier } = setup([], store);
+    await askQuestion(deps, ASKER, "Which documents?", NOW);
+    expect(store.saved[0]?.answer).toBe(MANUAL_OFFER_MESSAGE);
+    expect((await settleOffer(deps, ASKER, "q1", "send", NOW))?.status).toBe("open");
+    expect(notifier.sent).toHaveLength(0);
+  });
+
+  it("retries once when the answer invents a fact, then offers to send it", async () => {
     const { deps, store, notifier, provider } = setup([
       answered("It takes 45 minutes.", ["F2"]),
       answered("It takes 50 minutes.", ["F2"]),
     ]);
-    const outcome = await askQuestion(deps, ASKER, "How long?", NOW);
-    expect(outcome.kind).toBe("handed_off");
+    await askQuestion(deps, ASKER, "How long?", NOW);
     expect(provider.requests).toHaveLength(2);
+    expect(store.saved[0]?.replyKind).toBe("offer");
     expect(store.saved[0]?.openReason).toBe("ai_failed");
     expect(store.saved[0]?.ai?.attempts).toHaveLength(2);
-    expect(notifier.sent).toEqual([{ to: ["team@example.com"], reason: "ai_failed" }]);
+    expect(notifier.sent).toHaveLength(0);
   });
 
-  it("hands off when the model says the FAQ doesn't cover it", async () => {
-    const { deps, store, notifier } = setup([handoff("needs_person")]);
-    const outcome = await askQuestion(deps, ASKER, "Can I have more time?", NOW);
-    expect(outcome.kind).toBe("handed_off");
-    expect(store.saved[0]?.openReason).toBe("needs_person");
-    expect(notifier.sent).toHaveLength(1);
+  it("explains form questions, without numbers that aren't in the section", async () => {
+    const section = "3.2b Do you measure your water use? Hint: litres per month";
+    const { deps, store, provider } = setup([
+      JSON.stringify({ type: "explain", text: "It asks if you measure water, for example 500 litres." }),
+      JSON.stringify({ type: "explain", text: "It asks whether you keep track of how much water you use." }),
+    ]);
+    await askQuestion(deps, ASKER, "what does 3.2b mean", NOW, section);
+    expect(provider.requests).toHaveLength(2);
+    expect(JSON.stringify(provider.requests[0])).toContain("<form_section>");
+    expect(store.saved[0]?.replyKind).toBe("explain");
+    expect(store.saved[0]?.answer).toContain("keep track");
   });
 
-  it("hands off without calling the AI when the FAQ is empty", async () => {
-    const { deps, provider, store } = setup([], new FakeStore(READY, NO_USAGE, []));
-    expect((await askQuestion(deps, ASKER, "Hello?", NOW)).kind).toBe("handed_off");
-    expect(provider.requests).toHaveLength(0);
-    expect(store.saved[0]?.openReason).toBe("no_faq");
+  it("with no facts the AI is still asked, since it can explain the form", async () => {
+    const { deps, provider } = setup([JSON.stringify({ type: "explain", text: "GST is India's goods and services tax." })], new FakeStore(READY, NO_USAGE, []));
+    await askQuestion(deps, ASKER, "what is GST", NOW);
+    expect(provider.requests).toHaveLength(1);
   });
 
-  it("hands off when the AI is off or prices aren't set", async () => {
-    for (const settings of [{ ...READY, aiEnabled: false }, { ...READY, inputUsdPerMillion: null }]) {
-      const { deps, provider, store } = setup([], new FakeStore(settings));
-      expect((await askQuestion(deps, ASKER, "Which documents?", NOW)).kind).toBe("handed_off");
-      expect(provider.requests).toHaveLength(0);
-      expect(store.saved[0]?.openReason).toBe("ai_off");
-    }
-  });
-
-  it("hands off when the hotel's or the overall budget is used up", async () => {
-    const cases: HelpUsage[] = [
-      { ...NO_USAGE, hotelMonthUsd: 5 },
-      { ...NO_USAGE, hotelMonthUsd: 1, hotelBudgetUsd: 1 },
-      { ...NO_USAGE, overallMonthUsd: 20 },
+  it("offers the team straight away when the AI is off, prices aren't set, a budget is used up or there's no AI", async () => {
+    const cases: { store: FakeStore; reason: OpenReason; ai: boolean }[] = [
+      { store: new FakeStore({ ...READY, aiEnabled: false }), reason: "ai_off", ai: true },
+      { store: new FakeStore({ ...READY, inputUsdPerMillion: null }), reason: "ai_off", ai: true },
+      { store: new FakeStore(READY, { ...NO_USAGE, hotelMonthUsd: 5 }), reason: "budget", ai: true },
+      { store: new FakeStore(READY, { ...NO_USAGE, overallMonthUsd: 20 }), reason: "budget", ai: true },
+      { store: new FakeStore(READY, { ...NO_USAGE, supplierTotal: 100 }), reason: "supplier_limit", ai: true },
+      { store: new FakeStore(), reason: "ai_off", ai: false },
     ];
-    for (const usage of cases) {
-      const { deps, provider, store } = setup([], new FakeStore(READY, usage));
-      expect((await askQuestion(deps, ASKER, "Which documents?", NOW)).kind).toBe("handed_off");
+    for (const c of cases) {
+      const { deps, provider, notifier } = setup([], c.store);
+      await askQuestion(c.ai ? deps : { ...deps, executor: null }, ASKER, "Which documents?", NOW);
       expect(provider.requests).toHaveLength(0);
-      expect(store.saved[0]?.openReason).toBe("budget");
+      expect(c.store.saved[0]?.replyKind).toBe("offer");
+      expect(c.store.saved[0]?.answer).toBe(MANUAL_OFFER_MESSAGE);
+      expect(c.store.saved[0]?.openReason).toBe(c.reason);
+      expect(notifier.sent).toHaveLength(0);
     }
+  });
+
+  it("still sends the question when emailing the team fails", async () => {
+    const store = new FakeStore();
+    const notifier: TeamNotifier = { questionWaiting: () => Promise.reject(new Error("smtp down")) };
+    await askQuestion({ store, notifier, executor: null }, ASKER, "Hi", NOW);
+    expect((await settleOffer({ store, notifier }, ASKER, "q1", "send", NOW))?.status).toBe("open");
   });
 
   it("a hotel's own budget can be higher than the default", () => {
     expect(aiBlocked(READY, { ...NO_USAGE, hotelMonthUsd: 6, hotelBudgetUsd: 10 })).toBeNull();
-  });
-
-  it("over the supplier's limits, questions go to the team without the AI", async () => {
-    for (const usage of [{ ...NO_USAGE, supplierToday: 20 }, { ...NO_USAGE, supplierTotal: 100 }]) {
-      const { deps, store, notifier, provider } = setup([], new FakeStore(READY, usage));
-      const outcome = await askQuestion(deps, ASKER, "Which documents?", NOW);
-      expect(outcome.kind).toBe("handed_off");
-      expect(provider.requests).toHaveLength(0);
-      expect(store.saved[0]?.openReason).toBe("supplier_limit");
-      expect(notifier.sent).toHaveLength(1);
-    }
-  });
-
-  it("only the first question past a limit emails the team", async () => {
-    const { deps, store, notifier } = setup([], new FakeStore(READY, { ...NO_USAGE, supplierToday: 21 }));
-    expect((await askQuestion(deps, ASKER, "Which documents?", NOW)).kind).toBe("handed_off");
-    expect(store.saved).toHaveLength(1);
-    expect(notifier.sent).toHaveLength(0);
   });
 
   it("over the limits, a saved answer is still free to reuse", async () => {
@@ -311,21 +353,6 @@ describe("askQuestion", () => {
     expect(provider.requests).toHaveLength(2);
   });
 
-  it("hands off when there is no AI set up", async () => {
-    const store = new FakeStore();
-    const notifier = new FakeNotifier();
-    const outcome = await askQuestion({ store, notifier, executor: null }, ASKER, "Which documents?", NOW);
-    expect(outcome.kind).toBe("handed_off");
-    expect(store.saved[0]?.openReason).toBe("ai_off");
-  });
-
-  it("still saves the question when emailing the team fails", async () => {
-    const store = new FakeStore(READY, NO_USAGE, []);
-    const notifier: TeamNotifier = { questionWaiting: () => Promise.reject(new Error("smtp down")) };
-    const outcome = await askQuestion({ store, notifier, executor: null }, ASKER, "Hi", NOW);
-    expect(outcome.kind).toBe("handed_off");
-    expect(store.saved).toHaveLength(1);
-  });
 });
 
 describe("helpers", () => {

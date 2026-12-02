@@ -157,6 +157,10 @@ export function OnboardingForm({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // The section on screen, so the help chat can explain its questions.
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const sectionText = () => (currentStep >= 1 && currentStep <= 7 ? (sectionRef.current?.innerText ?? "").slice(0, 4000) : "");
+
   const goToStep = (step: number) => {
     setCurrentStep(step);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -221,6 +225,7 @@ export function OnboardingForm({
         />
       )}
 
+      <div ref={sectionRef}>
       {currentStep === 1 && (
         <Section1Enterprise
           answers={answers}
@@ -285,6 +290,8 @@ export function OnboardingForm({
         />
       )}
 
+      </div>
+
       {currentStep === 8 && (
         <ReviewStep answers={answers} documents={documents} onGoTo={goToQuestion} onSubmit={handleSubmit} />
       )}
@@ -332,6 +339,7 @@ export function OnboardingForm({
           maxChars={helpMaxChars}
           missing={missingRequired(answers, documents)}
           onGoTo={goToQuestion}
+          section={sectionText}
         />
       )}
     </div>
