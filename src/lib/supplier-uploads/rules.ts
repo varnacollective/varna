@@ -91,8 +91,9 @@ function startsWith(bytes: Uint8Array, at: number, ...expected: number[]): boole
   return expected.every((b, i) => bytes[at + i] === b);
 }
 
+/** Byte values of an ASCII marker such as "ftyp". */
 function ascii(text: string): number[] {
-  return [...text].map((c) => c.charCodeAt(0));
+  return Array.from({ length: text.length }, (_, i) => text.charCodeAt(i));
 }
 
 /**
