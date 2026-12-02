@@ -182,7 +182,7 @@ export function maskAddress(email: string): string {
   const at = email.lastIndexOf("@");
   if (at < 1) return "your email address";
   const name = email.slice(0, at);
-  return `${name.slice(0, 1)}${"*".repeat(Math.max(3, name.length - 1))}${email.slice(at)}`;
+  return `${name.slice(0, 1)}****${email.slice(at)}`;
 }
 
 /** The code email. Plain and short; the code is the only variable part. */

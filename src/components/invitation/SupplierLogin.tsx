@@ -1,17 +1,24 @@
 "use client";
 
-import { useId, useState, type SyntheticEvent } from "react";
+import { useEffect, useId, useState, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Lock } from "lucide-react";
+import { Lock, MailCheck } from "lucide-react";
 
 interface Props {
   slug: string;
   enterpriseName: string;
+  /** The hotel that asked for the assessment, if any. */
+  hotelName: string | null;
   /** The invited address, masked (e.g. "s****@example.com"). */
   maskedEmail: string;
 }
 
 type Step = "start" | "code";
+
+/** Seconds before another code can be asked for (the server allows one a minute). */
+const RESEND_SECONDS = 60;
+
+const HEADING_STYLE = { fontFamily: "var(--font-serif)" } as const;
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string }> {
   try {
@@ -28,16 +35,53 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
   }
 }
 
+function Steps({ current }: { current: 1 | 2 }) {
+  const steps = ["Get a code by email", "Enter the code", "Fill in the assessment"];
+  return (
+    <ol className="grid grid-cols-3 gap-2 text-center" aria-label="How signing in works">
+      {steps.map((label, i) => {
+        const n = i + 1;
+        const done = n < current;
+        const active = n === current;
+        return (
+          <li key={label} className="flex flex-col items-center gap-1.5" aria-current={active ? "step" : undefined}>
+            <span
+              className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold ${
+                active
+                  ? "border-[#9A4A2E] bg-[#9A4A2E] text-white"
+                  : done
+                    ? "border-[#2D7D46] bg-[#2D7D46] text-white"
+                    : "border-[#D6CCBF] bg-white text-[#6B6259]"
+              }`}
+            >
+              {done ? "✓" : n}
+            </span>
+            <span className={`text-[13px] leading-tight ${active ? "font-semibold text-[#1E1A16]" : "text-[#6B6259]"}`}>
+              {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** Sign-in for suppliers: a code is emailed to the invited address. */
-export default function SupplierLogin({ slug, enterpriseName, maskedEmail }: Props) {
+export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedEmail }: Props) {
   const router = useRouter();
   const codeId = useId();
   const [step, setStep] = useState<Step>("start");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [wait, setWait] = useState(0);
   const base = `/api/invitation/${encodeURIComponent(slug)}/login`;
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
 
   async function sendCode() {
     setBusy(true);
@@ -50,7 +94,7 @@ export default function SupplierLogin({ slug, enterpriseName, maskedEmail }: Pro
     }
     setStep("code");
     setCode("");
-    setNotice(`We've emailed a 6-digit code to ${maskedEmail}.`);
+    setWait(RESEND_SECONDS);
   }
 
   async function verify(event: SyntheticEvent) {
@@ -66,47 +110,75 @@ export default function SupplierLogin({ slug, enterpriseName, maskedEmail }: Pro
     router.refresh();
   }
 
+  const codeReady = code.replace(/\s/g, "").length === 6;
+
   return (
-    <div className="py-8 sm:py-12 max-w-md mx-auto">
-      <div className="inv-card p-6 sm:p-8 space-y-6">
+    <div className="mx-auto flex max-w-md flex-col gap-5 py-2 sm:py-8">
+      <div className="space-y-2 text-center">
+        <p className="text-[15px] leading-relaxed text-[#6B6259]">
+          {hotelName ? (
+            <>
+              <strong className="text-[#1E1A16]">{hotelName}</strong> has asked{" "}
+              <strong className="text-[#1E1A16]">{enterpriseName}</strong> for a sustainability assessment.
+            </>
+          ) : (
+            <>
+              Varna Collective has asked <strong className="text-[#1E1A16]">{enterpriseName}</strong> for a sustainability
+              assessment.
+            </>
+          )}
+        </p>
+      </div>
+
+      <div className="inv-card space-y-6 p-5 sm:p-8">
         <div className="space-y-3 text-center">
-          <div className="w-12 h-12 rounded-full bg-[#FAF7F2] border border-[#E7DFD3] text-[#9A4A2E] flex items-center justify-center mx-auto">
-            <Lock className="w-6 h-6" aria-hidden="true" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#E7DFD3] bg-[#FAF7F2] text-[#9A4A2E]">
+            {step === "start" ? <Lock className="h-6 w-6" aria-hidden="true" /> : <MailCheck className="h-6 w-6" aria-hidden="true" />}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-serif text-[#1E1A16] font-normal">Sign in to your assessment</h1>
-          <p className="text-sm text-[#6B6259] leading-relaxed">
-            To keep <strong className="text-[#1E1A16]">{enterpriseName}</strong>&apos;s information safe, we&apos;ll email
-            a sign-in code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>.
+          <h1 className="text-[28px] font-normal leading-tight text-[#1E1A16]" style={HEADING_STYLE}>
+            {step === "start" ? "Sign in to your assessment" : "Check your email"}
+          </h1>
+          <p className="text-[15px] leading-relaxed text-[#4A433D]">
+            {step === "start" ? (
+              <>
+                We&apos;ll email a 6-digit code to <strong className="text-[#1E1A16]">{maskedEmail}</strong> to keep your
+                information safe.
+              </>
+            ) : (
+              <>
+                We sent a 6-digit code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>. It can take a minute
+                to arrive; check your spam folder too.
+              </>
+            )}
           </p>
         </div>
 
-        <div aria-live="polite" className="space-y-2">
-          {notice && step === "code" && <p className="text-sm text-[#2D7D46] text-center">{notice}</p>}
-          {error && (
-            <p role="alert" className="text-sm text-[#B42318] text-center">
-              {error}
-            </p>
-          )}
-        </div>
+        <Steps current={step === "start" ? 1 : 2} />
+
+        {error && (
+          <p role="alert" className="rounded-lg bg-[#FDECEA] px-3 py-2 text-center text-[15px] text-[#B42318]">
+            {error}
+          </p>
+        )}
 
         {step === "start" ? (
           <button
             type="button"
             onClick={() => void sendCode()}
             disabled={busy}
-            className="inv-btn-primary w-full py-3 text-sm font-medium disabled:opacity-60"
+            className="inv-btn-primary w-full py-3.5 text-base font-medium disabled:opacity-60"
           >
-            {busy ? "Sending…" : "Email me a code"}
+            {busy ? "Sending the code…" : "Email me a code"}
           </button>
         ) : (
           <form onSubmit={(e) => void verify(e)} className="space-y-4">
             <div className="space-y-2">
-              <label htmlFor={codeId} className="block text-sm font-medium text-[#1E1A16]">
-                6-digit code
+              <label htmlFor={codeId} className="block text-[15px] font-medium text-[#1E1A16]">
+                Enter the 6-digit code
               </label>
               <input
                 id={codeId}
-                className="inv-input w-full text-center text-xl tracking-[0.4em]"
+                className="inv-input w-full py-3 text-center text-2xl tracking-[0.4em]"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="[0-9 ]*"
@@ -119,24 +191,24 @@ export default function SupplierLogin({ slug, enterpriseName, maskedEmail }: Pro
             </div>
             <button
               type="submit"
-              disabled={busy || code.replace(/\s/g, "").length !== 6}
-              className="inv-btn-primary w-full py-3 text-sm font-medium disabled:opacity-60"
+              disabled={busy || !codeReady}
+              className="inv-btn-primary w-full py-3.5 text-base font-medium disabled:opacity-60"
             >
               {busy ? "Checking…" : "Sign in"}
             </button>
             <button
               type="button"
               onClick={() => void sendCode()}
-              disabled={busy}
-              className="inv-btn-ghost w-full py-2 text-sm disabled:opacity-60"
+              disabled={busy || wait > 0}
+              className="inv-btn-ghost w-full py-2.5 text-[15px] disabled:opacity-60"
             >
-              Send a new code
+              {wait > 0 ? `Send a new code in ${String(wait)}s` : "Send a new code"}
             </button>
           </form>
         )}
 
-        <p className="text-xs text-[#6B6259] text-center leading-relaxed">
-          The code works for 10 minutes. You&apos;ll stay signed in on this device.
+        <p className="text-center text-[14px] leading-relaxed text-[#6B6259]">
+          The code works for 10 minutes. After signing in, you stay signed in on this device.
         </p>
       </div>
     </div>
