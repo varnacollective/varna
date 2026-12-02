@@ -12,7 +12,7 @@ import { Section6Craft } from "./Section6Craft";
 import { Section7Sustainability } from "./Section7Sustainability";
 import { ReviewStep } from "./ReviewStep";
 import { ThankYouStep } from "./ThankYouStep";
-import { ArrowLeft, ArrowRight, Check, Save } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 
 interface OnboardingFormProps {
   invitation: PartnerInvitation;
@@ -186,7 +186,13 @@ export function OnboardingForm({
                 </span>
               )}
               {saveStatus === "error" && (
-                <span className="text-[11px] text-[#C0392B]">Error saving draft</span>
+                <button
+                  type="button"
+                  onClick={() => void triggerSave(answers)}
+                  className="text-[12px] text-[#C0392B] underline underline-offset-2"
+                >
+                  Couldn&apos;t save. Try again
+                </button>
               )}
             </div>
           </div>
@@ -305,25 +311,14 @@ export function OnboardingForm({
             <span>Back</span>
           </button>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => triggerSave(answers)}
-              className="inv-btn-ghost text-xs text-[#6B6259]"
-            >
-              <Save className="w-3.5 h-3.5 mr-1" />
-              <span>Save Draft</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={goToNextStep}
-              className="inv-btn-primary text-xs sm:text-sm py-2.5 px-6 shadow-sm group"
-            >
-              <span>{currentStep === 7 ? "Continue to Review" : "Next Section"}</span>
-              <ArrowRight className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={goToNextStep}
+            className="inv-btn-primary text-xs sm:text-sm py-2.5 px-6 shadow-sm group"
+          >
+            <span>{currentStep === 7 ? "Continue to Review" : "Next Section"}</span>
+            <ArrowRight className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" />
+          </button>
         </div>
       )}
 
