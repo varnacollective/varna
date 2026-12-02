@@ -91,13 +91,14 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
   );
 
   return (
-    <div className="mx-auto max-w-sm">
-      <div className="inv-card space-y-5 p-6 sm:p-7">
+    // Fills the space between header and footer, with the card in the middle.
+    <div className="flex flex-1 items-center justify-center">
+      <div className="w-full max-w-[420px] space-y-5 rounded-2xl border border-[#E7DFD3] bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FAF7F2] text-[#9A4A2E]">
             {step === "start" ? <Lock className="h-5 w-5" aria-hidden="true" /> : <MailCheck className="h-5 w-5" aria-hidden="true" />}
           </span>
-          <h1 className="text-[22px] font-semibold leading-tight text-[#1E1A16]">
+          <h1 className="text-[22px] font-semibold normal-case leading-tight tracking-normal text-[#1E1A16]">
             {step === "start" ? "Sign in" : "Enter your code"}
           </h1>
         </div>
