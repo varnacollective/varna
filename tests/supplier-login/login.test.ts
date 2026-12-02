@@ -29,6 +29,13 @@ class FakeStore implements SupplierLoginStore {
     const mine = this.codes.filter((c) => c.invitationId === invitationId);
     return Promise.resolve(mine.at(-1) ?? null);
   }
+  countTriesSince(invitationId: string, since: Date): Promise<number> {
+    return Promise.resolve(
+      this.codes
+        .filter((c) => c.invitationId === invitationId && c.createdAt >= since)
+        .reduce((sum, c) => sum + c.tries, 0),
+    );
+  }
   insertCode(code: { invitationId: string; codeHash: string; salt: string; expiresAt: Date }): Promise<void> {
     this.codes.push({ ...code, id: `c${String(this.codes.length)}`, createdAt: this.clock(), usedAt: null, tries: 0 });
     return Promise.resolve();
@@ -148,6 +155,25 @@ describe("checkCode", () => {
     expect(await checkCode(store, invitation, code, later(MIN))).toEqual({ ok: false, reason: "too_many_tries" });
   });
 
+  it("locks the invitation for a day after 15 wrong tries over several codes", async () => {
+    const { store, invitation, setNow } = setup();
+    let t = 0;
+    for (let round = 0; round < 3; round++) {
+      setNow(later(t));
+      const code = await newCode(store, invitation, later(t));
+      const wrong = code === "000000" ? "111111" : "000000";
+      for (let i = 0; i < DEFAULT_LIMITS.triesPerCode; i++) await checkCode(store, invitation, wrong, later(t));
+      t += 2 * MIN;
+    }
+    setNow(later(t));
+    expect(await requestCode(store, invitation, later(t))).toMatchObject({ ok: false, reason: "too_many" });
+    expect(await checkCode(store, invitation, "123456", later(t))).toEqual({ ok: false, reason: "too_many_tries" });
+
+    const nextDay = later(25 * 60 * MIN);
+    setNow(nextDay);
+    expect((await requestCode(store, invitation, nextDay)).ok).toBe(true);
+  });
+
   it("counts junk input as a try", async () => {
     const { store, invitation } = setup();
     await newCode(store, invitation);
@@ -218,5 +244,6 @@ describe("maskAddress and codeEmail", () => {
     expect(email.subject).toContain("042517");
     expect(email.text).toContain("10 minutes");
     expect(email.html).toContain("042517");
+    expect(email.text).toContain("Never share this code");
   });
 });

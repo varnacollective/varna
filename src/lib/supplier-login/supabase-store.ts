@@ -47,6 +47,17 @@ export class SupabaseLoginStore implements SupplierLoginStore {
     };
   }
 
+  async countTriesSince(invitationId: string, since: Date): Promise<number> {
+    const { data, error } = await this.db
+      .from("supplier_login_codes")
+      .select("tries")
+      .eq("invitation_id", invitationId)
+      .gte("created_at", since.toISOString())
+      .overrideTypes<{ tries: number }[], { merge: false }>();
+    if (error) throw new Error(`Counting login tries failed: ${error.message}`);
+    return data.reduce((sum, row) => sum + row.tries, 0);
+  }
+
   async insertCode(code: { invitationId: string; codeHash: string; salt: string; expiresAt: Date }): Promise<void> {
     const { error } = await this.db.from("supplier_login_codes").insert({
       invitation_id: code.invitationId,

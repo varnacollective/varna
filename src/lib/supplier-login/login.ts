@@ -18,6 +18,8 @@ export interface LoginLimits {
   resendSeconds: number;
   codesPerHour: number;
   codesPerDay: number;
+  /** Wrong tries allowed per invitation in 24 hours, over all codes. */
+  triesPerDay: number;
   /** Session length; never past the invitation's expiry. */
   sessionDays: number;
 }
@@ -28,6 +30,7 @@ export const DEFAULT_LIMITS: LoginLimits = {
   resendSeconds: 60,
   codesPerHour: 5,
   codesPerDay: 10,
+  triesPerDay: 15,
   sessionDays: 30,
 };
 
@@ -50,6 +53,8 @@ export interface StoredCode {
 export interface SupplierLoginStore {
   countCodesSince(invitationId: string, since: Date): Promise<number>;
   latestCode(invitationId: string): Promise<StoredCode | null>;
+  /** Tries made on this invitation's codes created since `since`. */
+  countTriesSince(invitationId: string, since: Date): Promise<number>;
   insertCode(code: { invitationId: string; codeHash: string; salt: string; expiresAt: Date }): Promise<void>;
   /**
    * Counts one try on the code, atomically. False when the code has no tries
@@ -101,6 +106,11 @@ export async function requestCode(
 ): Promise<CodeRequest> {
   if (!invitationOpen(invitation, now)) return { ok: false, reason: "expired" };
 
+  const dayAgo = new Date(now.getTime() - 24 * HOUR);
+  if ((await store.countTriesSince(invitation.id, dayAgo)) >= limits.triesPerDay) {
+    return { ok: false, reason: "too_many", retryAt: new Date(now.getTime() + 24 * HOUR) };
+  }
+
   const latest = await store.latestCode(invitation.id);
   if (latest) {
     const nextAllowed = new Date(latest.createdAt.getTime() + limits.resendSeconds * 1000);
@@ -134,6 +144,11 @@ export async function checkCode(
   const code = await store.latestCode(invitation.id);
   if (!code || code.usedAt) return { ok: false, reason: "no_code" };
   if (code.expiresAt <= now) return { ok: false, reason: "code_expired" };
+
+  const dayAgo = new Date(now.getTime() - 24 * HOUR);
+  if ((await store.countTriesSince(invitation.id, dayAgo)) >= limits.triesPerDay) {
+    return { ok: false, reason: "too_many_tries" };
+  }
 
   // The try is counted before comparing, so parallel guesses can't skip the limit.
   if (!(await store.useTry(code.id, limits.triesPerCode, now))) return { ok: false, reason: "too_many_tries" };
@@ -176,12 +191,14 @@ export function codeEmail(code: string, minutes: number): { subject: string; tex
   const text = [
     `Your sign-in code is ${code}.`,
     `Enter it on the assessment page to continue. It works for ${String(minutes)} minutes.`,
+    "Never share this code with anyone. Varna will never ask you for it.",
     "If you didn't ask for this code, you can ignore this email.",
     "Varna Collective",
   ].join("\n\n");
   const html = `<p>Your sign-in code is:</p>
 <p style="font-size:28px;font-weight:600;letter-spacing:6px;margin:16px 0">${code}</p>
 <p>Enter it on the assessment page to continue. It works for ${String(minutes)} minutes.</p>
+<p><strong>Never share this code with anyone.</strong> Varna will never ask you for it.</p>
 <p>If you didn't ask for this code, you can ignore this email.</p>
 <p>Varna Collective</p>`;
   return { subject, text, html };
