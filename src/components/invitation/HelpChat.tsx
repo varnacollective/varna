@@ -13,6 +13,8 @@ interface Message {
   waiting: boolean;
   kind: ReplyKind;
   createdAt: string;
+  /** When the Varna team replied; the reply then shows at that point in the chat. */
+  repliedAt: string | null;
 }
 
 interface Props {
@@ -44,7 +46,8 @@ function isMessage(value: unknown): value is Message {
     typeof v.answer === "string" &&
     typeof v.waiting === "boolean" &&
     typeof v.kind === "string" &&
-    KINDS.includes(v.kind)
+    KINDS.includes(v.kind) &&
+    (v.repliedAt === null || typeof v.repliedAt === "string")
   );
 }
 
@@ -156,8 +159,9 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
   useLockScroll(open);
   const { keyboard, pin } = useKeyboard(open);
 
+  // Loaded each time the chat opens, so a reply from the team shows up.
   useEffect(() => {
-    if (!open || messages !== null) return;
+    if (!open) return;
     const controller = new AbortController();
     void (async () => {
       try {
@@ -168,7 +172,9 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
           setMessages([]);
           return;
         }
-        setMessages(data.messages.filter(isMessage));
+        const loaded = data.messages.filter(isMessage);
+        // Keep "what's left" lists shown here; they aren't saved.
+        setMessages((prev) => [...loaded, ...(prev ?? []).filter((m) => m.id.startsWith("local-"))]);
       } catch {
         if (controller.signal.aborted) return;
         setError("No connection. Please check your internet.");
@@ -178,7 +184,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
     return () => {
       controller.abort();
     };
-  }, [open, messages, url]);
+  }, [open, url]);
 
   useEffect(() => {
     if (open && !isTouch()) inputRef.current?.focus();
@@ -240,6 +246,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
       waiting: false,
       kind: "missing",
       createdAt: new Date().toISOString(),
+      repliedAt: null,
     };
     setMessages((prev) => [...(prev ?? []), message]);
   }
@@ -255,6 +262,15 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
       void ask(draft);
     }
   }
+
+  // Each question where it was asked; a team reply where it arrived.
+  const timeline = (messages ?? [])
+    .flatMap((m) => {
+      const items = [{ m, team: false, at: m.createdAt }];
+      if (m.kind === "handoff" && m.repliedAt) items.push({ m, team: true, at: m.repliedAt });
+      return items;
+    })
+    .sort((a, b) => a.at.localeCompare(b.at));
 
   const lastMissingId = messages?.findLast((m) => m.kind === "missing")?.id;
   const empty = messages !== null && messages.length === 0 && !pending;
@@ -330,7 +346,39 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
     setSettling(null);
   }
 
+  /** Jumps to a question higher up in the chat and briefly highlights it. */
+  function showQuestion(id: string) {
+    const el = document.getElementById(`help-q-${id}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 900, iterations: 2 });
+  }
+
+  /** The team's reply, at the time it came, quoting the question it answers. */
+  function teamReply(m: Message) {
+    return (
+      <BotBubble>
+        <button
+          type="button"
+          onClick={() => showQuestion(m.id)}
+          className="block w-full truncate rounded-md border-l-4 border-[var(--inv-accent)] bg-[var(--inv-canvas)] px-2.5 py-1.5 text-left text-[13px] text-[var(--inv-muted)]"
+          aria-label={`Your question: ${m.question}. Show it in the chat`}
+        >
+          <span className="font-semibold text-[var(--inv-accent)]">You:</span> {m.question}
+        </button>
+        <p className="whitespace-pre-wrap">{m.answer}</p>
+        <p className="text-[12px] font-medium text-[var(--inv-caption)]">Varna team</p>
+      </BotBubble>
+    );
+  }
+
   function reply(m: Message) {
+    if (m.kind === "handoff") {
+      return (
+        <BotBubble muted>
+          {m.repliedAt ? "Sent to the Varna team · they replied below" : "Sent. The Varna team will reply here and by email."}
+        </BotBubble>
+      );
+    }
     if (m.kind === "missing") {
       if (formHelp && m.id === lastMissingId) return missingList();
       return <BotBubble muted>The Review page lists what&apos;s still required.</BotBubble>;
@@ -434,12 +482,16 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
           </div>
         )}
 
-        {messages?.map((m) => (
-          <div key={m.id} className="space-y-2">
-            <UserBubble>{m.question}</UserBubble>
-            {reply(m)}
-          </div>
-        ))}
+        {timeline.map((item) =>
+          item.team ? (
+            <div key={`reply-${item.m.id}`}>{teamReply(item.m)}</div>
+          ) : (
+            <div key={item.m.id} id={`help-q-${item.m.id}`} className="space-y-2">
+              <UserBubble>{item.m.question}</UserBubble>
+              {reply(item.m)}
+            </div>
+          ),
+        )}
 
         {pending && (
           <div className="space-y-2">

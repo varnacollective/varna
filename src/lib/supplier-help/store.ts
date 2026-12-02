@@ -47,8 +47,9 @@ const QuestionRow = z.object({
   status: z.enum(["answered", "open"]),
   reply_kind: z.enum(REPLY_KINDS),
   created_at: z.string(),
+  replied_at: z.string().nullable(),
 });
-const QUESTION_COLUMNS = "id, question, answer, status, reply_kind, created_at";
+const QUESTION_COLUMNS = "id, question, answer, status, reply_kind, created_at, replied_at";
 
 export function toSaved(row: z.infer<typeof QuestionRow>): SavedQuestion {
   return {
@@ -58,6 +59,7 @@ export function toSaved(row: z.infer<typeof QuestionRow>): SavedQuestion {
     status: row.status,
     replyKind: row.reply_kind,
     createdAt: new Date(row.created_at),
+    repliedAt: row.replied_at ? new Date(row.replied_at) : null,
   };
 }
 

@@ -80,6 +80,7 @@ class FakeStore implements HelpStore {
       status: q.status,
       replyKind: q.replyKind,
       createdAt: NOW,
+      repliedAt: null,
     });
   }
   settleOffer(invitationId: string, questionId: string, choice: "send" | "decline") {
@@ -87,7 +88,7 @@ class FakeStore implements HelpStore {
     if (!q || q.invitationId !== invitationId || q.replyKind !== "offer") return Promise.resolve(null);
     if (choice === "send") Object.assign(q, { status: "open", replyKind: "handoff", answer: null });
     else q.replyKind = "declined";
-    const question: SavedQuestion = { id: questionId, question: q.question, answer: q.answer, status: q.status, replyKind: q.replyKind, createdAt: NOW };
+    const question: SavedQuestion = { id: questionId, question: q.question, answer: q.answer, status: q.status, replyKind: q.replyKind, createdAt: NOW, repliedAt: null };
     return Promise.resolve({ question, reason: q.openReason ?? "not_in_faq" });
   }
 }
@@ -221,12 +222,12 @@ describe("askQuestion", () => {
   it("sends an offered question to the team only when the supplier says yes", async () => {
     const { deps, store, notifier } = setup([handoff("needs_person")]);
     await askQuestion(deps, ASKER, "Can I have more time?", NOW);
-    const sent = await settleOffer(deps, ASKER, "q1", "send", NOW);
+    const sent = await settleOffer(deps, ASKER, "q1", "send");
     expect(sent?.status).toBe("open");
     expect(sent?.replyKind).toBe("handoff");
     expect(notifier.sent).toEqual([{ to: ["team@example.com"], reason: "needs_person" }]);
     // A second tap changes nothing.
-    expect(await settleOffer(deps, ASKER, "q1", "send", NOW)).toBeNull();
+    expect(await settleOffer(deps, ASKER, "q1", "send")).toBeNull();
     expect(notifier.sent).toHaveLength(1);
     expect(store.saved[0]?.status).toBe("open");
   });
@@ -234,23 +235,14 @@ describe("askQuestion", () => {
   it("'no thanks' closes the offer and emails nobody", async () => {
     const { deps, notifier } = setup([handoff("not_covered")]);
     await askQuestion(deps, ASKER, "When is the deadline?", NOW);
-    expect((await settleOffer(deps, ASKER, "q1", "decline", NOW))?.replyKind).toBe("declined");
+    expect((await settleOffer(deps, ASKER, "q1", "decline"))?.replyKind).toBe("declined");
     expect(notifier.sent).toHaveLength(0);
   });
 
   it("only the supplier who asked can send their question", async () => {
     const { deps } = setup([handoff("not_covered")]);
     await askQuestion(deps, ASKER, "When is the deadline?", NOW);
-    expect(await settleOffer(deps, { ...ASKER, invitationId: "inv-2" }, "q1", "send", NOW)).toBeNull();
-  });
-
-  it("past the daily limit, sending still saves the question but doesn't email the team", async () => {
-    const store = new FakeStore(READY, { ...NO_USAGE, supplierToday: 21 });
-    const { deps, notifier } = setup([], store);
-    await askQuestion(deps, ASKER, "Which documents?", NOW);
-    expect(store.saved[0]?.answer).toBe(MANUAL_OFFER_MESSAGE);
-    expect((await settleOffer(deps, ASKER, "q1", "send", NOW))?.status).toBe("open");
-    expect(notifier.sent).toHaveLength(0);
+    expect(await settleOffer(deps, { ...ASKER, invitationId: "inv-2" }, "q1", "send")).toBeNull();
   });
 
   it("retries once when the answer invents a fact, then offers to send it", async () => {
@@ -291,7 +283,6 @@ describe("askQuestion", () => {
       { store: new FakeStore({ ...READY, inputUsdPerMillion: null }), reason: "ai_off", ai: true },
       { store: new FakeStore(READY, { ...NO_USAGE, hotelMonthUsd: 5 }), reason: "budget", ai: true },
       { store: new FakeStore(READY, { ...NO_USAGE, overallMonthUsd: 20 }), reason: "budget", ai: true },
-      { store: new FakeStore(READY, { ...NO_USAGE, supplierTotal: 100 }), reason: "supplier_limit", ai: true },
       { store: new FakeStore(), reason: "ai_off", ai: false },
     ];
     for (const c of cases) {
@@ -305,24 +296,35 @@ describe("askQuestion", () => {
     }
   });
 
+  it("past a supplier's limits, new questions are refused and nothing is saved", async () => {
+    for (const usage of [{ ...NO_USAGE, supplierToday: 20 }, { ...NO_USAGE, supplierTotal: 100 }]) {
+      const store = new FakeStore(READY, usage);
+      const { deps, provider } = setup([], store);
+      const outcome = await askQuestion(deps, ASKER, "Which documents?", NOW);
+      expect(outcome.kind).toBe("refused");
+      expect(store.saved).toHaveLength(0);
+      expect(provider.requests).toHaveLength(0);
+    }
+  });
+
+  it("emails the team for every question a supplier sends", async () => {
+    const { deps, notifier } = setup([handoff("not_covered"), handoff("not_covered"), handoff("not_covered"), handoff("not_covered")]);
+    for (const [i, q] of ["Deadline?", "Who sees it?", "Is it free?", "Can I call you?"].entries()) {
+      await askQuestion(deps, ASKER, q, NOW);
+      await settleOffer(deps, ASKER, `q${String(i + 1)}`, "send");
+    }
+    expect(notifier.sent).toHaveLength(4);
+  });
+
   it("still sends the question when emailing the team fails", async () => {
     const store = new FakeStore();
     const notifier: TeamNotifier = { questionWaiting: () => Promise.reject(new Error("smtp down")) };
     await askQuestion({ store, notifier, executor: null }, ASKER, "Hi", NOW);
-    expect((await settleOffer({ store, notifier }, ASKER, "q1", "send", NOW))?.status).toBe("open");
+    expect((await settleOffer({ store, notifier }, ASKER, "q1", "send"))?.status).toBe("open");
   });
 
   it("a hotel's own budget can be higher than the default", () => {
     expect(aiBlocked(READY, { ...NO_USAGE, hotelMonthUsd: 6, hotelBudgetUsd: 10 })).toBeNull();
-  });
-
-  it("over the limits, a saved answer is still free to reuse", async () => {
-    const store = new FakeStore();
-    const { deps, provider } = setup([answered("Please upload your GST certificate.", ["F1"])], store);
-    await askQuestion(deps, ASKER, "Which documents?", NOW);
-    store.usageValue = { ...NO_USAGE, supplierToday: 20 };
-    expect((await askQuestion(deps, ASKER, "Which documents?", NOW)).kind).toBe("answered");
-    expect(provider.requests).toHaveLength(1);
   });
 
   it("refuses empty and overlong questions", async () => {

@@ -34,6 +34,7 @@ function view(q: SavedQuestion) {
     waiting: q.status === "open",
     kind: q.replyKind,
     createdAt: q.createdAt.toISOString(),
+    repliedAt: q.repliedAt?.toISOString() ?? null,
   };
 }
 
@@ -93,7 +94,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ sl
       { invitationId: invitation.id, clientId: invitation.clientId, enterpriseName: invitation.enterpriseName },
       body.data.id,
       body.data.choice,
-      new Date(),
     );
     if (!question) return NextResponse.json({ error: "This question was already answered." }, { status: 409 });
     return NextResponse.json({ message: view(question) });

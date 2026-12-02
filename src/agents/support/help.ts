@@ -1,7 +1,9 @@
 /**
  * The supplier help chat: one question in, one reply out.
  *
- *   refused   empty or too long. Nothing is saved; the supplier is told why.
+ *   refused   empty, too long, or the supplier is over their question limits
+ *             (per day or in total). Nothing is saved; they're told why. The
+ *             limits also cap how many emails one supplier can send the team.
  *   answered  saved with one of these reply kinds:
  *     answer     from the facts, by the AI or from a saved answer to the
  *                same question (no new AI call)
@@ -10,10 +12,10 @@
  *     off_topic  fixed text; the page offers a way back to the form
  *     offer      the chat can't answer, and asks whether to send the question
  *                to the team. Nothing reaches the team until the supplier
- *                says yes (sendToTeam); then it's open and the team is
- *                emailed. "No thanks" marks it declined.
- *   The AI isn't asked when it's off, a budget is used up or the supplier is
- *   over their own limits; they get the offer straight away.
+ *                says yes (settleOffer); then it's open and the team is
+ *                emailed, every time. "No thanks" marks it declined.
+ *   The AI isn't asked when it's off or a budget is used up; they get the
+ *   offer straight away.
  *
  * Every AI call's tokens and cost are saved with the question.
  */
@@ -120,6 +122,8 @@ export interface SavedQuestion {
   status: QuestionStatus;
   replyKind: ReplyKind;
   createdAt: Date;
+  /** When the team replied, if it has. */
+  repliedAt: Date | null;
 }
 
 export interface HelpStore {
@@ -218,7 +222,15 @@ export async function askQuestion(
   }
 
   const usage = await deps.store.usage(asker, now);
-  const overLimit = usage.supplierToday >= settings.supplierDailyQuestions || usage.supplierTotal >= settings.supplierTotalQuestions;
+  if (usage.supplierTotal >= settings.supplierTotalQuestions) {
+    return { kind: "refused", message: "You've reached the question limit for this assessment." };
+  }
+  if (usage.supplierToday >= settings.supplierDailyQuestions) {
+    return {
+      kind: "refused",
+      message: `You've asked ${String(settings.supplierDailyQuestions)} questions today, the most for one day. Please ask again tomorrow.`,
+    };
+  }
 
   const entries = await deps.store.faq();
   const hash = questionHash(question);
@@ -247,7 +259,6 @@ export async function askQuestion(
     return save({ answer: saved.answer, source: "cache", faqIds: saved.faqIds, openReason: null, replyKind: saved.replyKind, ai: null });
   }
 
-  if (overLimit) return offer("supplier_limit", null, true);
   const blocked = deps.executor ? aiBlocked(settings, usage) : "ai_off";
   if (blocked || !deps.executor) return offer(blocked ?? "ai_off", null, true);
 
@@ -278,22 +289,18 @@ export async function askQuestion(
 
 /**
  * The supplier said yes or no to sending a question to the team. On yes the
- * team is emailed, except when the supplier is past their daily limit and
- * has already sent one today (so the button can't be used to spam the team).
+ * team is emailed (the question limits cap how many one supplier can send).
  */
 export async function settleOffer(
   deps: Pick<HelpDeps, "store" | "notifier">,
   asker: Asker,
   questionId: string,
   choice: "send" | "decline",
-  now: Date,
 ): Promise<SavedQuestion | null> {
   const settled = await deps.store.settleOffer(asker.invitationId, questionId, choice);
   if (!settled || choice === "decline") return settled?.question ?? null;
   const settings = await deps.store.settings();
-  const usage = await deps.store.usage(asker, now);
-  const spamming = usage.supplierToday > settings.supplierDailyQuestions;
-  if (settings.notifyEmails.length > 0 && !spamming) {
+  if (settings.notifyEmails.length > 0) {
     await deps.notifier
       .questionWaiting(settings.notifyEmails, asker, settled.question, settled.reason)
       .catch(() => undefined);
