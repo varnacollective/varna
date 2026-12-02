@@ -8,6 +8,9 @@ import Link from "next/link";
 import SupplierLogin from "@/components/invitation/SupplierLogin";
 import { maskAddress } from "@/lib/supplier-login/login";
 import { isSignedIn } from "@/lib/supplier-login/server";
+import HelpChat from "@/components/invitation/HelpChat";
+import { DEFAULT_SETTINGS } from "@/agents/support/help";
+import { helpStore } from "@/lib/supplier-help/config";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -136,6 +139,13 @@ export default async function InvitationPage({ params }: PageProps) {
     );
   }
 
+  // The help chat, for signed-in suppliers only.
+  const helpMaxChars = await helpStore()
+    .settings()
+    .then((s) => s.maxQuestionChars)
+    .catch(() => DEFAULT_SETTINGS.maxQuestionChars);
+  const help = <HelpChat slug={slug} maxChars={helpMaxChars} />;
+
   // 4. Fetch uploaded documents
   const { data: documents } = await admin
     .from("partner_documents")
@@ -157,11 +167,14 @@ export default async function InvitationPage({ params }: PageProps) {
       .maybeSingle();
 
     return (
-      <StatusPage
-        invitation={invitation}
-        latestResponse={latestResponse}
-        documents={documents || []}
-      />
+      <>
+        <StatusPage
+          invitation={invitation}
+          latestResponse={latestResponse}
+          documents={documents || []}
+        />
+        {help}
+      </>
     );
   }
 
@@ -183,11 +196,14 @@ export default async function InvitationPage({ params }: PageProps) {
     .maybeSingle();
 
   return (
-    <OnboardingForm
-      invitation={invitation}
-      initialData={draft?.answers || {}}
-      initialDocs={documents || []}
-    />
+    <>
+      <OnboardingForm
+        invitation={invitation}
+        initialData={draft?.answers || {}}
+        initialDocs={documents || []}
+      />
+      {help}
+    </>
   );
 }
 

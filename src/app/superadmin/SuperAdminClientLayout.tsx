@@ -10,6 +10,7 @@ import {
   Users,
   Package,
   Mail,
+  MessageCircleQuestion,
   GitBranch,
   Flag,
   FileCheck,
@@ -54,6 +55,7 @@ const NAV_GROUPS: NavGroup[] = [
       { name: "Clients", href: "/superadmin/partners/clients", icon: Users },
       { name: "Suppliers", href: "/superadmin/partners/suppliers", icon: Package },
       { name: "Invitations", href: "/superadmin/partners/invitations", icon: Mail },
+      { name: "Supplier help", href: "/superadmin/partners/help", icon: MessageCircleQuestion },
     ],
   },
   {
