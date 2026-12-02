@@ -58,18 +58,30 @@ function useLockScroll(locked: boolean) {
   }, [locked]);
 }
 
+/** iPhones and iPads (iPads report themselves as Macs with touch). */
+function isApple(): boolean {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+}
+
 /**
- * On phones, the space the keyboard leaves. The page doesn't shrink when the
- * keyboard opens (only the visible area does), so the chat sizes itself to
- * the visible area; otherwise a gap shows above the keyboard.
+ * The phone keyboard. On Android the page itself shrinks when it opens (see
+ * the supplier layout's viewport), so the chat fits with CSS alone. iPhones
+ * don't shrink the page, so there the chat is pinned to the visible area
+ * each time it changes. Also reports whether the keyboard is open.
  */
-function useVisibleArea(active: boolean): { height: number; top: number; keyboard: boolean } | null {
-  const [area, setArea] = useState<{ height: number; top: number; keyboard: boolean } | null>(null);
+function useKeyboard(active: boolean): { keyboard: boolean; pin: { top: number; bottom: number } | null } {
+  const [state, setState] = useState<{ keyboard: boolean; pin: { top: number; bottom: number } | null }>({
+    keyboard: false,
+    pin: null,
+  });
   useEffect(() => {
     const vv = window.visualViewport;
     if (!active || !vv || !window.matchMedia("(max-width: 639px)").matches) return;
+    const apple = isApple();
     const update = () => {
-      setArea({ height: vv.height, top: vv.offsetTop, keyboard: window.innerHeight - vv.height > 120 });
+      const keyboard = window.screen.height - vv.height > 250;
+      const pin = apple ? { top: vv.offsetTop, bottom: Math.max(0, window.innerHeight - vv.height - vv.offsetTop) } : null;
+      setState({ keyboard, pin });
     };
     const first = window.requestAnimationFrame(update);
     vv.addEventListener("resize", update);
@@ -78,10 +90,10 @@ function useVisibleArea(active: boolean): { height: number; top: number; keyboar
       window.cancelAnimationFrame(first);
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
-      setArea(null);
+      setState({ keyboard: false, pin: null });
     };
   }, [active]);
-  return active ? area : null;
+  return active ? state : { keyboard: false, pin: null };
 }
 
 function UserBubble({ children }: { children: ReactNode }) {
@@ -135,8 +147,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
   const formHelp = missing !== undefined && onGoTo !== undefined;
 
   useLockScroll(open);
-  const area = useVisibleArea(open);
-  const keyboard = area?.keyboard ?? false;
+  const { keyboard, pin } = useKeyboard(open);
 
   useEffect(() => {
     if (!open || messages !== null) return;
@@ -326,8 +337,8 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
       }}
-      style={area ? { top: area.top, height: area.height, bottom: "auto" } : undefined}
-      className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[var(--inv-canvas)] sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,calc(100dvh-6rem))] sm:w-[400px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[var(--inv-border)] sm:shadow-2xl"
+      style={pin ?? undefined}
+      className="fixed inset-0 z-50 flex flex-col bg-[var(--inv-canvas)] sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,calc(100dvh-6rem))] sm:w-[400px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[var(--inv-border)] sm:shadow-2xl"
     >
       <header className="flex items-center gap-3 border-b border-[var(--inv-border)] bg-white px-4 py-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--inv-accent-tint)] text-[var(--inv-accent)]">
