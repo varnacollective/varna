@@ -13,6 +13,7 @@ import { Section7Sustainability } from "./Section7Sustainability";
 import { ReviewStep } from "./ReviewStep";
 import { ThankYouStep } from "./ThankYouStep";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import SectionNav from "./SectionNav";
 
 interface OnboardingFormProps {
   invitation: PartnerInvitation;
@@ -147,42 +148,23 @@ export function OnboardingForm({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Calculate progress %
-  const totalVisibleSections = isCraft ? 7 : 6;
-  let currentVisibleSection = currentStep;
-  if (!isCraft && currentStep >= 7) {
-    currentVisibleSection = currentStep - 1;
-  }
-  const progressPercent =
-    currentStep === 0
-      ? 0
-      : currentStep === 8
-      ? 95
-      : currentStep === 9
-      ? 100
-      : Math.round((currentVisibleSection / totalVisibleSections) * 100);
+  const goToStep = (step: number) => {
+    setCurrentStep(step);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div className="space-y-6">
-      {/* Sticky Top Stepper Bar for Steps 1 through 8 */}
+      {/* Section bar: jump to any section; saving status on the right. */}
       {currentStep >= 1 && currentStep <= 8 && (
-        <div className="sticky top-16 z-20 bg-[#FAF7F2]/95 backdrop-blur-sm pt-2 pb-4 border-b border-[#E7DFD3] space-y-2">
-          <div className="flex items-center justify-between text-xs text-[#6B6259]">
-            <span className="font-semibold text-[#1E1A16]">
-              {currentStep <= 7 ? `Section ${currentStep} of 7` : "Review & Submit"} ·{" "}
-              {progressPercent}% complete
-            </span>
-
-            <div className="flex items-center gap-2">
-              {saveStatus === "saving" && (
-                <span className="text-[11px] text-[#9A8E84] flex items-center gap-1">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#9A4A2E] animate-ping" />
-                  Saving...
-                </span>
-              )}
+        <div className="sticky top-14 z-20 -mx-4 border-b border-[#E7DFD3] bg-[#FAF7F2]/95 px-4 py-3 backdrop-blur-sm sm:mx-0 sm:px-0">
+          <div className="flex items-start justify-between gap-3">
+            <SectionNav current={currentStep} showCraft={isCraft} onJump={goToStep} />
+            <div className="flex shrink-0 items-center pt-2" aria-live="polite">
+              {saveStatus === "saving" && <span className="text-[12px] text-[#6B6259]">Saving…</span>}
               {saveStatus === "saved" && (
                 <span className="inv-saved-badge">
-                  <Check className="w-3 h-3" /> Saved ✓
+                  <Check className="w-3 h-3" aria-hidden="true" /> Saved
                 </span>
               )}
               {saveStatus === "error" && (
@@ -195,13 +177,6 @@ export function OnboardingForm({
                 </button>
               )}
             </div>
-          </div>
-
-          <div className="inv-progress-track">
-            <div
-              className="inv-progress-fill"
-              style={{ width: `${progressPercent}%` }}
-            />
           </div>
         </div>
       )}
@@ -287,10 +262,7 @@ export function OnboardingForm({
           invitation={invitation}
           answers={answers}
           documents={documents}
-          onGoToStep={(s) => {
-            setCurrentStep(s);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
+          onGoToStep={goToStep}
           onSubmit={handleSubmit}
         />
       )}

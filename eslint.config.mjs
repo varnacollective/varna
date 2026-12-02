@@ -41,6 +41,7 @@ const eslintConfig = defineConfig([
       "src/app/api/invitation/[[]slug]/login/**/*.ts",
       "src/components/invitation/SupplierLogin.tsx",
       "src/components/invitation/SignOutButton.tsx",
+      "src/components/invitation/SectionNav.tsx",
       "tests/supplier-login/**/*.ts",
     ],
     extends: [tseslint.configs.strictTypeChecked],
