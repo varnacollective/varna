@@ -1,0 +1,188 @@
+/**
+ * Supplier login: the invitation link alone does not open the form. The
+ * supplier asks for a 6-digit code, which is emailed to the invited address
+ * only, and entering it starts a session on that device.
+ *
+ * Only hashes of codes and session tokens are stored. Limits (code lifetime,
+ * tries per code, codes per hour and per day) are enforced here and counted
+ * in the database, so they hold across server instances.
+ */
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+
+export interface LoginLimits {
+  /** How long a code works. */
+  codeMinutes: number;
+  /** Wrong tries allowed per code before it stops working. */
+  triesPerCode: number;
+  /** Wait between two code emails. */
+  resendSeconds: number;
+  codesPerHour: number;
+  codesPerDay: number;
+  /** Session length; never past the invitation's expiry. */
+  sessionDays: number;
+}
+
+export const DEFAULT_LIMITS: LoginLimits = {
+  codeMinutes: 10,
+  triesPerCode: 5,
+  resendSeconds: 60,
+  codesPerHour: 5,
+  codesPerDay: 10,
+  sessionDays: 30,
+};
+
+export interface LoginInvitation {
+  id: string;
+  contactEmail: string;
+  expiresAt: Date | null;
+}
+
+export interface StoredCode {
+  id: string;
+  codeHash: string;
+  salt: string;
+  createdAt: Date;
+  expiresAt: Date;
+  usedAt: Date | null;
+}
+
+/** The database side (swappable, faked in tests). */
+export interface SupplierLoginStore {
+  countCodesSince(invitationId: string, since: Date): Promise<number>;
+  latestCode(invitationId: string): Promise<StoredCode | null>;
+  insertCode(code: { invitationId: string; codeHash: string; salt: string; expiresAt: Date }): Promise<void>;
+  /**
+   * Counts one try on the code, atomically. False when the code has no tries
+   * left, is used or has expired.
+   */
+  useTry(codeId: string, maxTries: number, now: Date): Promise<boolean>;
+  /** Marks the code used. False if it was already used (a race). */
+  markUsed(codeId: string, now: Date): Promise<boolean>;
+  insertSession(session: { invitationId: string; tokenHash: string; expiresAt: Date }): Promise<void>;
+  hasSession(invitationId: string, tokenHash: string, now: Date): Promise<boolean>;
+}
+
+export type CodeRequest =
+  | { ok: true; code: string; expiresAt: Date }
+  | { ok: false; reason: "expired" }
+  | { ok: false; reason: "wait" | "too_many"; retryAt: Date };
+
+export type CodeCheck =
+  | { ok: true; token: string; expiresAt: Date }
+  | { ok: false; reason: "expired" | "no_code" | "wrong" | "code_expired" | "too_many_tries" };
+
+const HOUR = 3_600_000;
+const CODE_PATTERN = /^\d{6}$/;
+
+export function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function hashCode(code: string, salt: string): string {
+  return sha256(`${salt}:${code}`);
+}
+
+function sameHash(a: string, b: string): boolean {
+  const left = Buffer.from(a, "hex");
+  const right = Buffer.from(b, "hex");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function invitationOpen(invitation: LoginInvitation, now: Date): boolean {
+  return invitation.expiresAt === null || invitation.expiresAt > now;
+}
+
+/** Makes a new code if the limits allow. The caller emails it. */
+export async function requestCode(
+  store: SupplierLoginStore,
+  invitation: LoginInvitation,
+  now: Date,
+  limits: LoginLimits = DEFAULT_LIMITS,
+): Promise<CodeRequest> {
+  if (!invitationOpen(invitation, now)) return { ok: false, reason: "expired" };
+
+  const latest = await store.latestCode(invitation.id);
+  if (latest) {
+    const nextAllowed = new Date(latest.createdAt.getTime() + limits.resendSeconds * 1000);
+    if (nextAllowed > now) return { ok: false, reason: "wait", retryAt: nextAllowed };
+  }
+
+  const lastHour = await store.countCodesSince(invitation.id, new Date(now.getTime() - HOUR));
+  const lastDay = await store.countCodesSince(invitation.id, new Date(now.getTime() - 24 * HOUR));
+  if (lastHour >= limits.codesPerHour || lastDay >= limits.codesPerDay) {
+    const windowMs = lastDay >= limits.codesPerDay ? 24 * HOUR : HOUR;
+    return { ok: false, reason: "too_many", retryAt: new Date(now.getTime() + windowMs) };
+  }
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const salt = randomBytes(16).toString("hex");
+  const expiresAt = new Date(now.getTime() + limits.codeMinutes * 60_000);
+  await store.insertCode({ invitationId: invitation.id, codeHash: hashCode(code, salt), salt, expiresAt });
+  return { ok: true, code, expiresAt };
+}
+
+/** Checks a typed code against the latest one and starts a session. */
+export async function checkCode(
+  store: SupplierLoginStore,
+  invitation: LoginInvitation,
+  typed: string,
+  now: Date,
+  limits: LoginLimits = DEFAULT_LIMITS,
+): Promise<CodeCheck> {
+  if (!invitationOpen(invitation, now)) return { ok: false, reason: "expired" };
+
+  const code = await store.latestCode(invitation.id);
+  if (!code || code.usedAt) return { ok: false, reason: "no_code" };
+  if (code.expiresAt <= now) return { ok: false, reason: "code_expired" };
+
+  // The try is counted before comparing, so parallel guesses can't skip the limit.
+  if (!(await store.useTry(code.id, limits.triesPerCode, now))) return { ok: false, reason: "too_many_tries" };
+
+  const cleaned = typed.replace(/\s/g, "");
+  if (!CODE_PATTERN.test(cleaned) || !sameHash(hashCode(cleaned, code.salt), code.codeHash)) {
+    return { ok: false, reason: "wrong" };
+  }
+  if (!(await store.markUsed(code.id, now))) return { ok: false, reason: "no_code" };
+
+  const token = randomBytes(32).toString("base64url");
+  const sessionEnd = new Date(now.getTime() + limits.sessionDays * 24 * HOUR);
+  const expiresAt = invitation.expiresAt && invitation.expiresAt < sessionEnd ? invitation.expiresAt : sessionEnd;
+  await store.insertSession({ invitationId: invitation.id, tokenHash: sha256(token), expiresAt });
+  return { ok: true, token, expiresAt };
+}
+
+/** Whether a session token (from the cookie) is valid for this invitation. */
+export async function checkSession(
+  store: SupplierLoginStore,
+  invitation: LoginInvitation,
+  token: string | undefined,
+  now: Date,
+): Promise<boolean> {
+  if (!token || token.length < 20 || !invitationOpen(invitation, now)) return false;
+  return store.hasSession(invitation.id, sha256(token), now);
+}
+
+/** "s****@example.com": enough for the supplier to recognise their address. */
+export function maskAddress(email: string): string {
+  const at = email.lastIndexOf("@");
+  if (at < 1) return "your email address";
+  const name = email.slice(0, at);
+  return `${name.slice(0, 1)}${"*".repeat(Math.max(3, name.length - 1))}${email.slice(at)}`;
+}
+
+/** The code email. Plain and short; the code is the only variable part. */
+export function codeEmail(code: string, minutes: number): { subject: string; text: string; html: string } {
+  const subject = `Your Varna sign-in code: ${code}`;
+  const text = [
+    `Your sign-in code is ${code}.`,
+    `Enter it on the assessment page to continue. It works for ${String(minutes)} minutes.`,
+    "If you didn't ask for this code, you can ignore this email.",
+    "Varna Collective",
+  ].join("\n\n");
+  const html = `<p>Your sign-in code is:</p>
+<p style="font-size:28px;font-weight:600;letter-spacing:6px;margin:16px 0">${code}</p>
+<p>Enter it on the assessment page to continue. It works for ${String(minutes)} minutes.</p>
+<p>If you didn't ask for this code, you can ignore this email.</p>
+<p>Varna Collective</p>`;
+  return { subject, text, html };
+}

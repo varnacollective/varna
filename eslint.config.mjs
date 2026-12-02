@@ -37,6 +37,10 @@ const eslintConfig = defineConfig([
       "src/app/oauth/**/*.{ts,tsx}",
       "src/app/superadmin/assistant/**/*.{ts,tsx}",
       "tests/mcp/**/*.ts",
+      "src/lib/supplier-login/**/*.ts",
+      "src/app/api/invitation/[[]slug]/login/**/*.ts",
+      "src/components/invitation/SupplierLogin.tsx",
+      "tests/supplier-login/**/*.ts",
     ],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {

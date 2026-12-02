@@ -1,4 +1,7 @@
-export const SLUG_SUFFIX_LENGTH = 6;
+import { randomInt } from "node:crypto";
+
+/** 16 random characters (about 82 bits): not guessable. */
+export const SLUG_SUFFIX_LENGTH = 16;
 
 export function generatePartnerSlug(enterpriseName: string): string {
   const base = enterpriseName
@@ -12,7 +15,7 @@ export function generatePartnerSlug(enterpriseName: string): string {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   let suffix = "";
   for (let i = 0; i < SLUG_SUFFIX_LENGTH; i++) {
-    suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+    suffix += chars.charAt(randomInt(chars.length));
   }
 
   return base ? `${base}-${suffix}` : `partner-${suffix}`;

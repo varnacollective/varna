@@ -5,6 +5,9 @@ import { OnboardingForm } from "@/components/invitation/OnboardingForm";
 import { StatusPage } from "@/components/invitation/StatusPage";
 import { Mail, AlertCircle, Clock, XCircle, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import SupplierLogin from "@/components/invitation/SupplierLogin";
+import { maskAddress } from "@/lib/supplier-login/login";
+import { isSignedIn } from "@/lib/supplier-login/server";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -60,7 +63,7 @@ export default async function InvitationPage({ params }: PageProps) {
         <div className="p-5 bg-[#FFFFFF] border border-[#E7DFD3] rounded-2xl shadow-sm space-y-3 text-xs text-[#6B6259]">
           <p>
             Please request a fresh invitation link from our onboarding team. A new link will be
-            emailed to <strong>{invitation.contact_email}</strong>.
+            emailed to <strong>{maskAddress(invitation.contact_email)}</strong>.
           </p>
 
           <a
@@ -114,6 +117,22 @@ export default async function InvitationPage({ params }: PageProps) {
           </a>
         </div>
       </div>
+    );
+  }
+
+  // Sign-in: the link alone doesn't open the form. A code goes to the invited address.
+  const signedIn = await isSignedIn({
+    id: invitation.id,
+    contactEmail: invitation.contact_email,
+    expiresAt: invitation.expires_at ? new Date(invitation.expires_at) : null,
+  });
+  if (!signedIn) {
+    return (
+      <SupplierLogin
+        slug={slug}
+        enterpriseName={invitation.enterprise_name}
+        maskedEmail={maskAddress(invitation.contact_email)}
+      />
     );
   }
 

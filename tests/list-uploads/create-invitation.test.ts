@@ -77,7 +77,7 @@ describe("createInvitation: preview", () => {
     const outcome = await createInvitation(input, { ...context, action: "preview" });
     expect(outcome.ok && outcome.kind).toBe("preview");
     if (!outcome.ok || outcome.kind !== "preview") return;
-    expect(outcome.body.slug).toMatch(/^example-handloom-[a-z0-9]{6}$/);
+    expect(outcome.body.slug).toMatch(/^example-handloom-[a-z0-9]{16}$/);
     expect(outcome.body.invitation_url).toBe(`https://app.example.com/invitation/${outcome.body.slug}`);
     expect(outcome.body.preview_html).toContain("Example Hotel");
     expect(writes).toEqual([]);
