@@ -37,6 +37,10 @@
     "src/app/oauth/**/*",
     "src/app/superadmin/assistant/**/*",
     "tests/mcp/**/*",
+    "src/lib/supplier-login/**/*",
+    "src/app/api/invitation/[slug]/login/**/*",
+    "src/components/invitation/SupplierLogin.tsx",
+    "tests/supplier-login/**/*",
     "vitest.config.mts"
   ]
 }
