@@ -211,8 +211,8 @@ export default async function InvitationPage({ params }: PageProps) {
         invitation={invitation}
         initialData={draft?.answers || {}}
         initialDocs={documents || []}
+        helpMaxChars={helpMaxChars}
       />
-      {help}
     </>
   );
 }

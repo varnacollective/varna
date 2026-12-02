@@ -14,17 +14,22 @@ import { ReviewStep } from "./ReviewStep";
 import { ThankYouStep } from "./ThankYouStep";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import SectionNav from "./SectionNav";
+import HelpChat from "./HelpChat";
+import { missingRequired } from "@/lib/assessment/required";
 
 interface OnboardingFormProps {
   invitation: PartnerInvitation;
   initialData?: FormAnswers;
   initialDocs?: PartnerDocument[];
+  /** Longest help-chat question allowed. */
+  helpMaxChars: number;
 }
 
 export function OnboardingForm({
   invitation,
   initialData = {},
   initialDocs = [],
+  helpMaxChars,
 }: OnboardingFormProps) {
   // Step 0 = Welcome, 1-7 = Sections, 8 = Review, 9 = Thank you
   const [currentStep, setCurrentStep] = useState<number>(0);
@@ -316,6 +321,18 @@ export function OnboardingForm({
         <p className="text-center text-[11px] text-[#9A8E84] pt-2">
           Your answers are saved automatically. You can return anytime using your invitation link.
         </p>
+      )}
+
+      {/* Help chat; while the form is open it can list what's left and jump to it. */}
+      {currentStep === 9 ? (
+        <HelpChat slug={invitation.slug} maxChars={helpMaxChars} />
+      ) : (
+        <HelpChat
+          slug={invitation.slug}
+          maxChars={helpMaxChars}
+          missing={missingRequired(answers, documents)}
+          onGoTo={goToQuestion}
+        />
       )}
     </div>
   );

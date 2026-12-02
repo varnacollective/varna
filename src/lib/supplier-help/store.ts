@@ -1,14 +1,16 @@
 import "server-only";
 import { z } from "zod/v4";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { FaqEntry } from "@/agents/support/answer-task";
+import type { Exchange, FaqEntry } from "@/agents/support/answer-task";
 import {
   DEFAULT_SETTINGS,
+  HANDOFF_MESSAGE,
   type Asker,
   type HelpSettings,
   type HelpStore,
   type HelpUsage,
   type NewQuestion,
+  type ReplyKind,
   type SavedQuestion,
 } from "@/agents/support/help";
 
@@ -36,16 +38,27 @@ const Usage = z.object({
   hotel_budget_usd: num.nullable(),
 });
 
+const REPLY_KINDS = ["answer", "missing", "off_topic", "handoff"] as const satisfies readonly ReplyKind[];
+
 const QuestionRow = z.object({
   id: z.string(),
   question: z.string(),
   answer: z.string().nullable(),
   status: z.enum(["answered", "open"]),
+  reply_kind: z.enum(REPLY_KINDS),
   created_at: z.string(),
 });
+const QUESTION_COLUMNS = "id, question, answer, status, reply_kind, created_at";
 
 export function toSaved(row: z.infer<typeof QuestionRow>): SavedQuestion {
-  return { id: row.id, question: row.question, answer: row.answer, status: row.status, createdAt: new Date(row.created_at) };
+  return {
+    id: row.id,
+    question: row.question,
+    answer: row.answer,
+    status: row.status,
+    replyKind: row.reply_kind,
+    createdAt: new Date(row.created_at),
+  };
 }
 
 export function settingsFromRow(row: unknown): HelpSettings {
@@ -110,17 +123,33 @@ export class SupabaseHelpStore implements HelpStore {
   async savedAnswer(clientId: string | null, questionHash: string, faqVersion: string) {
     let query = this.db
       .from("supplier_questions")
-      .select("answer, faq_ids")
+      .select("answer, faq_ids, reply_kind")
       .eq("question_hash", questionHash)
       .eq("faq_version", faqVersion)
       .eq("source", "ai")
       .order("created_at", { ascending: false })
       .limit(1);
     query = clientId ? query.eq("client_id", clientId) : query.is("client_id", null);
-    const { data, error } = await query.overrideTypes<{ answer: string | null; faq_ids: string[] }[], { merge: false }>();
+    const { data, error } = await query.overrideTypes<
+      { answer: string | null; faq_ids: string[]; reply_kind: ReplyKind }[],
+      { merge: false }
+    >();
     if (error) throw new Error(`Reading saved answers failed: ${error.message}`);
     const row = data[0];
-    return row?.answer ? { answer: row.answer, faqIds: row.faq_ids } : null;
+    return row?.answer ? { answer: row.answer, faqIds: row.faq_ids, replyKind: row.reply_kind } : null;
+  }
+
+  async recent(invitationId: string, since: Date, limit: number): Promise<Exchange[]> {
+    const { data, error } = await this.db
+      .from("supplier_questions")
+      .select("question, answer")
+      .eq("invitation_id", invitationId)
+      .gte("created_at", since.toISOString())
+      .order("created_at", { ascending: false })
+      .limit(limit)
+      .overrideTypes<{ question: string; answer: string | null }[], { merge: false }>();
+    if (error) throw new Error(`Reading the recent chat failed: ${error.message}`);
+    return data.map((r) => ({ question: r.question, reply: r.answer ?? HANDOFF_MESSAGE })).reverse();
   }
 
   async saveQuestion(q: NewQuestion): Promise<SavedQuestion> {
@@ -137,6 +166,7 @@ export class SupabaseHelpStore implements HelpStore {
         source: q.source,
         faq_ids: q.faqIds,
         open_reason: q.openReason,
+        reply_kind: q.replyKind,
         model: q.ai?.model ?? null,
         prompt_version: q.ai?.promptVersion ?? null,
         input_tokens: q.ai?.inputTokens ?? 0,
@@ -144,7 +174,7 @@ export class SupabaseHelpStore implements HelpStore {
         cost_usd: q.ai?.costUsd ?? 0,
         ai_attempts: q.ai?.attempts ?? null,
       })
-      .select("id, question, answer, status, created_at")
+      .select(QUESTION_COLUMNS)
       .single<unknown>();
     if (error) throw new Error(`Saving the question failed: ${error.message}`);
     return toSaved(QuestionRow.parse(data));
@@ -154,7 +184,7 @@ export class SupabaseHelpStore implements HelpStore {
   async history(invitationId: string, limit = 50): Promise<SavedQuestion[]> {
     const { data, error } = await this.db
       .from("supplier_questions")
-      .select("id, question, answer, status, created_at")
+      .select(QUESTION_COLUMNS)
       .eq("invitation_id", invitationId)
       .order("created_at", { ascending: false })
       .limit(limit)

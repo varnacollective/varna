@@ -2,8 +2,11 @@
  * The supplier help chat: one question in, one outcome out.
  *
  *   refused     empty or too long. Nothing is saved; the supplier is told why.
- *   answered    from the FAQ, by the AI or from a saved answer to the same
- *               question (no new AI call).
+ *   answered    from the facts, by the AI or from a saved answer to the same
+ *               question (no new AI call). Two answers are fixed text the page
+ *               builds on: "missing" (the page lists the required questions
+ *               still unanswered) and "off_topic" (the page offers a way back
+ *               to the form). Neither emails the team.
  *   handed_off  saved for the team, who are emailed. Happens when the FAQ
  *               doesn't cover it, the AI is off, a budget is used up, the
  *               supplier is over their own AI limits (questions per day or
@@ -15,7 +18,14 @@
  */
 import { createHash } from "node:crypto";
 import type { AiExecutor } from "../list/ai/task";
-import { ANSWER_PROMPT_VERSION, answerQuestionTask, citedIds, type FaqEntry, type HandoffReason } from "./answer-task";
+import {
+  ANSWER_PROMPT_VERSION,
+  answerQuestionTask,
+  citedIds,
+  type Exchange,
+  type FaqEntry,
+  type HandoffReason,
+} from "./answer-task";
 
 export interface HelpSettings {
   aiEnabled: boolean;
@@ -63,6 +73,8 @@ export interface Asker {
 }
 
 export type QuestionSource = "ai" | "cache" | "team";
+/** What kind of reply the supplier got; the page shows "missing" and "off_topic" with extra buttons. */
+export type ReplyKind = "answer" | "missing" | "off_topic" | "handoff";
 export type QuestionStatus = "answered" | "open";
 export type OpenReason = HandoffReason | "no_faq" | "ai_off" | "budget" | "ai_failed" | "supplier_limit";
 
@@ -87,6 +99,7 @@ export interface NewQuestion {
   source: QuestionSource | null;
   faqIds: string[];
   openReason: OpenReason | null;
+  replyKind: ReplyKind;
   ai: AiCallRecord | null;
 }
 
@@ -95,6 +108,7 @@ export interface SavedQuestion {
   question: string;
   answer: string | null;
   status: QuestionStatus;
+  replyKind: ReplyKind;
   createdAt: Date;
 }
 
@@ -104,7 +118,13 @@ export interface HelpStore {
   /** Entries for all hotels plus this hotel's own. */
   faq(clientId: string | null): Promise<FaqEntry[]>;
   /** An earlier AI answer to the same question, with the same FAQ. */
-  savedAnswer(clientId: string | null, questionHash: string, faqVersion: string): Promise<{ answer: string; faqIds: string[] } | null>;
+  savedAnswer(
+    clientId: string | null,
+    questionHash: string,
+    faqVersion: string,
+  ): Promise<{ answer: string; faqIds: string[]; replyKind: ReplyKind } | null>;
+  /** This supplier's last few exchanges since a moment, oldest first. */
+  recent(invitationId: string, since: Date, limit: number): Promise<Exchange[]>;
   saveQuestion(question: NewQuestion): Promise<SavedQuestion>;
 }
 
@@ -126,6 +146,12 @@ export interface HelpDeps {
 
 export const HANDOFF_MESSAGE =
   "Thanks for your question. I've passed it to the Varna team, and they'll reply to you by email and here.";
+export const MISSING_MESSAGE = "Here's what's still required. Tap a question to go to it.";
+export const OFF_TOPIC_MESSAGE = "I can only help with this assessment.";
+
+/** How much of the chat the AI sees: the last 5 exchanges from the last hour. */
+export const HISTORY_EXCHANGES = 5;
+export const HISTORY_WINDOW_MS = 60 * 60_000;
 
 /** Same question, same key: case, spacing and punctuation don't matter. */
 export function questionHash(question: string): string {
@@ -185,6 +211,7 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
       source: null,
       faqIds: [],
       openReason: reason,
+      replyKind: "handoff",
       ai,
     });
     if (settings.notifyEmails.length > 0 && !(reason === "supplier_limit" && alreadyOver)) {
@@ -195,7 +222,10 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
 
   if (entries.length === 0) return handOff("no_faq", null);
 
-  const saved = await deps.store.savedAnswer(asker.clientId, hash, version);
+  // A saved answer is reused only when the question stands alone: after
+  // earlier messages, "and the second one?" means something different each time.
+  const history = await deps.store.recent(asker.invitationId, new Date(now.getTime() - HISTORY_WINDOW_MS), HISTORY_EXCHANGES);
+  const saved = history.length === 0 ? await deps.store.savedAnswer(asker.clientId, hash, version) : null;
   if (saved) {
     const question = await deps.store.saveQuestion({
       ...base,
@@ -204,6 +234,7 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
       source: "cache",
       faqIds: saved.faqIds,
       openReason: null,
+      replyKind: saved.replyKind,
       ai: null,
     });
     return { kind: "answered", question };
@@ -214,7 +245,7 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
   const blocked = deps.executor ? aiBlocked(settings, usage) : "ai_off";
   if (blocked || !deps.executor) return handOff(blocked ?? "ai_off", null);
 
-  const result = await deps.executor.run(answerQuestionTask(entries, question));
+  const result = await deps.executor.run(answerQuestionTask(entries, question, history));
   const inputTokens = result.attempts.reduce((sum, a) => sum + a.inputTokens, 0);
   const outputTokens = result.attempts.reduce((sum, a) => sum + a.outputTokens, 0);
   const ai: AiCallRecord = {
@@ -227,15 +258,17 @@ export async function askQuestion(deps: HelpDeps, asker: Asker, rawQuestion: str
   };
 
   if (!result.ok) return handOff("ai_failed", ai);
-  if (result.output.status === "handoff") return handOff(result.output.reason, ai);
+  const output = result.output;
+  if (output.type === "handoff") return handOff(output.reason === "not_covered" ? "not_in_faq" : "needs_person", ai);
 
   const answered = await deps.store.saveQuestion({
     ...base,
     status: "answered",
-    answer: result.output.answer,
+    answer: output.type === "answer" ? output.text : output.type === "missing" ? MISSING_MESSAGE : OFF_TOPIC_MESSAGE,
     source: "ai",
-    faqIds: citedIds(result.output, entries),
+    faqIds: citedIds(output, entries),
     openReason: null,
+    replyKind: output.type,
     ai,
   });
   return { kind: "answered", question: answered };

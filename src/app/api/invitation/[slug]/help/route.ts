@@ -22,6 +22,7 @@ function view(q: SavedQuestion) {
     question: q.question,
     answer: q.answer ?? HANDOFF_MESSAGE,
     waiting: q.status === "open",
+    kind: q.replyKind,
     createdAt: q.createdAt.toISOString(),
   };
 }
