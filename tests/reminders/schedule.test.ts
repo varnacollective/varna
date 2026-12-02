@@ -126,6 +126,11 @@ describe("reminderView", () => {
     expect(view).toMatchObject({ state: "scheduled", sent: 0, max: 6, nextNumber: 1, nextAt: "2026-12-07T04:30:00.000Z", nextIsLast: false });
   });
 
+  it("an overdue reminder shows the next sending hour from now, not its past date", () => {
+    const view = summarise(reminderView(input(), S, new Date("2026-12-08T14:00:00Z"))); // Tue 19:30, day 6
+    expect(view).toMatchObject({ state: "scheduled", nextNumber: 1, nextAt: "2026-12-09T04:30:00.000Z" });
+  });
+
   it("stopped, all sent, then no response once the window has passed", () => {
     expect(reminderView(input({ stoppedAt: iso(2) }), S, at(3)).state).toBe("stopped");
     expect(reminderView(input({ sent: 6, lastAt: iso(24) }), S, at(25)).state).toBe("all_sent");

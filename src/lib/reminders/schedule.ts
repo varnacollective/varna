@@ -140,7 +140,9 @@ export function reminderView(input: ReminderInput, settings: ReminderSettings, n
   if (input.stoppedAt) return { state: "stopped", ...base, stoppedAt: input.stoppedAt };
   const next = nextReminder(input, settings);
   if (!next) return { state: "all_sent", ...base };
-  return { state: "scheduled", ...base, next, sendsAt: nextSendingHour(next.dueAt) };
+  // An overdue one goes at the next sending hour from now.
+  const from = Math.max(next.dueAt.getTime(), now.getTime());
+  return { state: "scheduled", ...base, next, sendsAt: nextSendingHour(new Date(from)) };
 }
 
 /** A `ReminderView` as JSON, for the dashboard (dates as ISO strings). */
