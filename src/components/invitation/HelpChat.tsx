@@ -58,6 +58,32 @@ function useLockScroll(locked: boolean) {
   }, [locked]);
 }
 
+/**
+ * On phones, the space the keyboard leaves. The page doesn't shrink when the
+ * keyboard opens (only the visible area does), so the chat sizes itself to
+ * the visible area; otherwise a gap shows above the keyboard.
+ */
+function useVisibleArea(active: boolean): { height: number; top: number; keyboard: boolean } | null {
+  const [area, setArea] = useState<{ height: number; top: number; keyboard: boolean } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv || !window.matchMedia("(max-width: 639px)").matches) return;
+    const update = () => {
+      setArea({ height: vv.height, top: vv.offsetTop, keyboard: window.innerHeight - vv.height > 120 });
+    };
+    const first = window.requestAnimationFrame(update);
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      window.cancelAnimationFrame(first);
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      setArea(null);
+    };
+  }, [active]);
+  return active ? area : null;
+}
+
 function UserBubble({ children }: { children: ReactNode }) {
   return (
     <div className="flex justify-end">
@@ -109,6 +135,8 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
   const formHelp = missing !== undefined && onGoTo !== undefined;
 
   useLockScroll(open);
+  const area = useVisibleArea(open);
+  const keyboard = area?.keyboard ?? false;
 
   useEffect(() => {
     if (!open || messages !== null) return;
@@ -298,6 +326,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
       }}
+      style={area ? { top: area.top, height: area.height, bottom: "auto" } : undefined}
       className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[var(--inv-canvas)] sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,calc(100dvh-6rem))] sm:w-[400px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[var(--inv-border)] sm:shadow-2xl"
     >
       <header className="flex items-center gap-3 border-b border-[var(--inv-border)] bg-white px-4 py-3">
@@ -372,7 +401,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
           e.preventDefault();
           void ask(draft);
         }}
-        className="space-y-2 border-t border-[var(--inv-border)] bg-white px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className={`space-y-2 border-t border-[var(--inv-border)] bg-white px-3 pt-3 ${keyboard ? "pb-2" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}
       >
         {error && (
           <p role="alert" className="px-1 text-[14px] text-[var(--inv-danger)]">
@@ -410,9 +439,9 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
             <ArrowUp className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <p className="px-1 text-center text-[12px] text-[var(--inv-caption)]">
-          The Varna team can see your questions.
-        </p>
+        {!keyboard && (
+          <p className="px-1 text-center text-[12px] text-[var(--inv-caption)]">The Varna team can see your questions.</p>
+        )}
       </form>
     </section>
   );
