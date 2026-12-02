@@ -15,10 +15,15 @@ const InvitationRow = z.object({
   status: z.string(),
   contact_email: z.string(),
   expires_at: z.string().nullable(),
+  client_id: z.string().nullable(),
+  enterprise_name: z.string(),
 });
 
 export interface LinkInvitation extends LoginInvitation {
   status: string;
+  /** Hotel code, or null for "No hotel". */
+  clientId: string | null;
+  enterpriseName: string;
 }
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -32,7 +37,7 @@ export async function invitationForSlug(slug: string): Promise<LinkInvitation | 
   if (!SLUG_PATTERN.test(slug) || slug.length > 120) return null;
   const { data, error } = await createAdminClient()
     .from("partner_invitations")
-    .select("id, status, contact_email, expires_at")
+    .select("id, status, contact_email, expires_at, client_id, enterprise_name")
     .eq("slug", slug)
     .maybeSingle<unknown>();
   if (error || !data) return null;
@@ -42,6 +47,8 @@ export async function invitationForSlug(slug: string): Promise<LinkInvitation | 
     status: row.status,
     contactEmail: row.contact_email,
     expiresAt: row.expires_at ? new Date(row.expires_at) : null,
+    clientId: row.client_id,
+    enterpriseName: row.enterprise_name,
   };
 }
 
