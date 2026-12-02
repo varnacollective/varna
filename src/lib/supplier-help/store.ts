@@ -1,0 +1,165 @@
+import "server-only";
+import { z } from "zod/v4";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { FaqEntry } from "@/agents/support/answer-task";
+import {
+  DEFAULT_SETTINGS,
+  type Asker,
+  type HelpSettings,
+  type HelpStore,
+  type HelpUsage,
+  type NewQuestion,
+  type SavedQuestion,
+} from "@/agents/support/help";
+
+/** Help chat data in Supabase (service role only). */
+
+const num = z.union([z.number(), z.string()]).transform(Number);
+
+const SettingsRow = z.object({
+  ai_enabled: z.boolean(),
+  notify_emails: z.array(z.string()),
+  supplier_daily_questions: z.number().int(),
+  supplier_total_questions: z.number().int(),
+  max_question_chars: z.number().int(),
+  hotel_monthly_usd: num,
+  overall_monthly_usd: num,
+  input_usd_per_million: num.nullable(),
+  output_usd_per_million: num.nullable(),
+});
+
+const Usage = z.object({
+  supplier_today: z.number(),
+  supplier_total: z.number(),
+  hotel_month_usd: num,
+  overall_month_usd: num,
+  hotel_budget_usd: num.nullable(),
+});
+
+const QuestionRow = z.object({
+  id: z.string(),
+  question: z.string(),
+  answer: z.string().nullable(),
+  status: z.enum(["answered", "open"]),
+  created_at: z.string(),
+});
+
+export function toSaved(row: z.infer<typeof QuestionRow>): SavedQuestion {
+  return { id: row.id, question: row.question, answer: row.answer, status: row.status, createdAt: new Date(row.created_at) };
+}
+
+export function settingsFromRow(row: unknown): HelpSettings {
+  const r = SettingsRow.parse(row);
+  return {
+    aiEnabled: r.ai_enabled,
+    notifyEmails: r.notify_emails,
+    supplierDailyQuestions: r.supplier_daily_questions,
+    supplierTotalQuestions: r.supplier_total_questions,
+    maxQuestionChars: r.max_question_chars,
+    hotelMonthlyUsd: r.hotel_monthly_usd,
+    overallMonthlyUsd: r.overall_monthly_usd,
+    inputUsdPerMillion: r.input_usd_per_million,
+    outputUsdPerMillion: r.output_usd_per_million,
+  };
+}
+
+/** First moment of this calendar month, UTC. Budgets reset then. */
+export function monthStart(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+export class SupabaseHelpStore implements HelpStore {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async settings(): Promise<HelpSettings> {
+    const { data, error } = await this.db.from("supplier_help_settings").select("*").eq("id", 1).maybeSingle<unknown>();
+    if (error) throw new Error(`Reading help settings failed: ${error.message}`);
+    return data ? settingsFromRow(data) : DEFAULT_SETTINGS;
+  }
+
+  async usage(asker: Asker, now: Date): Promise<HelpUsage> {
+    const { data, error } = await this.db
+      .rpc("supplier_help_usage", {
+        p_invitation_id: asker.invitationId,
+        p_client_id: asker.clientId,
+        p_day_start: new Date(now.getTime() - 24 * 3_600_000).toISOString(),
+        p_month_start: monthStart(now).toISOString(),
+      })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error) throw new Error(`Reading help usage failed: ${error.message}`);
+    const u = Usage.parse(data);
+    return {
+      supplierToday: u.supplier_today,
+      supplierTotal: u.supplier_total,
+      hotelMonthUsd: u.hotel_month_usd,
+      overallMonthUsd: u.overall_month_usd,
+      hotelBudgetUsd: u.hotel_budget_usd,
+    };
+  }
+
+  async faq(clientId: string | null): Promise<FaqEntry[]> {
+    // Hotel codes are plain (e.g. CLT-001); anything else never reaches the filter.
+    if (clientId !== null && !/^[\w-]{1,64}$/.test(clientId)) throw new Error("Unexpected hotel code.");
+    let query = this.db.from("supplier_faq").select("id, question, answer").order("created_at");
+    query = clientId ? query.or(`client_id.is.null,client_id.eq.${clientId}`) : query.is("client_id", null);
+    const { data, error } = await query.overrideTypes<FaqEntry[], { merge: false }>();
+    if (error) throw new Error(`Reading the FAQ failed: ${error.message}`);
+    return data;
+  }
+
+  async savedAnswer(clientId: string | null, questionHash: string, faqVersion: string) {
+    let query = this.db
+      .from("supplier_questions")
+      .select("answer, faq_ids")
+      .eq("question_hash", questionHash)
+      .eq("faq_version", faqVersion)
+      .eq("source", "ai")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    query = clientId ? query.eq("client_id", clientId) : query.is("client_id", null);
+    const { data, error } = await query.overrideTypes<{ answer: string | null; faq_ids: string[] }[], { merge: false }>();
+    if (error) throw new Error(`Reading saved answers failed: ${error.message}`);
+    const row = data[0];
+    return row?.answer ? { answer: row.answer, faqIds: row.faq_ids } : null;
+  }
+
+  async saveQuestion(q: NewQuestion): Promise<SavedQuestion> {
+    const { data, error } = await this.db
+      .from("supplier_questions")
+      .insert({
+        invitation_id: q.invitationId,
+        client_id: q.clientId,
+        question: q.question,
+        question_hash: q.questionHash,
+        faq_version: q.faqVersion,
+        status: q.status,
+        answer: q.answer,
+        source: q.source,
+        faq_ids: q.faqIds,
+        open_reason: q.openReason,
+        model: q.ai?.model ?? null,
+        prompt_version: q.ai?.promptVersion ?? null,
+        input_tokens: q.ai?.inputTokens ?? 0,
+        output_tokens: q.ai?.outputTokens ?? 0,
+        cost_usd: q.ai?.costUsd ?? 0,
+        ai_attempts: q.ai?.attempts ?? null,
+      })
+      .select("id, question, answer, status, created_at")
+      .single<unknown>();
+    if (error) throw new Error(`Saving the question failed: ${error.message}`);
+    return toSaved(QuestionRow.parse(data));
+  }
+
+  /** A supplier's chat, oldest first. */
+  async history(invitationId: string, limit = 50): Promise<SavedQuestion[]> {
+    const { data, error } = await this.db
+      .from("supplier_questions")
+      .select("id, question, answer, status, created_at")
+      .eq("invitation_id", invitationId)
+      .order("created_at", { ascending: false })
+      .limit(limit)
+      .overrideTypes<unknown[], { merge: false }>();
+    if (error) throw new Error(`Reading the chat failed: ${error.message}`);
+    return data.map((row) => toSaved(QuestionRow.parse(row))).reverse();
+  }
+}

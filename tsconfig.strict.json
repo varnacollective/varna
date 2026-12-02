@@ -43,6 +43,13 @@
     "tests/supplier-login/**/*",
     "src/lib/email/invitation-template.ts",
     "tests/email/**/*",
+    "src/lib/supplier-help/**/*",
+    "src/app/api/invitation/[slug]/help/**/*",
+    "src/app/api/superadmin/supplier-help/**/*",
+    "src/app/superadmin/partners/help/**/*",
+    "src/components/SupplierHelp/**/*",
+    "src/components/invitation/HelpChat.tsx",
+    "tests/supplier-help/**/*",
     "vitest.config.mts"
   ]
 }

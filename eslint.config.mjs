@@ -43,6 +43,13 @@ const eslintConfig = defineConfig([
       "tests/supplier-login/**/*.ts",
       "src/lib/email/invitation-template.ts",
       "tests/email/**/*.ts",
+      "src/lib/supplier-help/**/*.ts",
+      "src/app/api/invitation/[[]slug]/help/**/*.ts",
+      "src/app/api/superadmin/supplier-help/**/*.ts",
+      "src/app/superadmin/partners/help/**/*.tsx",
+      "src/components/SupplierHelp/**/*.{ts,tsx}",
+      "src/components/invitation/HelpChat.tsx",
+      "tests/supplier-help/**/*.ts",
     ],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
