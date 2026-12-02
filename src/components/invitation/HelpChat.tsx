@@ -353,21 +353,33 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
     el?.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 900, iterations: 2 });
   }
 
-  /** The team's reply, at the time it came, quoting the question it answers. */
+  /** The team's reply, at the time it came, quoting the question it answers (like a chat app). */
   function teamReply(m: Message) {
+    const sent = m.repliedAt ? new Date(m.repliedAt) : null;
     return (
-      <BotBubble>
+      <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-bl-md border border-[var(--inv-border)] bg-white px-3 pt-2 pb-1.5 text-[15px] leading-snug text-[var(--inv-ink)]">
+        <p className="text-[13px] font-semibold text-[var(--inv-accent)]">Varna team</p>
         <button
           type="button"
           onClick={() => showQuestion(m.id)}
-          className="block w-full truncate rounded-md border-l-4 border-[var(--inv-accent)] bg-[var(--inv-canvas)] px-2.5 py-1.5 text-left text-[13px] text-[var(--inv-muted)]"
-          aria-label={`Your question: ${m.question}. Show it in the chat`}
+          className="flex w-full overflow-hidden rounded-lg bg-[var(--inv-sand)] text-left hover:bg-[var(--inv-sand-hover)]"
+          aria-label={`Replying to your question: ${m.question}. Show it in the chat`}
         >
-          <span className="font-semibold text-[var(--inv-accent)]">You:</span> {m.question}
+          <span className="w-1 shrink-0 bg-[var(--inv-accent)]" aria-hidden="true" />
+          <span className="min-w-0 px-2.5 py-1.5">
+            <span className="block text-[13px] font-semibold text-[var(--inv-accent)]">You</span>
+            <span className="block truncate text-[13px] text-[var(--inv-muted)]">{m.question}</span>
+          </span>
         </button>
-        <p className="whitespace-pre-wrap">{m.answer}</p>
-        <p className="text-[12px] font-medium text-[var(--inv-caption)]">Varna team</p>
-      </BotBubble>
+        <p className="whitespace-pre-wrap px-0.5">{m.answer}</p>
+        {sent && (
+          <p className="text-right text-[11px] text-[var(--inv-caption)]">
+            <time dateTime={sent.toISOString()}>
+              {sent.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+            </time>
+          </p>
+        )}
+      </div>
     );
   }
 
@@ -375,7 +387,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo, section }: P
     if (m.kind === "handoff") {
       return (
         <BotBubble muted>
-          {m.repliedAt ? "Sent to the Varna team · they replied below" : "Sent. The Varna team will reply here and by email."}
+          {m.repliedAt ? "Sent to the Varna team." : "Sent. The Varna team will reply here and by email."}
         </BotBubble>
       );
     }
