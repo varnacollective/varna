@@ -11,7 +11,7 @@ test("Email Template - renderInvitationEmail output snapshot & structure", () =>
   assert.strictEqual(fs.existsSync(templatePath), true, "invitation-template.ts must exist");
 
   const templateCode = fs.readFileSync(templatePath, "utf-8");
-  assert.ok(templateCode.includes("varna-wordmark-email.png"), "Must reference varna-wordmark-email.png");
+  assert.ok(!templateCode.includes("<img"), "The Varna name is text, not an image (fast, visible in dark mode)");
   assert.ok(templateCode.includes("Begin your assessment"), "Must include CTA button text");
   assert.ok(templateCode.includes("Keep these handy"), "Must include Keep these handy section");
   assert.ok(templateCode.includes("yuvraj@varnacollective.com"), "Must include Yuvraj help email");

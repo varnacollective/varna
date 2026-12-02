@@ -41,6 +41,8 @@
     "src/app/api/invitation/[slug]/login/**/*",
     "src/components/invitation/SupplierLogin.tsx",
     "tests/supplier-login/**/*",
+    "src/lib/email/invitation-template.ts",
+    "tests/email/**/*",
     "vitest.config.mts"
   ]
 }

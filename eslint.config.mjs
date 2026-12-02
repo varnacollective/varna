@@ -41,6 +41,8 @@ const eslintConfig = defineConfig([
       "src/app/api/invitation/[[]slug]/login/**/*.ts",
       "src/components/invitation/SupplierLogin.tsx",
       "tests/supplier-login/**/*.ts",
+      "src/lib/email/invitation-template.ts",
+      "tests/email/**/*.ts",
     ],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
