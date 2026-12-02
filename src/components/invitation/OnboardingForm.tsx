@@ -158,9 +158,9 @@ export function OnboardingForm({
       {/* Section bar: jump to any section; saving status on the right. */}
       {currentStep >= 1 && currentStep <= 8 && (
         <div className="sticky top-14 z-20 -mx-4 border-b border-[#E7DFD3] bg-[#FAF7F2]/95 px-4 py-3 backdrop-blur-sm sm:mx-0 sm:px-0">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <SectionNav current={currentStep} showCraft={isCraft} onJump={goToStep} />
-            <div className="flex shrink-0 items-center pt-2" aria-live="polite">
+            <div className="flex shrink-0 items-center" aria-live="polite">
               {saveStatus === "saving" && <span className="text-[12px] text-[#6B6259]">Saving…</span>}
               {saveStatus === "saved" && (
                 <span className="inv-saved-badge">

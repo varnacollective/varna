@@ -26,10 +26,9 @@ interface Props {
 /** Numbered sections the supplier can jump between, plus Review at the end. */
 export default function SectionNav({ current, showCraft, onJump }: Props) {
   const sections = SECTIONS.filter((s) => showCraft || s.step !== 6);
-  const currentTitle = current === REVIEW_STEP ? "Review and submit" : SECTIONS.find((s) => s.step === current)?.title;
 
   return (
-    <nav aria-label="Assessment sections" className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+    <nav aria-label="Assessment sections">
       <ol className="flex items-center gap-1.5">
         {sections.map((s) => (
           <li key={s.step}>
@@ -51,9 +50,6 @@ export default function SectionNav({ current, showCraft, onJump }: Props) {
           />
         </li>
       </ol>
-      <p className="text-[15px] font-medium text-[#1E1A16]">
-        {current === REVIEW_STEP ? currentTitle : `Section ${String(current)}: ${currentTitle ?? ""}`}
-      </p>
     </nav>
   );
 }
