@@ -58,6 +58,11 @@ function useLockScroll(locked: boolean) {
   }, [locked]);
 }
 
+/** Touch screens: the keyboard covers half the screen, so it opens only when tapped. */
+function isTouch(): boolean {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 /** iPhones and iPads (iPads report themselves as Macs with touch). */
 function isApple(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
@@ -174,7 +179,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
   }, [open, messages, url]);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open && !isTouch()) inputRef.current?.focus();
   }, [open]);
 
   useEffect(() => {
@@ -198,6 +203,8 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
     const question = text.trim();
     if (!question || pending) return;
     setPending(question);
+    // On phones, close the keyboard so the answer has the screen.
+    if (isTouch()) inputRef.current?.blur();
     setError(null);
     setDraft("");
     try {
@@ -219,7 +226,7 @@ export default function HelpChat({ slug, maxChars, missing, onGoTo }: Props) {
       setDraft(question);
     }
     setPending(null);
-    inputRef.current?.focus();
+    if (!isTouch()) inputRef.current?.focus();
   }
 
   /** Answered here from the form itself: no AI, nothing saved. */
