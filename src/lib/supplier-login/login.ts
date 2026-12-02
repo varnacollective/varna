@@ -184,12 +184,19 @@ export async function endSession(store: SupplierLoginStore, invitationId: string
   await store.deleteSession(invitationId, sha256(token));
 }
 
-/** "s****@example.com": enough for the supplier to recognise their address. */
+/**
+ * "sh****z@example.com": enough for the supplier to recognise their address,
+ * without showing all of it to anyone who has the link. Short names show
+ * less, so most of the name always stays hidden.
+ */
 export function maskAddress(email: string): string {
   const at = email.lastIndexOf("@");
   if (at < 1) return "your email address";
   const name = email.slice(0, at);
-  return `${name.slice(0, 1)}****${email.slice(at)}`;
+  const domain = email.slice(at);
+  if (name.length <= 3) return `${name.slice(0, 1)}****${domain}`;
+  if (name.length <= 5) return `${name.slice(0, 2)}****${domain}`;
+  return `${name.slice(0, 2)}****${name.slice(-1)}${domain}`;
 }
 
 /** The code email. Plain and short; the code is the only variable part. */

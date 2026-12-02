@@ -258,9 +258,9 @@ describe("endSession", () => {
 
 describe("maskAddress and codeEmail", () => {
   it("masks the address", () => {
-    expect(maskAddress("owner@example.com")).toBe("o****@example.com");
+    expect(maskAddress("shawnexample@gmail.com")).toBe("sh****e@gmail.com");
+    expect(maskAddress("owner@example.com")).toBe("ow****@example.com");
     expect(maskAddress("ab@x.com")).toBe("a****@x.com");
-    expect(maskAddress("averylongname@gmail.com")).toBe("a****@gmail.com");
     expect(maskAddress("broken")).toBe("your email address");
   });
 

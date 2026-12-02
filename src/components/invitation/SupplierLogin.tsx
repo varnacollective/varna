@@ -93,17 +93,17 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
   return (
     // Fills the space between header and footer, with the card in the middle.
     <div className="flex flex-1 items-center justify-center">
-      <div className="w-full max-w-[460px] space-y-6 rounded-2xl border border-[#E7DFD3] bg-white p-6 shadow-sm sm:p-8">
+      <div className="w-full max-w-[440px] space-y-6 rounded-2xl border border-[#E7DFD3] bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FAF7F2] text-[#9A4A2E]">
             {step === "start" ? <Lock className="h-5 w-5" aria-hidden="true" /> : <MailCheck className="h-5 w-5" aria-hidden="true" />}
           </span>
-          <h1 className="text-[26px] font-semibold normal-case leading-tight tracking-normal text-[#1E1A16]">
+          <h1 className="text-[24px] font-semibold normal-case leading-tight tracking-normal text-[#1E1A16]">
             {step === "start" ? "Sign in" : "Enter your code"}
           </h1>
         </div>
 
-        <p className="text-[17px] leading-relaxed text-[#4A433D]">
+        <p className="text-[16px] leading-relaxed text-[#4A433D]">
           {step === "start" ? (
             <>
               {intro} We&apos;ll email a 6-digit code to <strong className="text-[#1E1A16]">{maskedEmail}</strong>.
@@ -127,7 +127,7 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
             type="button"
             onClick={() => void sendCode()}
             disabled={busy}
-            className="inv-btn-primary w-full !py-3.5 !text-[17px] font-medium disabled:opacity-60"
+            className="inv-btn-primary w-full !py-3.5 !text-[16px] font-medium disabled:opacity-60"
           >
             {busy ? "Sending…" : "Email me a code"}
           </button>
@@ -152,7 +152,7 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
             <button
               type="submit"
               disabled={busy || !codeReady}
-              className="inv-btn-primary w-full !py-3.5 !text-[17px] font-medium disabled:opacity-60"
+              className="inv-btn-primary w-full !py-3.5 !text-[16px] font-medium disabled:opacity-60"
             >
               {busy ? "Checking…" : "Sign in"}
             </button>
@@ -160,14 +160,14 @@ export default function SupplierLogin({ slug, enterpriseName, hotelName, maskedE
               type="button"
               onClick={() => void sendCode()}
               disabled={busy || wait > 0}
-              className="w-full py-1.5 text-[16px] text-[#9A4A2E] underline-offset-2 hover:underline disabled:text-[#6B6259] disabled:no-underline"
+              className="w-full py-1.5 text-[15px] text-[#9A4A2E] underline-offset-2 hover:underline disabled:text-[#6B6259] disabled:no-underline"
             >
               {wait > 0 ? `Send a new code in ${String(wait)}s` : "Send a new code"}
             </button>
           </form>
         )}
 
-        <p className="text-[15px] leading-relaxed text-[#6B6259]">The code works for 10 minutes. You&apos;ll stay signed in on this device.</p>
+        <p className="text-[14px] leading-relaxed text-[#6B6259]">The code works for 10 minutes. You&apos;ll stay signed in on this device.</p>
       </div>
     </div>
   );
