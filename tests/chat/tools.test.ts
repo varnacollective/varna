@@ -153,10 +153,10 @@ describe("chat tools", () => {
     expect(createHotel).not.toHaveBeenCalled();
   });
 
-  it("moves a list to No hotel and remembers where it was", async () => {
+  it("moves a list to Varna Collective and remembers where it was", async () => {
     await call("move_list", { list_id: LIST, hotel_id: "none" });
     expect(moveUpload).toHaveBeenCalledWith(LIST, null, "admin-1");
-    expect(actions[0]).toMatchObject({ undo: { list_id: LIST, hotel_id: "CLT-001" }, summary: "Moved a list from Example Inn to No hotel" });
+    expect(actions[0]).toMatchObject({ undo: { list_id: LIST, hotel_id: "CLT-001" }, summary: "Moved a list from Example Inn to Varna Collective" });
   });
 
   it("keeps a supplier's old values for Undo", async () => {

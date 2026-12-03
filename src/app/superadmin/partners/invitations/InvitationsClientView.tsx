@@ -371,7 +371,7 @@ export default function InvitationsClientView({
                 const isCopied = copiedId === inv.id;
                 const clientName = inv.client_id
                   ? clientMap.get(inv.client_id) || "Client"
-                  : "No hotel";
+                  : "Varna Collective";
 
                 return (
                   <tr key={inv.id}>

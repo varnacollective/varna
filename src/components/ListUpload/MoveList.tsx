@@ -8,12 +8,12 @@ import { errorFrom } from "./read-stream";
 
 interface Props {
   listId: string;
-  /** The list's hotel code, or null for No hotel. */
+  /** The list's hotel code, or null for Varna Collective. */
   current: string | null;
   hotels: HotelOption[];
 }
 
-/** Move a list to another hotel (or No hotel). Not offered once suppliers are invited. */
+/** Move a list to another hotel (or Varna Collective). Not offered once suppliers are invited. */
 export default function MoveList({ listId, current, hotels }: Props) {
   const [open, setOpen] = useState(false);
   return (

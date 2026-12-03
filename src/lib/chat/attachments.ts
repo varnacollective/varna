@@ -81,7 +81,7 @@ export async function download(path: string): Promise<Uint8Array | null> {
 const READ_BUDGET_MS = 280_000;
 
 /**
- * Make a list from attached files, for a hotel or No hotel (null), and start
+ * Make a list from attached files, for a hotel or Varna Collective (null), and start
  * reading it after the reply. Returns the new list's id.
  */
 export async function listFromAttachments(

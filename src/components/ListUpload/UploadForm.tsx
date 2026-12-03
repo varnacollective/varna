@@ -180,7 +180,7 @@ export default function UploadForm({ hotels: initialHotels, initialHotelId }: Pr
               disabled={busy}
               onChange={(e) => setHotelId(e.target.value)}
             >
-              <option value="" disabled>Choose the hotel this list is for, or No hotel</option>
+              <option value="" disabled>Choose the hotel this list is for, or Varna Collective</option>
               {hotels.map((h) => (
                 <option key={h.id} value={h.id}>{h.name}</option>
               ))}

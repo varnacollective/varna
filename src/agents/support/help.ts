@@ -73,7 +73,7 @@ export interface HelpUsage {
 /** Who is asking: from the signed-in invitation, never from the request. */
 export interface Asker {
   invitationId: string;
-  /** Hotel code, or null for "No hotel". */
+  /** Hotel code, or null for "Varna Collective". */
   clientId: string | null;
   enterpriseName: string;
 }

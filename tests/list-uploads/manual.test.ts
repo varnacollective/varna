@@ -7,7 +7,7 @@ const parse = (extra: Record<string, unknown>) => ManualSupplier.parse({ clientI
 const codes = (row: { issues: { code: string }[] }) => row.issues.map((i) => i.code);
 
 describe("adding a supplier by hand", () => {
-  it("needs the hotel chosen (No hotel is null) and a company name", () => {
+  it("needs the hotel chosen (Varna Collective is null) and a company name", () => {
     expect(ManualSupplier.safeParse({ company_name: "Example" }).success).toBe(false);
     expect(ManualSupplier.safeParse({ clientId: "", company_name: "Example" }).success).toBe(false);
     expect(ManualSupplier.safeParse({ clientId: null, company_name: "   " }).success).toBe(false);

@@ -37,8 +37,8 @@ export default async function ReviewUploadPage({ params }: PageProps<"/superadmi
       <PageHeader
         icon={ListChecks}
         title="Review Suppliers"
-        subtitle={`${upload.clientName ?? "No hotel"} · ${fileNames} · ${when}`}
-        back={{ href: hotelHref(upload.clientId ?? NO_HOTEL, "lists"), label: `Back to ${upload.clientName ?? "lists with no hotel"}` }}
+        subtitle={`${upload.clientName ?? "Varna Collective"} · ${fileNames} · ${when}`}
+        back={{ href: hotelHref(upload.clientId ?? NO_HOTEL, "lists"), label: `Back to ${upload.clientName ?? "Varna Collective"}` }}
         {...(canMove ? { actions: <MoveList listId={id} current={upload.clientId} hotels={hotels} /> } : {})}
       />
 

@@ -43,7 +43,7 @@ class EmailTeamNotifier implements TeamNotifier {
   questionWaiting: TeamNotifier["questionWaiting"] = (to, asker, question, reason) => {
     after(async () => {
       const db = createAdminClient();
-      let hotelName = "No hotel";
+      let hotelName = "Varna Collective";
       if (asker.clientId) {
         const { data } = await db
           .from("client_master")

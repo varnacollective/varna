@@ -16,7 +16,7 @@ import { listLink, MAX_ROWS, type ChatContext } from "./context";
 
 /** Tools that look things up. None of them changes anything. */
 
-const HotelId = z.string().trim().min(1).max(64).describe(`A hotel code such as CLT-001, or "${NO_HOTEL}" for No hotel.`);
+const HotelId = z.string().trim().min(1).max(64).describe(`A hotel code such as CLT-001, or "${NO_HOTEL}" for Varna Collective.`);
 const ListId = z.uuid().describe("A list's id (list_id).");
 const SupplierStatus = z.enum(VIEWS.map((v) => v.view) as [View, ...View[]]);
 
@@ -104,7 +104,7 @@ export const readTools: ChatTool<ChatContext>[] = [
   defineTool({
     name: "find_hotels",
     description:
-      "Find hotels (clients) by name or code, with how many suppliers each has in each state. Leave query empty to list all. Always includes No hotel when it matches.",
+      "Find hotels (clients) by name or code, with how many suppliers each has in each state. Leave query empty to list all. Always includes Varna Collective when it matches.",
     kind: "read",
     input: z.strictObject({ query: z.string().trim().max(100).optional() }),
     run: async ({ query }) => {

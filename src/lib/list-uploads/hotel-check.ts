@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { badRequest } from "./auth";
 
-/** An error response if the chosen hotel doesn't exist; null when it does or when "No hotel" (null) was chosen. */
+/** An error response if the chosen hotel doesn't exist; null when it does or when "Varna Collective" (null) was chosen. */
 export async function missingHotel(clientId: string | null): Promise<Response | null> {
   if (clientId === null) return null;
   const { data, error } = await createAdminClient()
