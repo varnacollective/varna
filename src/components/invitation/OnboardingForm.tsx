@@ -14,17 +14,22 @@ import { ReviewStep } from "./ReviewStep";
 import { ThankYouStep } from "./ThankYouStep";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import SectionNav from "./SectionNav";
+import HelpChat from "./HelpChat";
+import { missingRequired } from "@/lib/assessment/required";
 
 interface OnboardingFormProps {
   invitation: PartnerInvitation;
   initialData?: FormAnswers;
   initialDocs?: PartnerDocument[];
+  /** Longest help-chat question allowed. */
+  helpMaxChars: number;
 }
 
 export function OnboardingForm({
   invitation,
   initialData = {},
   initialDocs = [],
+  helpMaxChars,
 }: OnboardingFormProps) {
   // Step 0 = Welcome, 1-7 = Sections, 8 = Review, 9 = Thank you
   const [currentStep, setCurrentStep] = useState<number>(0);
@@ -152,6 +157,10 @@ export function OnboardingForm({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // The section on screen, so the help chat can explain its questions.
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const sectionText = () => (currentStep >= 1 && currentStep <= 7 ? (sectionRef.current?.innerText ?? "").slice(0, 4000) : "");
+
   const goToStep = (step: number) => {
     setCurrentStep(step);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -216,6 +225,7 @@ export function OnboardingForm({
         />
       )}
 
+      <div ref={sectionRef}>
       {currentStep === 1 && (
         <Section1Enterprise
           answers={answers}
@@ -280,6 +290,8 @@ export function OnboardingForm({
         />
       )}
 
+      </div>
+
       {currentStep === 8 && (
         <ReviewStep answers={answers} documents={documents} onGoTo={goToQuestion} onSubmit={handleSubmit} />
       )}
@@ -316,6 +328,19 @@ export function OnboardingForm({
         <p className="text-center text-[11px] text-[#9A8E84] pt-2">
           Your answers are saved automatically. You can return anytime using your invitation link.
         </p>
+      )}
+
+      {/* Help chat; while the form is open it can list what's left and jump to it. */}
+      {currentStep === 9 ? (
+        <HelpChat slug={invitation.slug} maxChars={helpMaxChars} />
+      ) : (
+        <HelpChat
+          slug={invitation.slug}
+          maxChars={helpMaxChars}
+          missing={missingRequired(answers, documents)}
+          onGoTo={goToQuestion}
+          section={sectionText}
+        />
       )}
     </div>
   );

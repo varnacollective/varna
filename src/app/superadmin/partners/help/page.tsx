@@ -12,7 +12,7 @@ export const metadata = { title: "Supplier help" };
 
 const TABS = [
   { id: "questions", label: "Questions" },
-  { id: "faq", label: "FAQ" },
+  { id: "faq", label: "Facts" },
   { id: "settings", label: "Settings & spend" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -37,7 +37,7 @@ export default async function SupplierHelpPage({ searchParams }: PageProps<"/sup
       <PageHeader
         icon={MessageCircleQuestion}
         title="Supplier help"
-        subtitle="Questions suppliers ask in the help chat, the FAQ the AI answers from, and its limits and spend."
+        subtitle="Questions suppliers ask in the help chat, the facts the AI answers from, and its limits and spend."
         back={{ href: "/superadmin/partners/invitations", label: "Back to invitations" }}
       />
       <nav aria-label="Supplier help sections" className="flex flex-wrap gap-2">
@@ -57,7 +57,7 @@ export default async function SupplierHelpPage({ searchParams }: PageProps<"/sup
       {tab === "questions" && (
         <QuestionsView questions={await listQuestions(filter)} filter={filter} hotelNames={hotelNames} highlight={highlight} />
       )}
-      {tab === "faq" && <FaqView entries={await listFaq()} suggestions={await faqSuggestions()} hotels={hotels} />}
+      {tab === "faq" && <FaqView entries={await listFaq()} suggestions={await faqSuggestions()} />}
       {tab === "settings" && (
         <SettingsView
           settings={await readSettings()}

@@ -1,4 +1,5 @@
 import React from "react";
+import type { Viewport } from "next";
 import "../invitation-styles.css";
 import SignOutButton from "@/components/invitation/SignOutButton";
 import { invitationForSlug, isSignedIn } from "@/lib/supplier-login/server";
@@ -6,6 +7,15 @@ import { invitationForSlug, isSignedIn } from "@/lib/supplier-login/server";
 export const metadata = {
   title: "Varna Enterprise Assessment | Partner Onboarding",
   description: "Proprietary Sustainability Standard framework for partner evaluation.",
+};
+
+// On Android, the page shrinks when the keyboard opens, so full-screen panels
+// (the help chat) stay above it. iPhones ignore this; the chat handles them.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 const helpEmail = process.env.VARNA_HELP_EMAIL || "yuvraj@varnacollective.com";
