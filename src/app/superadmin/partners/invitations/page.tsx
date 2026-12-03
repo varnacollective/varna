@@ -2,6 +2,8 @@ import React from "react";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { Mail } from "lucide-react";
 import InvitationsClientView from "./InvitationsClientView";
+import { reminderViews } from "@/lib/reminders/server";
+import { summarise, type ReminderSummary } from "@/lib/reminders/schedule";
 
 export const revalidate = 0;
 
@@ -21,6 +23,15 @@ export default async function PartnerInvitationsPage() {
 
   const invitations = invitationsRes.data || [];
   const clients = clientsRes.data || [];
+
+  // Where each invitation's reminders stand. The page still works without them.
+  const reminders: Record<string, ReminderSummary> = {};
+  try {
+    const views = await reminderViews(supabase, invitations.map((inv: { id: string }) => inv.id), new Date());
+    for (const [id, view] of views) reminders[id] = summarise(view);
+  } catch (err) {
+    console.error("[reminders] Reading for the Invitations page failed:", err instanceof Error ? err.message : err);
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
@@ -50,6 +61,7 @@ export default async function PartnerInvitationsPage() {
       <InvitationsClientView
         initialInvitations={invitations}
         clients={clients}
+        reminders={reminders}
       />
     </div>
   );

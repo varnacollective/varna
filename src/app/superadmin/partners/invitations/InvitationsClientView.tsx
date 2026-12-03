@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { invitationStatus } from "@/lib/invitations/status";
+import ReminderControl from "@/components/Reminders/ReminderControl";
+import type { ReminderSummary } from "@/lib/reminders/schedule";
 interface ClientOption {
   id: string;
   name: string;
@@ -47,9 +49,11 @@ interface InvitationRecord {
 export default function InvitationsClientView({
   initialInvitations,
   clients,
+  reminders,
 }: {
   initialInvitations: InvitationRecord[];
   clients: ClientOption[];
+  reminders: Record<string, ReminderSummary>;
 }) {
   const [invitations, setInvitations] = useState<InvitationRecord[]>(initialInvitations);
   const [search, setSearch] = useState("");
@@ -344,6 +348,7 @@ export default function InvitationsClientView({
               <th>Status</th>
               <th>Sent At</th>
               <th>Expires At</th>
+              <th>Reminders</th>
               <th style={{ textAlign: "right" }}>Actions</th>
             </tr>
           </thead>
@@ -351,7 +356,7 @@ export default function InvitationsClientView({
             {filteredInvitations.length === 0 ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   style={{
                     padding: "36px",
                     textAlign: "center",
@@ -410,6 +415,14 @@ export default function InvitationsClientView({
                       {inv.expires_at
                         ? new Date(inv.expires_at).toLocaleDateString()
                         : "—"}
+                    </td>
+                    <td>
+                      <ReminderControl
+                        compact
+                        invitationId={inv.id}
+                        initial={reminders[inv.id] ?? { state: "none" }}
+                        name={inv.enterprise_name}
+                      />
                     </td>
                     <td style={{ textAlign: "right" }}>
                       <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>

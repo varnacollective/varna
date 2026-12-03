@@ -14,6 +14,7 @@ import { FIELD_LABELS, pillOf } from "./labels";
 import FilePreview, { type PreviewTarget } from "./FilePreview";
 import { errorFrom } from "./read-stream";
 import { uploadedFile } from "./uploaded-file";
+import ReminderControl from "@/components/Reminders/ReminderControl";
 
 interface Props {
   supplier: ReviewSupplier;
@@ -124,6 +125,9 @@ export default function SupplierPanel({ supplier, suppliers, onSaved, onOpen, on
                 {!locked && " They get the existing-supplier email and can copy their answers."}
               </span>
             </p>
+          )}
+          {supplier.invitation_id && (
+            <ReminderControl invitationId={supplier.invitation_id} name={supplier.company_name ?? "this supplier"} />
           )}
           {supplier.issues.length > 0 && (
             <ul className="mb-5 flex flex-col gap-1.5">

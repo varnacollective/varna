@@ -17,6 +17,7 @@ const Email = z.object({
   html_body: z.string(),
   text_body: z.string(),
   attempts: z.number().int(),
+  kind: z.enum(["invite", "reminder"]).default("invite"),
 });
 
 const Claim = z.discriminatedUnion("state", [
@@ -53,10 +54,13 @@ export class SupabaseOutboxStore implements OutboxStore {
     const sentAt = new Date().toISOString();
     await this.finish(email, { status: "sent", sent_at: sentAt, provider_message_id: messageId, last_error: null });
     const [invitation, history] = await Promise.all([
-      this.db
-        .from("partner_invitations")
-        .update({ status: "sent", sent_at: sentAt, provider_message_id: messageId })
-        .eq("id", email.invitation_id),
+      // Only the invite marks the invitation sent: a reminder may go to one that's already opened.
+      email.kind === "reminder"
+        ? Promise.resolve({ error: null })
+        : this.db
+            .from("partner_invitations")
+            .update({ status: "sent", sent_at: sentAt, provider_message_id: messageId })
+            .eq("id", email.invitation_id),
       // A copy of what was sent, as the invitation's message history.
       this.db.from("invitation_messages").insert({
         invitation_id: email.invitation_id,
