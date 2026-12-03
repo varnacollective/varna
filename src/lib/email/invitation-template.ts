@@ -8,6 +8,9 @@
  *   button, so it looks the same in Gmail, Outlook and phones.
  * - The supplier signs in with a code sent to this address, so the email
  *   doesn't suggest forwarding the link.
+ * - A supplier who has already submitted an assessment gets the
+ *   existing-supplier version: they can copy their latest answers and
+ *   documents, check them and submit. It never names the other hotel.
  */
 
 export interface InvitationEmailParams {
@@ -19,6 +22,8 @@ export interface InvitationEmailParams {
   personal_note?: string | null;
   expires_at?: string | null;
   validity_days?: number | null;
+  /** Set when this email has already submitted an assessment: when the latest was submitted (ISO). */
+  returning?: { submittedAt: string } | null;
 }
 
 export interface RenderedEmail {
@@ -60,7 +65,7 @@ const LINE = "#E7E5E4";
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 export function renderInvitationEmail(params: InvitationEmailParams): RenderedEmail {
-  const { contact_person, enterprise_name, invitation_url, client_name, personal_note, expires_at, validity_days } = params;
+  const { contact_person, enterprise_name, invitation_url, client_name, personal_note, expires_at, validity_days, returning } = params;
 
   const helpEmail = process.env.VARNA_HELP_EMAIL || "yuvraj@varnacollective.com";
   const hotel = client_name?.trim() || null;
@@ -75,13 +80,24 @@ export function renderInvitationEmail(params: InvitationEmailParams): RenderedEm
   const subject = hotel
     ? `${hotel} has asked ${enterprise_name} for a sustainability assessment`
     : `Sustainability assessment for ${enterprise_name}`;
-  const preheader = "About 20–30 minutes. Save and come back anytime.";
+  const before = returning ? formatDate(returning.submittedAt) : null;
+  const preheader = returning
+    ? "Copy your earlier answers, check them, and submit."
+    : "About 20–30 minutes. Save and come back anytime.";
 
   const ask = hotel
     ? `${hotel} works with Varna Collective to understand the sustainability practices of its suppliers, and has asked ${enterprise_name} to complete a short assessment.`
     : `Varna Collective has asked ${enterprise_name} to complete a short sustainability assessment.`;
   const why =
     "It covers how you work with the environment, your people, your community and your craft. Your answers help us recognise what you already do well, and are shared only for this purpose.";
+  const copy = returning
+    ? `You've already completed a Varna assessment${before ? ` (last submitted on ${before})` : ""}, so you don't need to start again. When you open the link, you can copy your answers and documents from your most recent assessment into this one, change anything that's out of date, and submit. Your earlier assessment stays as it is. You can also start fresh instead.`
+    : null;
+  const button = returning ? "Open your assessment" : "Begin your assessment";
+  const expect = returning
+    ? `<strong>What to expect:</strong> if you copy your answers, checking them takes a few minutes. Your changes save as you go${expiry ? `; please submit before ${escapeHtml(expiry)}` : ""}.`
+    : `<strong>What to expect:</strong> about 20–30 minutes. Your answers save as you go, so you can stop and come back anytime${expiry ? ` before ${escapeHtml(expiry)}` : ""}.`;
+  const expectText = expect.replace(/<\/?strong>/g, "");
   const signIn = `When you open the link, we'll email a 6-digit sign-in code to this address.`;
 
   const greeting = name ? `Dear ${name},` : "Hello,";
@@ -111,7 +127,7 @@ ${hotel ? `<div style="font-family:${FONT};font-size:15px;line-height:22px;color
 <tr><td style="padding:20px 28px 8px 28px;">
 ${p(escapeHtml(greeting))}
 ${p(escapeHtml(ask))}
-${p(escapeHtml(why))}
+${p(escapeHtml(copy ?? why))}
 ${
   note
     ? `<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0;"><tr><td style="border-left:3px solid ${ACCENT};padding:4px 0 4px 14px;font-family:${FONT};font-size:16px;line-height:26px;color:${TEXT};">${escapeHtml(note)}</td></tr></table>`
@@ -122,20 +138,24 @@ ${
 <!--[if mso]>
 <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeHtml(invitation_url)}" style="height:48px;v-text-anchor:middle;width:260px;" arcsize="12%" fillcolor="${ACCENT}" stroke="f">
 <w:anchorlock/>
-<center style="color:#FFFFFF;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">Begin your assessment</center>
+<center style="color:#FFFFFF;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">${button}</center>
 </v:roundrect>
 <![endif]-->
 <!--[if !mso]><!-- -->
-<a href="${escapeHtml(invitation_url)}" target="_blank" style="display:inline-block;background-color:${ACCENT};color:#FFFFFF;font-family:${FONT};font-size:16px;font-weight:bold;line-height:48px;text-decoration:none;padding:0 32px;border-radius:6px;">Begin your assessment</a>
+<a href="${escapeHtml(invitation_url)}" target="_blank" style="display:inline-block;background-color:${ACCENT};color:#FFFFFF;font-family:${FONT};font-size:16px;font-weight:bold;line-height:48px;text-decoration:none;padding:0 32px;border-radius:6px;">${button}</a>
 <!--<![endif]-->
 </td></tr>
 </table>
 ${p(escapeHtml(signIn))}
-${p(`<strong>What to expect:</strong> about 20–30 minutes. Your answers save as you go, so you can stop and come back anytime${expiry ? ` before ${escapeHtml(expiry)}` : ""}.`)}
-${p("<strong>Keep these handy:</strong>", "margin-bottom:8px;")}
+${p(expect)}
+${
+  returning
+    ? ""
+    : `${p("<strong>Keep these handy:</strong>", "margin-bottom:8px;")}
 <ul style="margin:0 0 16px 0;padding-left:20px;font-family:${FONT};font-size:16px;line-height:26px;color:${TEXT};">
 ${DOCUMENTS.map((d) => `<li>${escapeHtml(d)}</li>`).join("\n")}
-</ul>
+</ul>`
+}
 ${p(`Questions? Use <strong>Need help?</strong> on the assessment page, or email <a href="mailto:${escapeHtml(helpEmail)}" style="color:${ACCENT};">${escapeHtml(helpEmail)}</a>.`)}
 </td></tr>
 <tr><td style="padding:16px 28px 24px 28px;border-top:1px solid ${LINE};">
@@ -151,12 +171,12 @@ ${p(`Questions? Use <strong>Need help?</strong> on the assessment page, or email
   const text = [
     greeting,
     ask,
-    why,
+    copy ?? why,
     ...(note ? [note] : []),
-    `Begin your assessment: ${invitation_url}`,
+    `${button}: ${invitation_url}`,
     signIn,
-    `What to expect: about 20–30 minutes. Your answers save as you go, so you can stop and come back anytime${expiry ? ` before ${expiry}` : ""}.`,
-    `Keep these handy:\n${DOCUMENTS.map((d) => `- ${d}`).join("\n")}`,
+    expectText,
+    ...(returning ? [] : [`Keep these handy:\n${DOCUMENTS.map((d) => `- ${d}`).join("\n")}`]),
     `Questions? Use "Need help?" on the assessment page, or email ${helpEmail}.`,
     `---\nVarna Collective · Evidence to Impact\nYou received this because ${hotel ?? "Varna Collective"} asked for an assessment from ${enterprise_name}.`,
   ].join("\n\n");

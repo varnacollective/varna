@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/utils/supabase/admin";
-import { markBadEmailDomains, markExistingSuppliers, markInOtherLists } from "./checks";
+import { markBadEmailDomains, markExistingSuppliers, markInOtherLists, markSameNameOnVarna } from "./checks";
 import { manualRow, type ManualSupplier } from "./manual";
 
 /**
@@ -27,6 +27,7 @@ export async function addSupplier(
     const row = manualRow(input, { id: randomUUID(), uploadId: upload.id });
     await markBadEmailDomains([row]);
     await markExistingSuppliers(db, [row]);
+    await markSameNameOnVarna(db, [row]);
     await markInOtherLists(db, [row], { clientId: input.clientId, uploadId: upload.id });
     const { error: rowError } = await db.from("list_upload_suppliers").insert(row);
     if (rowError) throw new Error(rowError.message);

@@ -51,4 +51,23 @@ describe("invitation email", () => {
     expect(email.html).not.toContain("<b>X</b>");
     expect(email.html).toContain("&lt;script&gt;");
   });
+
+  it("existing-supplier version: offers to copy their latest answers, never names the other hotel", () => {
+    const email = renderInvitationEmail({ ...base, client_name: "Example Hotel B", returning: { submittedAt: "2026-11-12T10:00:00Z" } });
+    expect(email.subject).toBe("Example Hotel B has asked Example Weavers for a sustainability assessment");
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain("already completed a Varna assessment (last submitted on 12 November 2026)");
+      expect(body).toContain("copy your answers and documents from your most recent assessment");
+      expect(body).toContain("Your earlier assessment stays as it is");
+      expect(body).toContain("Open your assessment");
+      expect(body).not.toContain("Keep these handy");
+    }
+    expect(email.text).toContain("please submit before 9 January 2027");
+  });
+
+  it("new suppliers get the normal invite", () => {
+    const email = renderInvitationEmail({ ...base, returning: null });
+    expect(email.text).toContain("Begin your assessment");
+    expect(email.text).not.toContain("already completed");
+  });
 });

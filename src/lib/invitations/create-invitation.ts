@@ -3,11 +3,16 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { generatePartnerSlug } from "@/lib/slug";
 import { generateInvitationEmail } from "@/lib/email/invitation-template";
 import { queueEmail } from "@/lib/email-outbox/queue";
+import { latestAssessment, type PastAssessment } from "@/lib/existing-suppliers/lookup";
 
 /**
  * Invite one supplier: create the supplier, link it to the hotel, create the
  * invitation, queue the email, and record it. Every supplier comes this way,
  * after review, whether it was in an uploaded list or added by hand.
+ *
+ * A supplier whose email has already submitted an assessment (for any
+ * hotel) gets the existing-supplier email, and on the form can copy their
+ * latest answers. Never the normal invite.
  *
  * "preview" only renders the email; "save" stores it unsent; "send" also
  * queues the email. The outbox worker sends it and marks the invitation
@@ -39,7 +44,11 @@ export interface InvitationContext {
   origin: string;
 }
 
+/** Which email the supplier gets: the normal invite, or the existing-supplier one. */
+export type EmailKind = "new" | "existing";
+
 export interface InvitationPreview {
+  email_kind: EmailKind;
   preview_html: string;
   invitation_url: string;
   slug: string;
@@ -51,6 +60,7 @@ export interface InvitationCreated {
   invitation_url: string;
   /** "queued": the email is waiting in the outbox; "pending": saved, no email. */
   status: "queued" | "pending";
+  email_kind: EmailKind;
   supplier_id: string;
   invitation_id: string;
 }
@@ -113,6 +123,16 @@ export async function createInvitation(
     if (clientData?.client_name) clientName = clientData.client_name;
   }
 
+  let past: PastAssessment | null;
+  try {
+    past = await latestAssessment(supabase, contact_email);
+  } catch (err) {
+    // Never send the normal invite to someone who may already be on Varna.
+    console.error("Checking for an earlier assessment failed:", err instanceof Error ? err.message : err);
+    return failure(500, "Couldn't check whether this supplier is already on Varna. Please try again.");
+  }
+  const email_kind: EmailKind = past ? "existing" : "new";
+
   const emailData = generateInvitationEmail({
     enterprise_name: enterprise_name.trim(),
     contact_person: contact_person.trim(),
@@ -120,13 +140,14 @@ export async function createInvitation(
     client_name: clientName,
     personal_note: personal_note?.trim() || null,
     validity_days: validity,
+    returning: past ? { submittedAt: past.submittedAt } : null,
   });
 
   if (action === "preview") {
     return {
       ok: true,
       kind: "preview",
-      body: { preview_html: emailData.html, invitation_url, slug, subject: emailData.subject },
+      body: { email_kind, preview_html: emailData.html, invitation_url, slug, subject: emailData.subject },
     };
   }
 
@@ -181,6 +202,7 @@ export async function createInvitation(
       created_by: createdBy,
       sent_at: null,
       expires_at: expiresAt,
+      copy_from: past?.invitationId ?? null,
     })
     .select("id")
     .single<{ id: string }>();
@@ -232,6 +254,7 @@ export async function createInvitation(
       contact_email,
       status,
       action,
+      email_kind,
     },
   });
 
@@ -242,6 +265,7 @@ export async function createInvitation(
       slug,
       invitation_url,
       status,
+      email_kind,
       supplier_id: supplierId,
       invitation_id: invitationId,
     },

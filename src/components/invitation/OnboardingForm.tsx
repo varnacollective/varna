@@ -206,6 +206,13 @@ export function OnboardingForm({
         </div>
       )}
 
+      {invitation.copy_choice === "copy" && currentStep <= 8 && (
+        <p role="note" className="rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] px-4 py-3 text-[15px] leading-relaxed text-[#4A433D]">
+          Your answers and documents are copied from your last assessment. Check each section and change anything
+          that&apos;s out of date before you submit.
+        </p>
+      )}
+
       {currentStep >= 1 && currentStep <= 7 && (
         <p className="text-[14px] text-[#6B6259]">
           Questions marked <span className="font-bold text-[#C0392B]" aria-hidden="true">*</span>

@@ -59,6 +59,8 @@ export function supplierLine(s: ReviewSupplier) {
     category: s.category,
     status: s.invitation_id ? `Invited (${invitationStatus(s.invitation?.status).label})` : viewInfo(view).label,
     reasons: s.issues.filter((i) => i.level === "attention").map((i) => i.message),
+    // Submitted an assessment before (any hotel): gets the existing-supplier email and can copy their answers.
+    ...(s.on_varna ? { already_on_varna: `yes, last submitted ${s.on_varna.slice(0, 10)}` } : {}),
   };
 }
 

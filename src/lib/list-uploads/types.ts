@@ -94,6 +94,8 @@ export interface ReviewSupplier {
   decision: Decision;
   duplicate_of: string | null;
   invitation_id: string | null;
+  /** When this email last submitted an assessment on Varna (any hotel), or null. Read live. */
+  on_varna: string | null;
   /** The invitation, once invited: its status lives in partner_invitations. */
   invitation: { status: string } | null;
 }

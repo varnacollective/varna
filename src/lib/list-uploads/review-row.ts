@@ -40,6 +40,7 @@ const ISSUE_FIELD: Record<string, EditableField> = {
   invalid_phone: "phone",
   corrupted_value: "phone",
   in_other_list: "email",
+  same_name_on_varna: "email",
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -61,6 +62,16 @@ export function existingSupplierIssue(): Issue {
     code: "already_supplier",
     level: "attention",
     message: "This email is already in the supplier list",
+  };
+}
+
+/** The name matches a supplier already on Varna, but the email doesn't. */
+export function sameNameIssue(emails: readonly string[]): Issue {
+  const shown = emails.length > 3 ? [...emails.slice(0, 3), `${String(emails.length - 3)} more`] : emails;
+  return {
+    code: "same_name_on_varna",
+    level: "attention",
+    message: `Same name as a supplier already on Varna, with a different email (${shown.join(", ")}). If it's the same supplier, use that email so they get the existing-supplier email and can copy their answers.`,
   };
 }
 

@@ -16,6 +16,7 @@ const REASONS: readonly (readonly [code: string, label: string])[] = [
   ["invalid_email", "Email not valid"],
   ["email_domain", "Email domain looks wrong"],
   ["email_suggestion", "Possible typo in email"],
+  ["same_name_on_varna", "Same name on Varna"],
   ["already_supplier", "Already a supplier"],
   ["in_other_list", "Already in this hotel"],
   ["possible_duplicate", "Possible duplicate"],
@@ -29,6 +30,7 @@ const REASONS: readonly (readonly [code: string, label: string])[] = [
   ["multiple_suppliers_in_cell", "Shares a cell with another"],
   ["no_contact_name", "No contact name"],
   ["read_from_image", "Read from PDF or photo"],
+  ["on_varna", "Already on Varna"],
 ];
 
 const ORDER = new Map(REASONS.map(([code], n) => [code, n]));
@@ -43,7 +45,9 @@ export function reasonLabel(code: string): string | undefined {
  * things worth knowing. Name and email are read from the row itself, so
  * they stay right after an edit.
  */
-export function reasonsOf(row: Pick<ReviewSupplier, "company_name" | "email" | "issues">): Reason[] {
+export function reasonsOf(
+  row: Pick<ReviewSupplier, "company_name" | "email" | "issues"> & Partial<Pick<ReviewSupplier, "on_varna">>,
+): Reason[] {
   const found = new Map<string, Reason>();
   if (!row.company_name?.trim()) found.set("missing_name", reason("missing_name", "attention"));
   if (!row.email?.trim()) found.set("missing_email", reason("missing_email", "attention"));
@@ -55,6 +59,9 @@ export function reasonsOf(row: Pick<ReviewSupplier, "company_name" | "email" | "
     if (issue.code === "missing_name" || issue.code === "missing_email") continue;
     found.set(issue.code, { code: issue.code, label: LABEL.get(issue.code) ?? issue.message, level: issue.level });
   }
+
+  // Live: they've submitted an assessment before, so they get the existing-supplier email.
+  if (row.on_varna) found.set("on_varna", reason("on_varna", "info"));
 
   return [...found.values()].sort(
     (a, b) => rank(a.level) - rank(b.level) || (ORDER.get(a.code) ?? REASONS.length) - (ORDER.get(b.code) ?? REASONS.length),

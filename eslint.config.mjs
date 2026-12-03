@@ -60,6 +60,10 @@ const eslintConfig = defineConfig([
       "src/components/SupplierHelp/**/*.{ts,tsx}",
       "src/components/invitation/HelpChat.tsx",
       "tests/supplier-help/**/*.ts",
+      "src/lib/existing-suppliers/**/*.ts",
+      "src/app/api/invitation/[[]slug]/copy/**/*.ts",
+      "src/components/invitation/CopyChoice.tsx",
+      "tests/existing-suppliers/**/*.ts",
     ],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {

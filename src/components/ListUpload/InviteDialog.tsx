@@ -16,6 +16,8 @@ interface Props {
 interface Preview {
   subject: string;
   html: string;
+  /** "existing": the supplier is already on Varna and gets the existing-supplier email. */
+  kind: "new" | "existing";
 }
 
 interface Queued {
@@ -71,8 +73,8 @@ export default function InviteDialog({ suppliers, onInvited, onClose }: Props) {
         body: JSON.stringify({ supplierId: current.id, action: "preview" }),
       });
       const result = response.ok
-        ? (({ subject, preview_html }) => ({ subject, html: preview_html }))(
-            (await response.json()) as { subject: string; preview_html: string },
+        ? (({ subject, preview_html, email_kind }) => ({ subject, html: preview_html, kind: email_kind }))(
+            (await response.json()) as { subject: string; preview_html: string; email_kind: Preview["kind"] },
           )
         : { error: await errorFrom(response) };
       if (!stop.signal.aborted) setPreviews((p) => ({ ...p, [current.id]: result }));
@@ -159,6 +161,8 @@ export default function InviteDialog({ suppliers, onInvited, onClose }: Props) {
   const toCheck = (summary?.needsCheck ?? []).map((e) => nameOf.get(e.invitation_id) ?? "Supplier");
   const finishedCount = summary ? summary.sent + summary.failed.length + summary.needsCheck.length : 0;
   const estimate = Math.ceil(queue.length / (progress?.perMinute ?? 30));
+  // Which email each gets is decided again when it's sent; this is the count as of now.
+  const existing = queue.filter((s) => s.on_varna).length;
 
   return (
     <dialog
@@ -193,6 +197,11 @@ export default function InviteDialog({ suppliers, onInvited, onClose }: Props) {
                 <p className="truncate font-medium">{current?.company_name}</p>
                 <p className="truncate text-xs text-[var(--sa-muted)]">To: {current?.email}</p>
               </div>
+              {preview && !("error" in preview) && (
+                <span className={`sa-pill shrink-0 ${preview.kind === "existing" ? "sa-pill-sent" : "sa-pill-draft"}`}>
+                  {preview.kind === "existing" ? "Existing-supplier email" : "Invitation email"}
+                </span>
+              )}
               <div className="flex items-center gap-1">
                 <button type="button" className="cursor-pointer disabled:cursor-not-allowed! rounded p-1.5 hover:bg-[var(--sa-sand)] disabled:opacity-40" disabled={index === 0} onClick={() => setIndex(index - 1)} aria-label="Previous email">
                   <ChevronLeft className="h-4 w-4" aria-hidden />
@@ -269,6 +278,8 @@ export default function InviteDialog({ suppliers, onInvited, onClose }: Props) {
           {phase === "preview" ? (
             <>
               <p className="flex-1 text-xs text-[var(--sa-muted)]">
+                {existing > 0 &&
+                  `${existing === queue.length ? (existing === 1 ? "This supplier is" : "All are") : `${String(existing)} of ${String(queue.length)} ${existing === 1 ? "is" : "are"}`} already on Varna and get the existing-supplier email. `}
                 Each email is sent with the supplier&apos;s own details. The server sends them, about {estimate} min for all; you don&apos;t need to keep this open.
               </p>
               <button type="button" className="cursor-pointer sa-btn-primary" onClick={() => void queueAll()}>
