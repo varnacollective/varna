@@ -25,7 +25,7 @@ const NUMBERS: { key: NumberKey; label: string; hint: string; step: number }[] =
   { key: "supplierDailyQuestions", label: "AI answers per supplier per day", hint: "AI answers per supplier per day. Past this their questions go to the team.", step: 1 },
   { key: "supplierTotalQuestions", label: "AI answers per supplier in total", hint: "AI answers per supplier ever. Past this their questions go to the team.", step: 1 },
   { key: "maxQuestionChars", label: "Longest question (characters)", hint: "Longer questions are refused.", step: 10 },
-  { key: "supplierTotalUsd", label: "AI spend per supplier in total (US$)", hint: "Help chat and document reading together. A supplier usually uses about 1¢.", step: 0.05 },
+  { key: "supplierTotalUsd", label: "AI spend per supplier in total (US$)", hint: "Help chat and document reading together. Past this the supplier gets no more AI.", step: 0.05 },
   { key: "hotelMonthlyUsd", label: "AI budget per hotel per month (US$)", hint: "Help chat and document reading. Default for every hotel; set a hotel's own below.", step: 0.5 },
   { key: "overallMonthlyUsd", label: "AI budget for all hotels per month (US$)", hint: "Over this, questions go to the team and documents aren't read.", step: 1 },
 ];
