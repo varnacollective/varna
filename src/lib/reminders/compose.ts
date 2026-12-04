@@ -74,7 +74,7 @@ export function progressOf(answers: Answers | null, docs: readonly UploadedDoc[]
   return {
     answered: applies.length - missing.length,
     total: applies.length,
-    missing: missing.map((r) => `${r.ref} ${r.label}`),
+    missing: missing.map((r) => (r.ref === "Documents" ? `Upload: ${r.label}` : `${r.ref} ${r.label}`)),
   };
 }
 
