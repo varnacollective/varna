@@ -136,7 +136,7 @@ function FieldInput({ id, hintId, question: q, ...ctx }: FieldContext & { id: st
     case "suppliers":
       return <SuppliersField value={ctx.answers[q.key]} onChange={set} />;
     case "products":
-      return <ProductsField {...ctx} value={ctx.answers[q.key]} onChange={set} />;
+      return <ProductsField {...ctx} />;
     case "video":
       return <VideoField {...ctx} question={q} />;
     case "upload":

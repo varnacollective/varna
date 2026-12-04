@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronDown, Download, Loader2, Plus, Star, Trash2, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Download, FileText, Loader2, Plus, Star, Trash2, Upload } from "lucide-react";
 import {
   MAX_PRODUCTS,
   PRODUCT_FIELDS,
@@ -14,24 +14,41 @@ import {
   type Product,
   type ProductField,
 } from "@/lib/assessment/products";
+import {
+  PRODUCTS_KEY,
+  forgetSheet,
+  hasData,
+  mergeSheet,
+  removeProduct,
+  sheetMessage,
+  sheetRemovalWarning,
+} from "@/lib/assessment/product-sheet";
 import { PRODUCT_SHEET_REF } from "@/lib/assessment/documents";
 import { uploadFile } from "@/components/invitation/upload-file";
+import type { PartnerDocument } from "@/components/invitation/types";
 import type { FieldContext } from "./QuestionField";
 import { RequiredMark } from "./QuestionField";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { FileLink } from "./FileLink";
 
-interface Props extends Omit<FieldContext, "onChange" | "answers"> {
-  value: unknown;
-  onChange: (products: Product[]) => void;
-}
+type Confirming = { kind: "product"; index: number; name: string } | { kind: "sheet"; doc: PartnerDocument } | null;
 
-/** The product line sheet: one card per product, typed in or read from the Excel sheet. */
-export function ProductsField({ value, onChange, slug, documents, onDocumentsChange }: Props) {
-  const products = productsOf(value);
+/**
+ * The product line sheet: one card per product, typed in or read from the
+ * Excel sheet. Sheets are kept as the supplier's files; uploading one again
+ * updates what it gave, and removing one removes what it added (see
+ * `product-sheet.ts`).
+ */
+export function ProductsField({ answers, onChange, slug, documents, onDocumentsChange }: FieldContext) {
+  const products = productsOf(answers[PRODUCTS_KEY]);
+  const sheets = documents.filter((d) => d.question_ref === PRODUCT_SHEET_REF);
   const [open, setOpen] = useState<number | null>(products.length === 0 ? null : products.findIndex((p) => productProblems(p).length > 0));
   const [sheetState, setSheetState] = useState<{ busy: boolean; message: string | null; error: string | null }>({ busy: false, message: null, error: null });
+  const [confirming, setConfirming] = useState<Confirming>(null);
+  const [removingSheet, setRemovingSheet] = useState<string | null>(null);
   const sheetInputId = useId();
 
-  const save = (next: Product[]) => onChange(next);
+  const save = (next: Product[]) => onChange({ [PRODUCTS_KEY]: next });
   const update = (index: number, patch: Partial<Product>) => {
     save(
       products.map((p, i) => {
@@ -46,9 +63,35 @@ export function ProductsField({ value, onChange, slug, documents, onDocumentsCha
     setOpen(products.length);
   };
   const remove = (index: number) => {
-    save(products.filter((_, i) => i !== index));
-    setOpen(null);
+    onChange(removeProduct(answers, index));
+    setOpen(open === null || open === index ? null : open > index ? open - 1 : open);
   };
+  // Asked first only when there's something to lose.
+  const askRemove = (index: number) => {
+    const product = products[index];
+    if (!product) return;
+    if (hasData(product)) setConfirming({ kind: "product", index, name: product.name.trim() || `Product ${String(index + 1)}` });
+    else remove(index);
+  };
+
+  async function removeSheet(doc: PartnerDocument) {
+    setRemovingSheet(doc.id);
+    setSheetState({ busy: false, message: null, error: null });
+    try {
+      const res = await fetch(`/api/invitation/${encodeURIComponent(slug)}/upload?documentId=${encodeURIComponent(doc.id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      const removal = forgetSheet(answers, doc.id);
+      onDocumentsChange(documents.filter((d) => d.id !== doc.id));
+      onChange(removal.updates);
+      setOpen(null);
+      const what = removal.removed === 0 ? "" : ` and the ${removal.removed === 1 ? "product" : `${String(removal.removed)} products`} it added`;
+      setSheetState({ busy: false, message: `Removed ${doc.file_name}${what}.`, error: null });
+    } catch {
+      setSheetState({ busy: false, message: null, error: `"${doc.file_name}" couldn't be removed. Please try again.` });
+    } finally {
+      setRemovingSheet(null);
+    }
+  }
 
   async function downloadTemplate() {
     const XLSX = await import("xlsx");
@@ -74,22 +117,30 @@ export function ProductsField({ value, onChange, slug, documents, onDocumentsCha
         setSheetState({ busy: false, message: null, error: result.error });
         return;
       }
-      const room = MAX_PRODUCTS - products.length;
-      const added = result.products.slice(0, room);
-      save([...products, ...added]);
-      setOpen(null);
-      // The sheet is kept with their files, as the source of these rows.
-      let kept = true;
-      try {
-        onDocumentsChange([...documents, await uploadFile(slug, PRODUCT_SHEET_REF, file, () => undefined)]);
-      } catch {
-        kept = false;
+      // A sheet that changes nothing isn't kept a second time.
+      const plan = mergeSheet(answers, result.products, null);
+      if (!plan.changed) {
+        setSheetState({ busy: false, message: sheetMessage(plan, result.skipped), error: null });
+        return;
       }
-      const parts = [`Added ${String(added.length)} product${added.length === 1 ? "" : "s"} from the sheet. Please check each one.`];
-      if (result.skipped > 0) parts.push(`${String(result.skipped)} row${result.skipped === 1 ? "" : "s"} without a product name skipped.`);
-      if (added.length < result.products.length) parts.push(`Only ${String(MAX_PRODUCTS)} products fit.`);
-      if (!kept) parts.push("The file itself couldn't be saved; your products are.");
-      setSheetState({ busy: false, message: parts.join(" "), error: null });
+      // The sheet is kept with their files, as the source of these rows.
+      let doc: PartnerDocument | null = null;
+      try {
+        doc = await uploadFile(slug, PRODUCT_SHEET_REF, file, () => undefined);
+      } catch {
+        doc = null;
+      }
+      if (doc) {
+        const merge = mergeSheet(answers, result.products, { id: doc.id, name: doc.file_name });
+        onDocumentsChange([...documents, doc]);
+        onChange(merge.updates);
+        setSheetState({ busy: false, message: sheetMessage(merge, result.skipped), error: null });
+      } else {
+        // Without the file there's nothing to remove them with: the rows are simply theirs.
+        onChange(plan.updates);
+        setSheetState({ busy: false, message: `${sheetMessage(plan, result.skipped)} The file itself couldn't be saved; your products are.`, error: null });
+      }
+      setOpen(null);
     } catch {
       setSheetState({ busy: false, message: null, error: "This file couldn't be read. Please upload the Excel sheet (.xlsx)." });
     }
@@ -120,6 +171,25 @@ export function ProductsField({ value, onChange, slug, documents, onDocumentsCha
             Upload filled sheet
           </label>
         </div>
+        {sheets.length > 0 && (
+          <ul className="space-y-1.5">
+            {sheets.map((doc) => (
+              <li key={doc.id} className="flex items-center gap-2 rounded-lg border border-[#E7DFD3] bg-white px-3 py-2 text-[14px]">
+                <FileText className="h-4 w-4 shrink-0 text-[#9A4A2E]" aria-hidden="true" />
+                <FileLink slug={slug} doc={doc} className="min-w-0 flex-1 text-[#1E1A16]" />
+                <button
+                  type="button"
+                  onClick={() => setConfirming({ kind: "sheet", doc })}
+                  disabled={removingSheet === doc.id}
+                  className="shrink-0 rounded p-1.5 text-[#9A8E84] hover:text-[#C0392B] focus-visible:outline-2 focus-visible:outline-[#9A4A2E] disabled:opacity-50"
+                >
+                  {removingSheet === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
+                  <span className="sr-only">Remove {doc.file_name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div aria-live="polite">
           {sheetState.message && <p className="text-[13px] text-[#2D7D46]">{sheetState.message}</p>}
           {sheetState.error && (
@@ -141,7 +211,7 @@ export function ProductsField({ value, onChange, slug, documents, onDocumentsCha
               open={open === index}
               onToggle={() => setOpen(open === index ? null : index)}
               onChange={(patch) => update(index, patch)}
-              onRemove={() => remove(index)}
+              onRemove={() => askRemove(index)}
             />
           ))}
         </ul>
@@ -152,6 +222,18 @@ export function ProductsField({ value, onChange, slug, documents, onDocumentsCha
           <Plus className="h-4 w-4" aria-hidden="true" /> {products.length === 0 ? "Add a product" : "Add another product"}
         </button>
       )}
+
+      <ConfirmDialog
+        title={confirming === null ? null : `Remove ${confirming.kind === "product" ? confirming.name : confirming.doc.file_name}?`}
+        message={confirming === null ? null : confirming.kind === "product" ? "Its details will be lost." : sheetRemovalWarning(forgetSheet(answers, confirming.doc.id))}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => {
+          const target = confirming;
+          setConfirming(null);
+          if (target?.kind === "product") remove(target.index);
+          else if (target?.kind === "sheet") void removeSheet(target.doc);
+        }}
+      />
     </div>
   );
 }
@@ -176,30 +258,40 @@ function ProductCard({
   const name = product.name.trim() || `Product ${String(index + 1)}`;
   return (
     <li className="overflow-hidden rounded-lg border border-[#E7DFD3] bg-white">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-[#FAF7F2] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#9A4A2E]"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 truncate text-[15px] font-medium text-[#1E1A16]">
-            {product.hero === "Yes" && <Star className="h-4 w-4 shrink-0 fill-[#9A4A2E] text-[#9A4A2E]" aria-label="Best-known product" />}
-            {name}
+      <div className="flex items-stretch">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={panelId}
+          className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 pr-1 text-left hover:bg-[#FAF7F2] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#9A4A2E]"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 truncate text-[15px] font-medium text-[#1E1A16]">
+              {product.hero === "Yes" && <Star className="h-4 w-4 shrink-0 fill-[#9A4A2E] text-[#9A4A2E]" aria-label="Best-known product" />}
+              {name}
+            </span>
+            <span className={`flex items-center gap-1 text-[13px] ${problems.length === 0 ? "text-[#2D7D46]" : "text-[#9A4A2E]"}`}>
+              {problems.length === 0 ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Complete
+                </>
+              ) : (
+                `${String(problems.length)} to fill in`
+              )}
+            </span>
           </span>
-          <span className={`flex items-center gap-1 text-[13px] ${problems.length === 0 ? "text-[#2D7D46]" : "text-[#9A4A2E]"}`}>
-            {problems.length === 0 ? (
-              <>
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Complete
-              </>
-            ) : (
-              `${String(problems.length)} to fill in`
-            )}
-          </span>
-        </span>
-        <ChevronDown className={`h-5 w-5 shrink-0 text-[#6B6259] transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-      </button>
+          <ChevronDown className={`h-5 w-5 shrink-0 text-[#6B6259] transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="shrink-0 px-3 text-[#9A8E84] hover:bg-[#FAF7F2] hover:text-[#C0392B] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#9A4A2E]"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          <span className="sr-only">Remove {name}</span>
+        </button>
+      </div>
 
       {open && (
         <div id={panelId} className="space-y-3 border-t border-[#E7DFD3] p-3 sm:p-4">
@@ -215,9 +307,6 @@ function ProductCard({
               ))}
             </ul>
           )}
-          <button type="button" onClick={onRemove} className="inv-btn-ghost !px-2 !text-[14px] hover:!text-[#C0392B]">
-            <Trash2 className="h-4 w-4" aria-hidden="true" /> Remove {name}
-          </button>
         </div>
       )}
     </li>
