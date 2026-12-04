@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { AlertCircle, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { MAX_FILE_BYTES, MAX_VIDEO_BYTES, limitLabel, sizeLabel } from "@/lib/supplier-uploads/rules";
 import { uploadFile } from "@/components/invitation/upload-file";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { FileLink } from "./FileLink";
 import type { PartnerDocument } from "@/components/invitation/types";
 
@@ -34,15 +35,6 @@ export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, ac
   const [removing, setRemoving] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<PartnerDocument | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (confirming && !dialog.open) dialog.showModal();
-    if (!confirming && dialog.open) dialog.close();
-  }, [confirming]);
   const forVideo = accept.startsWith("video");
   const files = documents.filter((d) => d.question_ref != null && refs.includes(d.question_ref));
   const ref = refs[0] ?? "";
@@ -163,40 +155,16 @@ export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, ac
           ))}
         </ul>
       )}
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={titleId}
-        onClose={() => setConfirming(null)}
-        className="m-auto w-[min(92vw,26rem)] rounded-xl border border-[#E7DFD3] bg-white p-5 text-[#1E1A16] shadow-xl backdrop:bg-black/40"
-      >
-        {confirming && (
-          <div className="space-y-4">
-            <h3 id={titleId} className="break-words text-[17px] font-semibold">
-              Remove {confirming.file_name}?
-            </h3>
-            {(() => {
-              const warning = removalWarning?.(confirming);
-              return warning ? <p className="text-[15px] leading-relaxed text-[#4A433D]">{warning}</p> : null;
-            })()}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button type="button" autoFocus onClick={() => setConfirming(null)} className="inv-btn-secondary !py-2.5">
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const doc = confirming;
-                  setConfirming(null);
-                  void remove(doc);
-                }}
-                className="inv-btn-primary !bg-[#B42318] !py-2.5 hover:!bg-[#912018]"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        )}
-      </dialog>
+      <ConfirmDialog
+        title={confirming ? `Remove ${confirming.file_name}?` : null}
+        message={confirming ? removalWarning?.(confirming) : null}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => {
+          const doc = confirming;
+          setConfirming(null);
+          if (doc) void remove(doc);
+        }}
+      />
     </div>
   );
 }
