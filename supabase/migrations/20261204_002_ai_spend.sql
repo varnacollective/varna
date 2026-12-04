@@ -2,6 +2,10 @@
 -- reading count toward the same hotel and overall monthly budgets, and each
 -- supplier has an AI allowance in total (help chat + reading).
 
+-- Document reading can be switched off on its own (the help chat has ai_enabled).
+alter table public.supplier_help_settings
+  add column if not exists document_reading_enabled boolean not null default true;
+
 -- What each document read cost (every try), in US dollars.
 alter table public.supplier_document_reads
   add column if not exists cost_usd numeric(12, 6) not null default 0;

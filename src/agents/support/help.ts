@@ -34,7 +34,10 @@ import {
 } from "./answer-task";
 
 export interface HelpSettings {
+  /** The help chat's AI. */
   aiEnabled: boolean;
+  /** Reading uploaded documents to fill in answers. */
+  documentReadingEnabled: boolean;
   /** Who is emailed when a question needs the team. */
   notifyEmails: string[];
   supplierDailyQuestions: number;
@@ -53,6 +56,7 @@ export interface HelpSettings {
 
 export const DEFAULT_SETTINGS: HelpSettings = {
   aiEnabled: false,
+  documentReadingEnabled: true,
   notifyEmails: [],
   supplierDailyQuestions: 20,
   supplierTotalQuestions: 100,

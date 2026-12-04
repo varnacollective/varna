@@ -188,6 +188,7 @@ const usd = z.number().min(0).max(100_000);
 
 export const SettingsBody = z.strictObject({
   aiEnabled: z.boolean(),
+  documentReadingEnabled: z.boolean(),
   notifyEmails: z.array(z.email().max(254)).max(20),
   supplierDailyQuestions: z.number().int().min(1).max(1000),
   supplierTotalQuestions: z.number().int().min(1).max(10_000),
@@ -209,6 +210,7 @@ export async function saveSettings(s: z.infer<typeof SettingsBody>, by: string):
     .upsert({
       id: 1,
       ai_enabled: s.aiEnabled,
+      document_reading_enabled: s.documentReadingEnabled,
       notify_emails: [...new Set(s.notifyEmails.map((e) => e.toLowerCase()))],
       supplier_daily_questions: s.supplierDailyQuestions,
       supplier_total_questions: s.supplierTotalQuestions,

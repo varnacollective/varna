@@ -16,6 +16,8 @@ export interface DocumentSlot {
   alsoRefs?: readonly string[];
   title: string;
   hint: string;
+  /** Added to the hint while documents are read to fill in answers. */
+  readHint?: string;
   read?: ReadKind;
   /** Required when this returns true. */
   requiredIf?: (answers: Answers) => boolean;
@@ -50,7 +52,8 @@ export const DOCUMENT_GROUPS: readonly DocumentGroup[] = [
       {
         ref: GST_REF,
         title: "GST registration certificate",
-        hint: "Form GST REG-06. We fill in your name, GSTIN and address from it.",
+        hint: "Form GST REG-06.",
+        readHint: "We fill in your name, GSTIN and address from it.",
         read: "gst",
         requiredIf: (a) => a.q5_1_gst_registered === GST_YES,
         notHeld: {
@@ -65,7 +68,8 @@ export const DOCUMENT_GROUPS: readonly DocumentGroup[] = [
       {
         ref: UDYAM_REF,
         title: "Udyam (MSME) certificate",
-        hint: "We fill in your Udyam number and year from it.",
+        hint: "",
+        readHint: "We fill in your Udyam number and year from it.",
         read: "udyam",
         requiredIf: (a) => a.q5_2_udyam_registered === UDYAM_YES,
         notHeld: {

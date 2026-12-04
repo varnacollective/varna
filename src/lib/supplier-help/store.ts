@@ -22,6 +22,8 @@ const num = z.union([z.number(), z.string()]).transform(Number);
 
 const SettingsRow = z.object({
   ai_enabled: z.boolean(),
+  // Optional until the migration that adds it has run.
+  document_reading_enabled: z.boolean().optional(),
   notify_emails: z.array(z.string()),
   supplier_daily_questions: z.number().int(),
   supplier_total_questions: z.number().int(),
@@ -70,6 +72,7 @@ export function settingsFromRow(row: unknown): HelpSettings {
   const r = SettingsRow.parse(row);
   return {
     aiEnabled: r.ai_enabled,
+    documentReadingEnabled: r.document_reading_enabled ?? DEFAULT_SETTINGS.documentReadingEnabled,
     notifyEmails: r.notify_emails,
     supplierDailyQuestions: r.supplier_daily_questions,
     supplierTotalQuestions: r.supplier_total_questions,

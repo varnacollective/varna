@@ -27,6 +27,8 @@ export function readableDocuments(documents: readonly PartnerDocument[]): Partne
 }
 
 interface PanelProps {
+  /** Whether documents are read to fill in answers; if not, only Continue. */
+  reading: boolean;
   slug: string;
   answers: Answers;
   documents: PartnerDocument[];
@@ -44,8 +46,20 @@ type State =
 const documentsLabel = (n: number) => (n === 1 ? "1 document" : `${String(n)} documents`);
 const answersLabel = (n: number) => (n === 1 ? "1 answer" : `${String(n)} answers`);
 
-export function AutofillPanel({ slug, answers, documents, onApply, onContinue }: PanelProps) {
+export function AutofillPanel({ reading, slug, answers, documents, onApply, onContinue }: PanelProps) {
   const [state, setState] = useState<State>({ kind: "idle" });
+  if (!reading) {
+    return (
+      <div className="space-y-3 rounded-xl border border-[#E7C9B8] bg-[#FDF6F0] p-4 sm:p-5">
+        <p className="text-[15px] text-[#4A433D]">
+          {documents.length > 0 ? "Thanks, your documents are saved. You can add more later too." : "Upload your documents above, or add them later."}
+        </p>
+        <button type="button" onClick={onContinue} className="inv-btn-primary !py-3">
+          Continue to the questions
+        </button>
+      </div>
+    );
+  }
   const readable = readableDocuments(documents);
   const readIds = readDocumentIds(answers);
   const readBefore = readIds.length > 0;

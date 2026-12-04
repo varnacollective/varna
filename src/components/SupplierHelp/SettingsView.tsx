@@ -30,6 +30,30 @@ const NUMBERS: { key: NumberKey; label: string; hint: string; step: number }[] =
   { key: "overallMonthlyUsd", label: "AI budget for all hotels per month (US$)", hint: "Over this, questions go to the team and documents aren't read.", step: 1 },
 ];
 
+/** An on/off switch with its explanation. */
+function Switch({ id, on, onToggle, title, detail }: { id: string; on: boolean; onToggle: () => void; title: string; detail: string }) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby={id}
+        onClick={onToggle}
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sa-accent)] ${
+          on ? "bg-[var(--sa-accent)]" : "bg-[var(--sa-border)]"
+        }`}
+      >
+        <span aria-hidden="true" className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : "translate-x-1"}`} />
+      </button>
+      <div id={id} className="flex flex-col">
+        <span className="text-[14px] font-semibold">{title}</span>
+        <span className="text-[13px] text-[var(--sa-muted)]">{detail}</span>
+      </div>
+    </div>
+  );
+}
+
 function BudgetCell({ hotelId, budget }: { hotelId: string; budget: number | null }) {
   const router = useRouter();
   const [value, setValue] = useState(budget === null ? "" : String(budget));
@@ -111,37 +135,30 @@ export default function SettingsView({ settings, spend, hotels, aiConfigured }: 
     <div className="flex flex-col gap-6">
       <section className="sa-card flex flex-col gap-4 p-4" aria-labelledby="ai-title">
         <h2 id="ai-title" className="sa-section-title">
-          AI answers
+          AI
         </h2>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={form.aiEnabled}
-            aria-labelledby="ai-switch-label"
-            onClick={() => setForm({ ...form, aiEnabled: !form.aiEnabled })}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sa-accent)] ${
-              form.aiEnabled ? "bg-[var(--sa-accent)]" : "bg-[var(--sa-border)]"
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                form.aiEnabled ? "translate-x-6" : "translate-x-1"
-              }`}
-            />
-          </button>
-          <div id="ai-switch-label" className="flex flex-col">
-            <span className="text-[14px] font-semibold">
-              {form.aiEnabled ? "AI on: the AI answers from the FAQ" : "AI off: no AI is used"}
-            </span>
-            <span className="text-[13px] text-[var(--sa-muted)]">
-              {form.aiEnabled
-                ? "Questions the FAQ covers are answered straight away. Anything else goes to the team, who answer by hand."
-                : "Every question goes to the team, who are emailed and answer by hand. Nothing is spent."}
-            </span>
-          </div>
-        </div>
+        <Switch
+          id="ai-switch-label"
+          on={form.aiEnabled}
+          onToggle={() => setForm({ ...form, aiEnabled: !form.aiEnabled })}
+          title={form.aiEnabled ? "Help chat AI on: the AI answers from the FAQ" : "Help chat AI off"}
+          detail={
+            form.aiEnabled
+              ? "Questions the FAQ covers are answered straight away. Anything else goes to the team, who answer by hand."
+              : "Every question goes to the team, who are emailed and answer by hand. Nothing is spent."
+          }
+        />
+        <Switch
+          id="reading-switch-label"
+          on={form.documentReadingEnabled}
+          onToggle={() => setForm({ ...form, documentReadingEnabled: !form.documentReadingEnabled })}
+          title={form.documentReadingEnabled ? "Document reading on: the AI fills in answers from uploaded documents" : "Document reading off"}
+          detail={
+            form.documentReadingEnabled
+              ? "Suppliers can have their GST, Udyam and certificates read to fill in answers. They check every one."
+              : "Suppliers upload their documents and answer every question themselves. Nothing is spent."
+          }
+        />
         <p className="text-[12px] text-[var(--sa-muted)]">Changes apply after you press Save settings.</p>
         {!aiConfigured && (
           <p className="sa-info-strip text-[13px]">The AI isn&apos;t set up on the server (no Gemini key or model), so questions go to the team.</p>

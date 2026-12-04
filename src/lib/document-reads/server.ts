@@ -27,6 +27,15 @@ function visionModel(): string | undefined {
   return process.env.GEMINI_VISION_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || undefined;
 }
 
+/** True when suppliers are offered document reading: switched on in the settings and set up on the server. */
+export async function documentReadingOn(): Promise<boolean> {
+  if (!process.env.GEMINI_API_KEY?.trim() || !visionModel()) return false;
+  return helpStore()
+    .settings()
+    .then((s) => s.documentReadingEnabled)
+    .catch(() => false);
+}
+
 export function documentExecutor(): AiExecutor | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const model = visionModel();
@@ -143,6 +152,7 @@ export async function readSupplierDocuments(invitation: { id: string; clientId: 
   let aiAllowed: boolean;
   try {
     settings = await help.settings();
+    if (!settings.documentReadingEnabled) return unavailable;
     const usage = await help.usage({ invitationId: invitation.id, clientId: invitation.clientId, enterpriseName: "" }, new Date());
     aiAllowed = overBudget(settings, usage) === null;
   } catch (err) {
