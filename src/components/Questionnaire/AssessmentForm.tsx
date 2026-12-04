@@ -210,7 +210,7 @@ export function AssessmentForm({ invitation, initialData = {}, initialDocs = [],
         )}
       </div>
 
-      {step === REVIEW_STEP && <ReviewStep answers={answers} documents={documents} onChange={change} onGoTo={goToQuestion} onSubmit={submit} />}
+      {step === REVIEW_STEP && <ReviewStep slug={slug} answers={answers} documents={documents} onChange={change} onGoTo={goToQuestion} onSubmit={submit} />}
 
       {step === THANK_YOU_STEP && <ThankYouStep invitation={invitation} />}
 

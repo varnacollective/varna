@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { AlertCircle, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { MAX_FILE_BYTES, MAX_VIDEO_BYTES, limitLabel, sizeLabel } from "@/lib/supplier-uploads/rules";
 import { uploadFile } from "@/components/invitation/upload-file";
+import { FileLink } from "./FileLink";
 import type { PartnerDocument } from "@/components/invitation/types";
 
 const DOCUMENT_TYPES = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.docx,.xlsx,.csv";
@@ -135,7 +136,7 @@ export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, ac
           {files.map((doc) => (
             <li key={doc.id} className="flex items-center gap-2 rounded-lg border border-[#E7DFD3] bg-white px-3 py-2 text-[14px]">
               <FileText className="h-4 w-4 shrink-0 text-[#9A4A2E]" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate text-[#1E1A16]">{doc.file_name}</span>
+              <FileLink slug={slug} doc={doc} className="min-w-0 flex-1 text-[#1E1A16]" />
               {doc.file_size ? <span className="shrink-0 text-[12px] text-[#9A8E84]">{sizeLabel(doc.file_size)}</span> : null}
               <button
                 type="button"

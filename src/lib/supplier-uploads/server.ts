@@ -207,6 +207,21 @@ export async function finishUpload(
   return { ok: true, value: data };
 }
 
+/** A 5-minute link to one of this supplier's own files, to open it. */
+export async function fileLink(invitationId: string, documentId: string): Promise<Result<string>> {
+  const admin = createAdminClient();
+  const doc = await admin
+    .from("partner_documents")
+    .select("file_path, storage_bucket")
+    .eq("id", documentId)
+    .eq("invitation_id", invitationId)
+    .maybeSingle<{ file_path: string; storage_bucket: string | null }>();
+  if (doc.error || !doc.data) return { ok: false, status: 404, error: "File not found." };
+  const { data, error } = await admin.storage.from(doc.data.storage_bucket ?? BUCKET).createSignedUrl(doc.data.file_path, 300);
+  if (error) return { ok: false, status: 404, error: "This file is no longer stored. Please upload it again." };
+  return { ok: true, value: data.signedUrl };
+}
+
 /**
  * Ends an upload the browser couldn't finish, at once: whatever arrived is
  * deleted and the upload stops counting as open, so failed tries never block

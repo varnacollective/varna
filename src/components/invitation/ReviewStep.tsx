@@ -5,10 +5,12 @@ import { AlertCircle, ArrowRight, CheckCircle2, FileText, Send } from "lucide-re
 import { missingRequired } from "@/lib/assessment/required";
 import { SECTIONS, type Answers } from "@/lib/assessment/questions";
 import { slotOf } from "@/lib/assessment/documents";
+import { FileLink } from "@/components/Questionnaire/FileLink";
 import { DOCUMENTS_STEP, REVIEW_STEP, sectionOfStep, visibleSteps } from "@/lib/assessment/steps";
 import type { PartnerDocument } from "./types";
 
 interface ReviewStepProps {
+  slug: string;
   answers: Answers;
   documents: PartnerDocument[];
   onChange: (updates: Record<string, unknown>) => void;
@@ -26,7 +28,7 @@ function stepName(step: number): string {
 }
 
 /** The last page: what's still required, each step at a glance, final notes, and Submit. */
-export function ReviewStep({ answers, documents, onChange, onGoTo, onSubmit }: ReviewStepProps) {
+export function ReviewStep({ slug, answers, documents, onChange, onGoTo, onSubmit }: ReviewStepProps) {
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +122,7 @@ export function ReviewStep({ answers, documents, onChange, onGoTo, onSubmit }: R
             {documents.map((d) => (
               <li key={d.id} className="flex items-center gap-2 text-[15px] text-[#1E1A16]">
                 <FileText className="h-4 w-4 shrink-0 text-[#9A4A2E]" aria-hidden="true" />
-                <span className="truncate">{d.file_name}</span>
+                <FileLink slug={slug} doc={d} />
                 <span className="shrink-0 text-[13px] text-[#6B6259]">{slotOf(d.question_ref)?.title ?? ""}</span>
               </li>
             ))}

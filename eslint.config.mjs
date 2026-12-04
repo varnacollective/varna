@@ -55,6 +55,7 @@ const eslintConfig = defineConfig([
       "src/app/api/invitation/[[]slug]/upload/start/**/*.ts",
       "src/app/api/invitation/[[]slug]/upload/finish/**/*.ts",
       "src/app/api/invitation/[[]slug]/upload/cancel/**/*.ts",
+      "src/app/api/invitation/[[]slug]/files/**/*.ts",
       "tests/supplier-login/**/*.ts",
       "src/lib/email/invitation-template.ts",
       "tests/email/**/*.ts",
