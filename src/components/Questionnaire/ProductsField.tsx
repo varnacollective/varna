@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, Download, FileText, Loader2, Plus, Star, Trash2, Upload } from "lucide-react";
 import {
   MAX_PRODUCTS,
@@ -47,6 +47,12 @@ export function ProductsField({ answers, onChange, slug, documents, onDocumentsC
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [removingSheet, setRemovingSheet] = useState<string | null>(null);
   const sheetInputId = useId();
+  // The latest answers and files, for when an upload or removal finishes: the
+  // supplier may have edited products while it ran, and those edits must stay.
+  const latest = useRef({ answers, documents });
+  useEffect(() => {
+    latest.current = { answers, documents };
+  }, [answers, documents]);
 
   const save = (next: Product[]) => onChange({ [PRODUCTS_KEY]: next });
   const update = (index: number, patch: Partial<Product>) => {
@@ -80,8 +86,8 @@ export function ProductsField({ answers, onChange, slug, documents, onDocumentsC
     try {
       const res = await fetch(`/api/invitation/${encodeURIComponent(slug)}/upload?documentId=${encodeURIComponent(doc.id)}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
-      const removal = forgetSheet(answers, doc.id);
-      onDocumentsChange(documents.filter((d) => d.id !== doc.id));
+      const removal = forgetSheet(latest.current.answers, doc.id);
+      onDocumentsChange(latest.current.documents.filter((d) => d.id !== doc.id));
       onChange(removal.updates);
       setOpen(null);
       const what = removal.removed === 0 ? "" : ` and the ${removal.removed === 1 ? "product" : `${String(removal.removed)} products`} it added`;
@@ -131,14 +137,15 @@ export function ProductsField({ answers, onChange, slug, documents, onDocumentsC
         doc = null;
       }
       if (doc) {
-        const merge = mergeSheet(answers, result.products, { id: doc.id, name: doc.file_name });
-        onDocumentsChange([...documents, doc]);
+        const merge = mergeSheet(latest.current.answers, result.products, { id: doc.id, name: doc.file_name });
+        onDocumentsChange([...latest.current.documents, doc]);
         onChange(merge.updates);
         setSheetState({ busy: false, message: sheetMessage(merge, result.skipped), error: null });
       } else {
         // Without the file there's nothing to remove them with: the rows are simply theirs.
-        onChange(plan.updates);
-        setSheetState({ busy: false, message: `${sheetMessage(plan, result.skipped)} The file itself couldn't be saved; your products are.`, error: null });
+        const merge = mergeSheet(latest.current.answers, result.products, null);
+        onChange(merge.updates);
+        setSheetState({ busy: false, message: `${sheetMessage(merge, result.skipped)} The file itself couldn't be saved; your products are.`, error: null });
       }
       setOpen(null);
     } catch {
