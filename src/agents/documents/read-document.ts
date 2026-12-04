@@ -35,7 +35,6 @@ export const GstAnswer = z.strictObject({
   legal_name: MaybeFact,
   trade_name: MaybeFact,
   gstin: MaybeFact,
-  date_of_registration: MaybeFact,
   district: MaybeFact,
   state: MaybeFact,
 });
@@ -147,6 +146,16 @@ const KIND_WORDS: Partial<Record<CertificateKind, RegExp>> = {
   craftmark: /craft\s?mark/i,
 };
 
+/** A name ending in "and", "of", "&"… was cut off at a line end. */
+export function cutOff(name: string): boolean {
+  return /(?:\b(?:and|of|the|for|&)|[&,(-])$/i.test(name.trim());
+}
+
+/** A district from a GST address only when the document labels it ("District- Nadia"). */
+export function labelledDistrict(fact: Fact): boolean {
+  return ` ${plain(fact.quote)} `.includes(` district ${plain(fact.value)} `);
+}
+
 function factProblems(name: string, fact: Fact | null): string[] {
   if (!fact) return [];
   return appearsIn(fact.value, fact.quote) ? [] : [`"${name}": the value "${fact.value}" isn't in its quote. Quote the exact words on the document that contain it.`];
@@ -169,9 +178,12 @@ export function checkAnswer(kind: ReadKind, answer: ReadAnswer, now: Date): stri
   for (const [name, fact] of Object.entries(facts)) problems.push(...factProblems(name, fact));
   const gst = kind === "gst" ? (answer as GstAnswer) : null;
   const udyam = kind === "udyam" ? (answer as UdyamAnswer) : null;
+  for (const name of [gst?.legal_name, gst?.trade_name, udyam?.enterprise_name]) {
+    if (name && cutOff(name.value)) problems.push(`The name "${name.value}" stops mid-way: it continues on the next line. Give the whole name and quote all its lines.`);
+  }
   if (gst?.gstin && validGstin(gst.gstin.value) === null) problems.push(`"gstin": "${gst.gstin.value}" isn't a valid GSTIN (15 characters, with a matching check character). Copy it again exactly, or use null.`);
   if (udyam?.udyam_number && validUdyam(udyam.udyam_number.value) === null) problems.push(`"udyam_number": "${udyam.udyam_number.value}" isn't in the form UDYAM-XX-00-0000000. Copy it again exactly, or use null.`);
-  const date = gst?.date_of_registration ?? udyam?.date_of_incorporation ?? null;
+  const date = udyam?.date_of_incorporation ?? null;
   if (date && yearOf(date.value, now) === null) problems.push(`The date "${date.value}" has no clear year. Copy it exactly, or use null.`);
   const state = gst?.state ?? udyam?.state ?? null;
   if (state && stateOf(state.value) === null) problems.push(`"state": "${state.value}" isn't an Indian state or union territory. Copy the state name from the address, or use null.`);
@@ -246,8 +258,7 @@ export function proposalsFrom(kind: ReadKind, answer: ReadAnswer, doc: DocumentR
     const gstin = a.gstin ? validGstin(a.gstin.value) : null;
     add("q5_1_gst_registered", gstin ? GST_YES : null, a.gstin);
     add("q1_9_gstin", gstin, a.gstin);
-    add("q1_3_year_founded", a.date_of_registration ? yearOf(a.date_of_registration.value, now) : null, a.date_of_registration);
-    add("q1_4_district", a.district?.value.trim() ?? null, a.district);
+    add("q1_4_district", a.district && labelledDistrict(a.district) ? a.district.value.trim() : null, a.district);
     add("q1_5_state", a.state ? stateOf(a.state.value) : null, a.state);
   } else if (kind === "udyam") {
     const a = answer as UdyamAnswer;
@@ -283,12 +294,13 @@ export function proposalsFrom(kind: ReadKind, answer: ReadAnswer, doc: DocumentR
  * All documents' answers together, in the order to apply them (the first
  * value for a question wins): GST first (its legal name is the official
  * one), then Udyam, then certificates; but the founding year comes from
- * Udyam's date of incorporation when there is one. Certificate lists for one
+ * Udyam's date of incorporation (GST's dates are when GST began for the
+ * business, often July 2017, not its founding). Certificate lists for one
  * question are joined into one.
  */
 export function combine(reads: readonly { kind: ReadKind; proposals: readonly Proposal[] }[]): Proposal[] {
   const order: ReadKind[] = ["gst", "udyam", "certificates"];
-  const rank = (kind: ReadKind, key: string) => (key === "q1_3_year_founded" && kind === "udyam" ? -1 : order.indexOf(kind));
+  const rank = (kind: ReadKind, key: string) => (key === "q1_3_year_founded" && kind === "udyam" ? -1 : order.indexOf(kind)); // kept should GST ever give a year
   const all = reads.flatMap((r) => r.proposals.map((p) => ({ kind: r.kind, p })));
   const sorted = all
     .map((entry, index) => ({ ...entry, index }))

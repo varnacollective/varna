@@ -27,8 +27,7 @@ function gstAnswer(over: Partial<GstAnswer> = {}): GstAnswer {
     legal_name: fact("EXAMPLE CRAFTS PRIVATE LIMITED", "Legal Name EXAMPLE CRAFTS PRIVATE LIMITED"),
     trade_name: fact("Example Crafts", "Trade Name, if any Example Crafts"),
     gstin: fact(GSTIN, `Registration Number :${GSTIN}`),
-    date_of_registration: fact("01/07/2017", "Date of Liability 01/07/2017"),
-    district: fact("Jaipur", "Plot 12, Bagru, Jaipur, Rajasthan, 303007"),
+    district: fact("Jaipur", "Plot 12, Bagru, District- Jaipur, Rajasthan, 303007"),
     state: fact("Rajasthan", "Plot 12, Bagru, Jaipur, Rajasthan, 303007"),
     ...over,
   };
@@ -66,6 +65,16 @@ describe("code checks on what the AI read", () => {
     expect(appearsIn("Jaipur", "Jaipurwala Road")).toBe(false);
   });
 
+  it("sends back a name cut off at the end of a line", () => {
+    const cut = gstAnswer({ legal_name: fact("INDIAN INSTITUTE OF SCIENCE EDUCATION AND") });
+    expect(checkAnswer("gst", cut, NOW).some((p) => p.includes("stops mid-way"))).toBe(true);
+  });
+
+  it("uses a GST district only when the document labels it", () => {
+    const unlabelled = gstAnswer({ district: fact("JAMMU", "ADMINISTRATIVE BLOCK, CENTRAL UNIVERSITY OF JAMMU, BAGLA") });
+    expect(proposalsFrom("gst", unlabelled, { id: "d", name: "g.pdf" }, NOW).some((p) => p.key === "q1_4_district")).toBe(false);
+  });
+
   it("sends back invented values, bad identifiers and unknown states", () => {
     const problems = checkAnswer(
       "gst",
@@ -87,14 +96,13 @@ describe("code checks on what the AI read", () => {
 describe("answers from a checked document", () => {
   const doc = { id: "d1", name: "gst.pdf" };
 
-  it("a GST certificate fills name, trade name, GSTIN, year, district and state", () => {
+  it("a GST certificate fills name, trade name, GSTIN, district and state; never the founding year", () => {
     const byKey = Object.fromEntries(proposalsFrom("gst", gstAnswer(), doc, NOW).map((p) => [p.key, p.value]));
     expect(byKey).toEqual({
       q1_1_legal_name: "EXAMPLE CRAFTS PRIVATE LIMITED",
       q1_2_brand_name: "Example Crafts",
       q5_1_gst_registered: GST_YES,
       q1_9_gstin: GSTIN,
-      q1_3_year_founded: "2017",
       q1_4_district: "Jaipur",
       q1_5_state: "Rajasthan",
     });
