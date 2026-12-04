@@ -28,6 +28,10 @@ export const StartBody = z.strictObject({
   size: z.number().int().nonnegative(),
 });
 
+export const CancelBody = z.strictObject({
+  path: z.string().min(1).max(400),
+});
+
 export const FinishBody = z.strictObject({
   questionRef: z.string().min(1).max(100),
   fileName: z.string().min(1).max(255),
@@ -201,6 +205,37 @@ export async function finishUpload(
   }
   await admin.from("supplier_upload_links").update({ finished_at: new Date().toISOString() }).eq("id", linkId);
   return { ok: true, value: data };
+}
+
+/**
+ * Ends an upload the browser couldn't finish, at once: whatever arrived is
+ * deleted and the upload stops counting as open, so failed tries never block
+ * the supplier. Only this supplier's own unfinished upload; anything else is
+ * a no-op.
+ */
+export async function cancelUpload(invitationId: string, path: string): Promise<Result<null>> {
+  if (!pathBelongsTo(path, invitationId)) {
+    return { ok: false, status: 400, error: "This upload doesn't belong to your assessment." };
+  }
+  const admin = createAdminClient();
+  const link = await admin
+    .from("supplier_upload_links")
+    .select("id")
+    .eq("invitation_id", invitationId)
+    .eq("path", path)
+    .is("finished_at", null)
+    .is("removed_at", null)
+    .maybeSingle<{ id: string }>();
+  if (link.error) return { ok: false, status: 500, error: "Couldn't cancel the upload." };
+  if (!link.data) return { ok: true, value: null };
+
+  const removed = await admin.storage.from(BUCKET).remove([path]);
+  if (removed.error) {
+    console.error("[supplier-uploads] Removing a cancelled upload failed:", removed.error.message);
+    return { ok: false, status: 500, error: "Couldn't cancel the upload." };
+  }
+  await admin.from("supplier_upload_links").update({ removed_at: new Date().toISOString() }).eq("id", link.data.id);
+  return { ok: true, value: null };
 }
 
 /**

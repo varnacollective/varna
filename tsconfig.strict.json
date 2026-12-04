@@ -54,6 +54,7 @@
     "tests/supplier-uploads/**/*",
     "src/app/api/invitation/[slug]/upload/start/**/*",
     "src/app/api/invitation/[slug]/upload/finish/**/*",
+    "src/app/api/invitation/[slug]/upload/cancel/**/*",
     "tests/supplier-login/**/*",
     "src/lib/email/invitation-template.ts",
     "tests/email/**/*",
