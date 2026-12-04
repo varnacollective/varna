@@ -28,7 +28,11 @@ export type ReadKind = "gst" | "udyam" | "certificates";
 
 const Fact = z.strictObject({ value: z.string().min(1).max(300), quote: z.string().min(1).max(600) });
 type Fact = z.infer<typeof Fact>;
-const MaybeFact = Fact.nullable();
+/** A missing value: null, or `{"value": null}` as weaker models sometimes write it (same meaning, no retry). */
+const MaybeFact = z.preprocess(
+  (v) => (typeof v === "object" && v !== null && "value" in v && (v.value === null || v.value === "") ? null : v),
+  Fact.nullable(),
+);
 
 export const GstAnswer = z.strictObject({
   is_gst_certificate: z.boolean(),

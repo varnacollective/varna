@@ -22,10 +22,14 @@ const num = z.union([z.number(), z.string()]).transform(Number);
 
 const SettingsRow = z.object({
   ai_enabled: z.boolean(),
+  // Optional until the migration that adds it has run.
+  document_reading_enabled: z.boolean().optional(),
   notify_emails: z.array(z.string()),
   supplier_daily_questions: z.number().int(),
   supplier_total_questions: z.number().int(),
   max_question_chars: z.number().int(),
+  // Optional until the migration that adds it has run.
+  supplier_total_usd: num.optional(),
   hotel_monthly_usd: num,
   overall_monthly_usd: num,
   input_usd_per_million: num.nullable(),
@@ -35,6 +39,7 @@ const SettingsRow = z.object({
 const Usage = z.object({
   supplier_today: z.number(),
   supplier_total: z.number(),
+  supplier_usd: num.optional(),
   hotel_month_usd: num,
   overall_month_usd: num,
   hotel_budget_usd: num.nullable(),
@@ -67,10 +72,12 @@ export function settingsFromRow(row: unknown): HelpSettings {
   const r = SettingsRow.parse(row);
   return {
     aiEnabled: r.ai_enabled,
+    documentReadingEnabled: r.document_reading_enabled ?? DEFAULT_SETTINGS.documentReadingEnabled,
     notifyEmails: r.notify_emails,
     supplierDailyQuestions: r.supplier_daily_questions,
     supplierTotalQuestions: r.supplier_total_questions,
     maxQuestionChars: r.max_question_chars,
+    supplierTotalUsd: r.supplier_total_usd ?? DEFAULT_SETTINGS.supplierTotalUsd,
     hotelMonthlyUsd: r.hotel_monthly_usd,
     overallMonthlyUsd: r.overall_monthly_usd,
     inputUsdPerMillion: r.input_usd_per_million,
@@ -106,6 +113,7 @@ export class SupabaseHelpStore implements HelpStore {
     return {
       supplierToday: u.supplier_today,
       supplierTotal: u.supplier_total,
+      supplierUsd: u.supplier_usd ?? 0,
       hotelMonthUsd: u.hotel_month_usd,
       overallMonthUsd: u.overall_month_usd,
       hotelBudgetUsd: u.hotel_budget_usd,

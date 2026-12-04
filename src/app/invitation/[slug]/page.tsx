@@ -11,6 +11,7 @@ import { isSignedIn } from "@/lib/supplier-login/server";
 import HelpChat from "@/components/invitation/HelpChat";
 import { DEFAULT_SETTINGS } from "@/agents/support/help";
 import { helpStore } from "@/lib/supplier-help/config";
+import { documentReadingOn } from "@/lib/document-reads/server";
 import CopyChoice from "@/components/invitation/CopyChoice";
 import { pendingChoice } from "@/lib/existing-suppliers/copy";
 
@@ -235,6 +236,7 @@ export default async function InvitationPage({ params }: PageProps) {
         initialData={draft?.answers || {}}
         initialDocs={documents || []}
         helpMaxChars={helpMaxChars}
+        documentReading={await documentReadingOn()}
       />
     </>
   );

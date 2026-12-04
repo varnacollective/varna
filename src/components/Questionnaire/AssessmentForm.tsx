@@ -31,6 +31,8 @@ interface Props {
   initialDocs?: PartnerDocument[];
   /** Longest help-chat question allowed. */
   helpMaxChars: number;
+  /** Whether documents are read to fill in answers (switched on in the help settings). */
+  documentReading: boolean;
 }
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -49,7 +51,7 @@ function startingAnswers(invitation: PartnerInvitation, saved: Record<string, un
 }
 
 /** The supplier's assessment: documents first, then the sections, review and submit. Answers save as they type. */
-export function AssessmentForm({ invitation, initialData = {}, initialDocs = [], helpMaxChars }: Props) {
+export function AssessmentForm({ invitation, initialData = {}, initialDocs = [], helpMaxChars, documentReading }: Props) {
   const slug = invitation.slug;
   const [step, setStep] = useState(WELCOME_STEP);
   const [answers, setAnswers] = useState<Record<string, unknown>>(() => startingAnswers(invitation, initialData));
@@ -201,8 +203,8 @@ export function AssessmentForm({ invitation, initialData = {}, initialDocs = [],
 
       <div ref={sectionRef}>
         {step === DOCUMENTS_STEP && (
-          <DocumentsStep slug={slug} answers={answers} onChange={change} documents={documents} onDocumentsChange={setDocuments} onRemoved={forget} removalWarning={removalWarning}>
-            <AutofillPanel slug={slug} answers={answers} documents={documents} onApply={change} onContinue={() => go(stepOfSection(1))} />
+          <DocumentsStep reading={documentReading} slug={slug} answers={answers} onChange={change} documents={documents} onDocumentsChange={setDocuments} onRemoved={forget} removalWarning={removalWarning}>
+            <AutofillPanel reading={documentReading} slug={slug} answers={answers} documents={documents} onApply={change} onContinue={() => go(stepOfSection(1))} />
           </DocumentsStep>
         )}
         {section && (

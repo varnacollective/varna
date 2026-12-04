@@ -18,19 +18,27 @@ interface Props {
   onRemoved?: (doc: PartnerDocument) => string | null;
   /** What removing a file also clears, for its confirmation. */
   removalWarning?: (doc: PartnerDocument) => string | null;
+  /** Whether documents are read to fill in answers. */
+  reading: boolean;
   /** The "fill my answers" panel, under the slots. */
   children?: ReactNode;
 }
 
 /** Step 1: every document on one page, before the questions. */
-export function DocumentsStep({ slug, answers, onChange, documents, onDocumentsChange, onRemoved, removalWarning, children }: Props) {
+export function DocumentsStep({ reading, slug, answers, onChange, documents, onDocumentsChange, onRemoved, removalWarning, children }: Props) {
   return (
     <div className="space-y-6">
       <div className="space-y-2 border-b border-[#E7DFD3] pb-4">
         <h2 className="font-serif text-2xl font-normal text-[#1E1A16]">Start with your documents</h2>
         <p className="text-[15px] leading-relaxed text-[#4A433D]">
-          Upload what you have. We read them and fill in as many answers as we can, so there&apos;s less to type. You check
-          every answer before you submit, and we never change an answer you&apos;ve typed yourself.
+          {reading ? (
+            <>
+              Upload what you have. We read them and fill in as many answers as we can, so there&apos;s less to type. You check
+              every answer before you submit, and we never change an answer you&apos;ve typed yourself.
+            </>
+          ) : (
+            "Upload what you have. Your documents back up your answers and help us review your assessment. Then continue to the questions."
+          )}
         </p>
         <p className="text-[14px] text-[#6B6259]">Don&apos;t have something? Skip it. You can add files later too.</p>
       </div>
@@ -44,7 +52,9 @@ export function DocumentsStep({ slug, answers, onChange, documents, onDocumentsC
                   <p className="text-[15px] font-semibold text-[#1E1A16]">
                     {slot.title}
                   </p>
-                  <p className="text-[13px] text-[#6B6259]">{slot.hint}</p>
+                  {(slot.hint || (reading && slot.readHint)) && (
+                    <p className="text-[13px] text-[#6B6259]">{[slot.hint, reading ? slot.readHint : ""].filter(Boolean).join(" ")}</p>
+                  )}
                 </div>
                 <UploadSlot
                   slug={slug}

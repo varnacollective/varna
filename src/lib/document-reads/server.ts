@@ -2,11 +2,13 @@ import "server-only";
 import { z } from "zod/v4";
 import { ApiExecutor } from "@/agents/list/ai/api-executor";
 import { GeminiProvider, THINKING_LEVELS, type ThinkingLevel } from "@/agents/list/ai/gemini-provider";
-import type { AiExecutor } from "@/agents/list/ai/task";
-import { readDocuments, type FileLoader, type ReadOutcome, type ReadRecord, type ReadStatus, type ReadStore } from "@/agents/documents/read-documents";
+import type { AiAttempt, AiExecutor } from "@/agents/list/ai/task";
+import { readDocuments, type EarlierRead, type FileLoader, type ReadOutcome, type ReadRecord, type ReadStore } from "@/agents/documents/read-documents";
 import type { ReadKind } from "@/agents/documents/read-document";
-import type { Proposal } from "@/lib/assessment/autofill";
 import { allSlots, inSlot } from "@/lib/assessment/documents";
+import { paidCostUsd } from "@/lib/list-uploads/pricing";
+import { overBudget, type HelpSettings } from "@/agents/support/help";
+import { helpStore } from "@/lib/supplier-help/config";
 import { BUCKET } from "@/lib/supplier-uploads/rules";
 import { createAdminClient } from "@/utils/supabase/admin";
 
@@ -21,9 +23,22 @@ const CONCURRENCY = 4;
  * pages and photos in lists): GEMINI_API_KEY, GEMINI_VISION_MODEL (or
  * GEMINI_MODEL), GEMINI_VISION_THINKING. Null when not set up.
  */
+function visionModel(): string | undefined {
+  return process.env.GEMINI_VISION_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || undefined;
+}
+
+/** True when suppliers are offered document reading: switched on in the settings and set up on the server. */
+export async function documentReadingOn(): Promise<boolean> {
+  if (!process.env.GEMINI_API_KEY?.trim() || !visionModel()) return false;
+  return helpStore()
+    .settings()
+    .then((s) => s.documentReadingEnabled)
+    .catch(() => false);
+}
+
 export function documentExecutor(): AiExecutor | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_VISION_MODEL?.trim() || process.env.GEMINI_MODEL?.trim();
+  const model = visionModel();
   if (!apiKey || !model) return null;
   const level = process.env.GEMINI_VISION_THINKING?.trim();
   const thinking = level && (THINKING_LEVELS as readonly string[]).includes(level) ? (level as ThinkingLevel) : undefined;
@@ -41,6 +56,23 @@ const Proposals = z.array(
     quote: z.string(),
   }),
 );
+/**
+ * What the tries cost, in US dollars: Google's price for the model, else the
+ * token prices on the help settings page. Null when neither is known.
+ */
+export function readCostUsd(attempts: readonly Pick<AiAttempt, "model" | "inputTokens" | "outputTokens">[], fallbackModel: string, settings: HelpSettings): number | null {
+  let total = 0;
+  for (const a of attempts) {
+    const model = a.model ?? fallbackModel;
+    const paid = paidCostUsd([{ model, input_tokens: a.inputTokens, output_tokens: a.outputTokens }]);
+    if (paid !== null) total += paid;
+    else if (settings.inputUsdPerMillion !== null && settings.outputUsdPerMillion !== null) {
+      total += (a.inputTokens * settings.inputUsdPerMillion + a.outputTokens * settings.outputUsdPerMillion) / 1_000_000;
+    } else return null;
+  }
+  return total;
+}
+
 const LatestRow = z.object({ document_id: z.string(), status: z.enum(["ok", "wrong_kind", "failed"]), proposals: z.unknown() });
 
 /** Reads and records in `supplier_document_reads`, for one invitation. */
@@ -49,10 +81,11 @@ class SupabaseReadStore implements ReadStore {
     private readonly db: Db,
     private readonly invitationId: string,
     private readonly clientId: string | null,
+    private readonly cost: (attempts: readonly AiAttempt[]) => number,
   ) {}
 
   async latest(documentIds: readonly string[], promptVersion: string) {
-    const found = new Map<string, { status: ReadStatus; proposals: Proposal[] }>();
+    const found = new Map<string, EarlierRead>();
     if (documentIds.length === 0) return found;
     const { data, error } = await this.db
       .from("supplier_document_reads")
@@ -62,10 +95,16 @@ class SupabaseReadStore implements ReadStore {
       .in("document_id", [...documentIds])
       .order("created_at", { ascending: false });
     if (error) throw new Error(`Loading earlier reads failed: ${error.message}`);
+    // Newest first: the first row of a file is its latest read; every failed row counts.
     for (const row of z.array(LatestRow).parse(data)) {
-      if (found.has(row.document_id)) continue;
+      const failed = row.status === "failed" ? 1 : 0;
+      const earlier = found.get(row.document_id);
+      if (earlier) {
+        earlier.failedReads += failed;
+        continue;
+      }
       const proposals = Proposals.safeParse(row.proposals);
-      found.set(row.document_id, { status: row.status, proposals: proposals.success ? proposals.data : [] });
+      found.set(row.document_id, { status: row.status, proposals: proposals.success ? proposals.data : [], failedReads: failed });
     }
     return found;
   }
@@ -86,6 +125,7 @@ class SupabaseReadStore implements ReadStore {
       input_tokens: record.attempts.reduce((n, a) => n + a.inputTokens, 0),
       output_tokens: record.attempts.reduce((n, a) => n + a.outputTokens, 0),
       attempts: record.attempts,
+      cost_usd: this.cost(record.attempts),
     });
     // The answers still reach the supplier; the missing record is logged.
     if (error) console.error(JSON.stringify({ event: "document_read_not_saved", invitationId: this.invitationId, documentId: record.documentId, error: error.message }));
@@ -102,7 +142,26 @@ export async function readSupplierDocuments(invitation: { id: string; clientId: 
     return { ok: false, status: 409, error: "Your assessment is already submitted." };
   }
   const executor = documentExecutor();
-  if (!executor) return { ok: false, status: 503, error: "Reading documents isn't available right now. Please answer the questions yourself." };
+  const model = visionModel();
+  const unavailable = { ok: false, status: 503, error: "Reading documents isn't available right now. Please answer the questions yourself." } as const;
+  if (!executor || !model) return unavailable;
+
+  // Same AI budgets as the help chat: the supplier's allowance, the hotel's and all hotels' month.
+  const help = helpStore();
+  let settings: HelpSettings;
+  let aiAllowed: boolean;
+  try {
+    settings = await help.settings();
+    if (!settings.documentReadingEnabled) return unavailable;
+    const usage = await help.usage({ invitationId: invitation.id, clientId: invitation.clientId, enterpriseName: "" }, new Date());
+    aiAllowed = overBudget(settings, usage) === null;
+  } catch (err) {
+    console.error(JSON.stringify({ event: "documents_budget_unreadable", invitationId: invitation.id, error: err instanceof Error ? err.message : "unknown" }));
+    return unavailable;
+  }
+  // The cost must be countable before anything is read.
+  if (readCostUsd([{ model, inputTokens: 1, outputTokens: 1 }], model, settings) === null) return unavailable;
+  const cost = (attempts: readonly AiAttempt[]) => readCostUsd(attempts, model, settings) ?? 0;
 
   const db = createAdminClient();
   const { data, error } = await db
@@ -135,9 +194,9 @@ export async function readSupplierDocuments(invitation: { id: string; clientId: 
   try {
     const outcome = await readDocuments(
       docs.map((d) => d.doc),
-      { executor, store: new SupabaseReadStore(db, invitation.id, invitation.clientId), files, now: new Date(), concurrency: CONCURRENCY },
+      { executor, store: new SupabaseReadStore(db, invitation.id, invitation.clientId, cost), files, now: new Date(), concurrency: CONCURRENCY, aiAllowed },
     );
-    console.info(JSON.stringify({ event: "documents_read", invitationId: invitation.id, files: docs.length, answers: outcome.proposals.length, notes: outcome.notes.length }));
+    console.info(JSON.stringify({ event: "documents_read", invitationId: invitation.id, aiAllowed, files: docs.length, answers: outcome.proposals.length, notes: outcome.notes.length }));
     return { ok: true, value: outcome };
   } catch (err) {
     console.error(JSON.stringify({ event: "documents_read_failed", invitationId: invitation.id, error: err instanceof Error ? err.message : "unknown" }));

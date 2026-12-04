@@ -37,6 +37,9 @@ export interface HotelSpend {
   hotelId: string | null;
   questions: number;
   aiQuestions: number;
+  /** Documents read by AI (each read of a file, tries included in its cost). */
+  documentsRead: number;
+  /** Help chat and document reading. */
   costUsd: number;
   budgetUsd: number | null;
 }
@@ -185,10 +188,12 @@ const usd = z.number().min(0).max(100_000);
 
 export const SettingsBody = z.strictObject({
   aiEnabled: z.boolean(),
+  documentReadingEnabled: z.boolean(),
   notifyEmails: z.array(z.email().max(254)).max(20),
   supplierDailyQuestions: z.number().int().min(1).max(1000),
   supplierTotalQuestions: z.number().int().min(1).max(10_000),
   maxQuestionChars: z.number().int().min(50).max(5000),
+  supplierTotalUsd: usd,
   hotelMonthlyUsd: usd,
   overallMonthlyUsd: usd,
   inputUsdPerMillion: usd.nullable(),
@@ -205,10 +210,12 @@ export async function saveSettings(s: z.infer<typeof SettingsBody>, by: string):
     .upsert({
       id: 1,
       ai_enabled: s.aiEnabled,
+      document_reading_enabled: s.documentReadingEnabled,
       notify_emails: [...new Set(s.notifyEmails.map((e) => e.toLowerCase()))],
       supplier_daily_questions: s.supplierDailyQuestions,
       supplier_total_questions: s.supplierTotalQuestions,
       max_question_chars: s.maxQuestionChars,
+      supplier_total_usd: s.supplierTotalUsd,
       hotel_monthly_usd: s.hotelMonthlyUsd,
       overall_monthly_usd: s.overallMonthlyUsd,
       input_usd_per_million: s.inputUsdPerMillion,
@@ -241,6 +248,7 @@ const SpendRows = z.array(
     client_id: z.string().nullable(),
     questions: z.union([z.number(), z.string()]),
     ai_questions: z.union([z.number(), z.string()]),
+    documents_read: z.union([z.number(), z.string()]),
     cost_usd: z.union([z.number(), z.string()]),
   }),
 );
@@ -260,12 +268,13 @@ export async function spendThisMonth(now = new Date()): Promise<HotelSpend[]> {
     hotelId: s.client_id,
     questions: Number(s.questions),
     aiQuestions: Number(s.ai_questions),
+    documentsRead: Number(s.documents_read),
     costUsd: Number(s.cost_usd),
     budgetUsd: s.client_id ? (budgetOf.get(s.client_id) ?? null) : null,
   }));
-  // Hotels with their own budget but no questions yet still show.
+  // Hotels with their own budget but no AI use yet still show.
   for (const [hotelId, budgetUsd] of budgetOf) {
-    if (!rows.some((r) => r.hotelId === hotelId)) rows.push({ hotelId, questions: 0, aiQuestions: 0, costUsd: 0, budgetUsd });
+    if (!rows.some((r) => r.hotelId === hotelId)) rows.push({ hotelId, questions: 0, aiQuestions: 0, documentsRead: 0, costUsd: 0, budgetUsd });
   }
   return rows;
 }

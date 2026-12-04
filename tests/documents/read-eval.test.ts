@@ -93,7 +93,7 @@ describe.runIf(RUN)("document reader on the real model (made-up files)", () => {
         { id: "udyam", name: "udyam.pdf", kind: "udyam" },
         { id: "cert", name: "gots.pdf", kind: "certificates" },
       ],
-      { executor, store, files: { load: (id) => Promise.resolve(files.get(id) ?? null) }, now: new Date(), concurrency: 3 },
+      { executor, store, files: { load: (id) => Promise.resolve(files.get(id) ?? null) }, now: new Date(), concurrency: 3, aiAllowed: true },
     );
 
     // The form uses the first value per question.

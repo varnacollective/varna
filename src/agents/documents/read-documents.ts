@@ -4,7 +4,8 @@
  * so tests run it with fakes and no network.
  *
  * A file already read with the current instructions isn't read again (no
- * new cost); a failed read is tried again next time.
+ * new cost); a failed read is tried again next time, up to MAX_FAILED_READS.
+ * When the AI budget is used up, only files read before give answers.
  */
 import type { Proposal } from "@/lib/assessment/autofill";
 import type { AiAttempt, AiExecutor } from "../list/ai/task";
@@ -18,6 +19,17 @@ export interface DocumentToRead {
 }
 
 export type ReadStatus = "ok" | "wrong_kind" | "failed";
+
+/** A file whose reads failed this often (same instructions) isn't sent to the AI again. */
+export const MAX_FAILED_READS = 2;
+
+export interface EarlierRead {
+  /** The latest read's result. */
+  status: ReadStatus;
+  proposals: Proposal[];
+  /** How many reads of the file failed. */
+  failedReads: number;
+}
 
 export interface ReadRecord {
   documentId: string;
@@ -33,8 +45,8 @@ export interface ReadRecord {
 }
 
 export interface ReadStore {
-  /** The latest read of each file with these instructions. */
-  latest(documentIds: readonly string[], promptVersion: string): Promise<Map<string, { status: ReadStatus; proposals: Proposal[] }>>;
+  /** Each file's reads with these instructions. */
+  latest(documentIds: readonly string[], promptVersion: string): Promise<Map<string, EarlierRead>>;
   save(record: ReadRecord): Promise<void>;
 }
 
@@ -50,6 +62,8 @@ export interface ReadDeps {
   now: Date;
   /** Files read at the same time. */
   concurrency: number;
+  /** False when the AI budget is used up: no new reads. */
+  aiAllowed: boolean;
 }
 
 export interface ReadOutcome {
@@ -77,7 +91,11 @@ export function mediaTypeOf(name: string): string | null {
 
 const KIND_NAME: Record<ReadKind, string> = { gst: "a GST certificate", udyam: "a Udyam certificate", certificates: "a certificate" };
 
-function noteFor(doc: DocumentToRead, status: ReadStatus): string | null {
+/** "paused": not read because the AI budget is used up. */
+type FileResult = ReadStatus | "paused";
+
+function noteFor(doc: DocumentToRead, status: FileResult): string | null {
+  if (status === "paused") return `"${doc.name}" wasn't read: reading documents is paused for now. Please fill in its answers yourself.`;
   if (status === "wrong_kind") return `"${doc.name}" doesn't look like ${KIND_NAME[doc.kind]}.`;
   if (status === "failed") {
     return mediaTypeOf(doc.name) ? `"${doc.name}" couldn't be read clearly.` : `"${doc.name}" can't be read: we read PDFs and photos.`;
@@ -114,14 +132,19 @@ export async function readDocuments(docs: readonly DocumentToRead[], deps: ReadD
     docs.map((d) => d.id),
     READ_DOCUMENT_PROMPT_VERSION,
   );
-  const results: { doc: DocumentToRead; status: ReadStatus; proposals: Proposal[] }[] = [];
+  const results: { doc: DocumentToRead; status: FileResult; proposals: Proposal[] }[] = [];
   const queue = [...docs];
 
   async function worker() {
     for (let doc = queue.shift(); doc; doc = queue.shift()) {
       const earlier = known.get(doc.id);
-      const read = earlier && earlier.status !== "failed" ? earlier : await readOne(doc, deps);
-      results.push({ doc, ...read });
+      if (earlier && (earlier.status !== "failed" || earlier.failedReads >= MAX_FAILED_READS)) {
+        results.push({ doc, status: earlier.status, proposals: earlier.proposals });
+      } else if (!deps.aiAllowed) {
+        results.push({ doc, status: "paused", proposals: [] });
+      } else {
+        results.push({ doc, ...(await readOne(doc, deps)) });
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(deps.concurrency, docs.length)) }, worker));

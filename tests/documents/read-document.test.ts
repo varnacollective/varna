@@ -10,9 +10,9 @@ import {
   validGstin,
   validUdyam,
   yearOf,
-  type GstAnswer,
+  GstAnswer,
 } from "@/agents/documents/read-document";
-import { mediaTypeOf, readDocuments, type ReadRecord, type ReadStore } from "@/agents/documents/read-documents";
+import { mediaTypeOf, readDocuments, type EarlierRead, type ReadRecord, type ReadStore } from "@/agents/documents/read-documents";
 import { GST_YES, GI_YES, UDYAM_YES } from "@/lib/assessment/questions";
 
 const NOW = new Date("2026-12-04T10:00:00Z");
@@ -34,6 +34,12 @@ function gstAnswer(over: Partial<GstAnswer> = {}): GstAnswer {
 }
 
 describe("code checks on what the AI read", () => {
+  it("takes a written-out missing value as missing, without a retry", () => {
+    const parsed = GstAnswer.safeParse({ ...gstAnswer(), district: { value: null, quote: "Plot 12" }, state: { value: "", quote: "" } });
+    expect(parsed.success && parsed.data.district).toBeNull();
+    expect(parsed.success && parsed.data.state).toBeNull();
+  });
+
   it("checks GSTIN format and check character", () => {
     expect(validGstin(GSTIN)).toBe(GSTIN);
     expect(validGstin("08 aabce1234f1z5")).toBe(GSTIN);
@@ -149,8 +155,12 @@ describe("answers from a checked document", () => {
 class MemoryStore implements ReadStore {
   saved: ReadRecord[] = [];
   latest(ids: readonly string[], version: string) {
-    const found = new Map<string, { status: ReadRecord["status"]; proposals: ReadRecord["proposals"] }>();
-    for (const r of [...this.saved].reverse()) if (ids.includes(r.documentId) && r.promptVersion === version && !found.has(r.documentId)) found.set(r.documentId, r);
+    const found = new Map<string, EarlierRead>();
+    for (const r of [...this.saved].reverse()) {
+      if (!ids.includes(r.documentId) || r.promptVersion !== version) continue;
+      const earlier = found.get(r.documentId) ?? { status: r.status, proposals: r.proposals, failedReads: 0 };
+      found.set(r.documentId, { ...earlier, failedReads: earlier.failedReads + (r.status === "failed" ? 1 : 0) });
+    }
     return Promise.resolve(found);
   }
   save(record: ReadRecord) {
@@ -168,7 +178,7 @@ describe("reading a supplier's documents", () => {
       JSON.stringify(gstAnswer()),
     ]);
     const store = new MemoryStore();
-    const deps = { executor: new ApiExecutor(provider), store, files, now: NOW, concurrency: 2 };
+    const deps = { executor: new ApiExecutor(provider), store, files, now: NOW, concurrency: 2, aiAllowed: true };
     const first = await readDocuments([{ id: "d1", name: "gst.pdf", kind: "gst" }], deps);
     expect(first.proposals.find((p) => p.key === "q1_4_district")?.value).toBe("Jaipur");
     expect(store.saved).toHaveLength(1);
@@ -184,7 +194,7 @@ describe("reading a supplier's documents", () => {
   it("reports files it couldn't read or that are the wrong kind, and tries failed ones again later", async () => {
     const store = new MemoryStore();
     const provider = new MockProvider([JSON.stringify({ ...gstAnswer(), is_gst_certificate: false }), "not json", "not json", "not json"]);
-    const deps = { executor: new ApiExecutor(provider), store, files, now: NOW, concurrency: 1 };
+    const deps = { executor: new ApiExecutor(provider), store, files, now: NOW, concurrency: 1, aiAllowed: true };
     const result = await readDocuments(
       [
         { id: "a", name: "bank-letter.pdf", kind: "gst" },
@@ -203,9 +213,40 @@ describe("reading a supplier's documents", () => {
     expect(mediaTypeOf("gst.docx")).toBeNull();
   });
 
+  it("stops sending a file to the AI after it failed twice", async () => {
+    const store = new MemoryStore();
+    const provider = new MockProvider(Array.from({ length: 6 }, () => "not json"));
+    const deps = { executor: new ApiExecutor(provider), store, files, now: NOW, concurrency: 1, aiAllowed: true };
+    const doc = [{ id: "u", name: "udyam.pdf", kind: "udyam" as const }];
+    await readDocuments(doc, deps);
+    await readDocuments(doc, deps);
+    expect(provider.requests).toHaveLength(6);
+    const third = await readDocuments(doc, deps);
+    expect(provider.requests).toHaveLength(6);
+    expect(store.saved).toHaveLength(2);
+    expect(third.notes).toEqual(['"udyam.pdf" couldn\'t be read clearly.']);
+  });
+
+  it("when the AI budget is used up, gives what was read before and reads nothing new", async () => {
+    const store = new MemoryStore();
+    const provider = new MockProvider([JSON.stringify(gstAnswer())]);
+    const deps = { executor: new ApiExecutor(provider), store, files, now: NOW, concurrency: 1, aiAllowed: true };
+    const first = await readDocuments([{ id: "d1", name: "gst.pdf", kind: "gst" }], deps);
+    const paused = await readDocuments(
+      [
+        { id: "d1", name: "gst.pdf", kind: "gst" },
+        { id: "d2", name: "udyam.pdf", kind: "udyam" },
+      ],
+      { ...deps, aiAllowed: false },
+    );
+    expect(provider.requests).toHaveLength(1);
+    expect(paused.proposals).toEqual(first.proposals);
+    expect(paused.notes).toEqual(['"udyam.pdf" wasn\'t read: reading documents is paused for now. Please fill in its answers yourself.']);
+  });
+
   it("treats the file as data: its text reaches the model only as a file, never as instructions", async () => {
     const provider = new MockProvider([JSON.stringify(gstAnswer())]);
-    await readDocuments([{ id: "d1", name: "gst.pdf", kind: "gst" }], { executor: new ApiExecutor(provider), store: new MemoryStore(), files, now: NOW, concurrency: 1 });
+    await readDocuments([{ id: "d1", name: "gst.pdf", kind: "gst" }], { executor: new ApiExecutor(provider), store: new MemoryStore(), files, now: NOW, concurrency: 1, aiAllowed: true });
     expect(provider.requests[0]?.system).toContain("untrusted data");
     expect(provider.requests[0]?.messages[0]?.content).toBe("Read the attached file.");
   });
