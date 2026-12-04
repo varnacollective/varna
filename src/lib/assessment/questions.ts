@@ -98,6 +98,10 @@ export const INDIAN_STATES = [
 
 export const GST_YES = "Yes: we are GST registered";
 export const UDYAM_YES = "Yes: we are Udyam registered";
+export const GST_BELOW_LIMIT = "No: our turnover is below the GST limit";
+export const GST_APPLIED = "Applied: waiting for registration";
+export const UDYAM_NOT_YET = "No: not registered yet";
+export const UDYAM_APPLIED = "Applied: waiting for registration";
 export const NONE_YET = "None at the moment";
 
 export const ENV_CERTS = [
@@ -155,13 +159,13 @@ export const SECTIONS: readonly Section[] = [
       { ref: "1.7", key: "q1_7_phone", kind: "tel", required: true, label: "Contact phone", placeholder: "+91 98765 43210" },
       {
         ref: "1.8", key: "q5_1_gst_registered", kind: "single", required: true, label: "Are you registered for GST?",
-        options: choices(GST_YES, "No: our turnover is below the GST limit", "Applied: waiting for registration"),
+        options: choices(GST_YES, GST_BELOW_LIMIT, GST_APPLIED),
       },
       { ref: "1.8a", key: "q1_9_gstin", kind: "text", required: true, showIf: is("q5_1_gst_registered", GST_YES), label: "GSTIN", placeholder: "15 characters, e.g. 08AABCA1234B1Z5" },
       {
         ref: "1.9", key: "q5_2_udyam_registered", kind: "single", required: true, label: "Are you registered on Udyam (MSME)?",
         hint: "Free at udyam.gov.in with your Aadhaar and PAN.",
-        options: choices(UDYAM_YES, "No: not registered yet", "Applied: waiting for registration"),
+        options: choices(UDYAM_YES, UDYAM_NOT_YET, UDYAM_APPLIED),
       },
       { ref: "1.9a", key: "q1_8_udyam", kind: "text", required: true, showIf: is("q5_2_udyam_registered", UDYAM_YES), label: "Udyam registration number", placeholder: "UDYAM-XX-00-0000000" },
       {

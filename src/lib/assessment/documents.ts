@@ -6,7 +6,7 @@
  * `alsoRefs` are older refs for the same kind of file, so files uploaded or
  * copied from the earlier form still show up in the right slot.
  */
-import { GST_YES, UDYAM_YES, type Answers } from "./questions";
+import { GST_APPLIED, GST_BELOW_LIMIT, GST_YES, UDYAM_APPLIED, UDYAM_NOT_YET, UDYAM_YES, type Answers } from "./questions";
 
 /** How the AI reads a slot's files to fill in answers; absent = not read. */
 export type ReadKind = "gst" | "udyam" | "certificates";
@@ -19,6 +19,15 @@ export interface DocumentSlot {
   read?: ReadKind;
   /** Required when this returns true. */
   requiredIf?: (answers: Answers) => boolean;
+  /** For a registration: answers that mean the business doesn't have one, so it can say so here. */
+  notHeld?: NotHeld;
+}
+
+export interface NotHeld {
+  /** The question it answers (the same one as in the sections). */
+  key: string;
+  prompt: string;
+  options: readonly { value: string; label: string }[];
 }
 
 export interface DocumentGroup {
@@ -44,6 +53,14 @@ export const DOCUMENT_GROUPS: readonly DocumentGroup[] = [
         hint: "Form GST REG-06. We fill in your name, GSTIN and address from it.",
         read: "gst",
         requiredIf: (a) => a.q5_1_gst_registered === GST_YES,
+        notHeld: {
+          key: "q5_1_gst_registered",
+          prompt: "Not registered for GST?",
+          options: [
+            { value: GST_BELOW_LIMIT, label: "Turnover below the GST limit" },
+            { value: GST_APPLIED, label: "Applied, waiting" },
+          ],
+        },
       },
       {
         ref: UDYAM_REF,
@@ -51,6 +68,14 @@ export const DOCUMENT_GROUPS: readonly DocumentGroup[] = [
         hint: "We fill in your Udyam number and year from it.",
         read: "udyam",
         requiredIf: (a) => a.q5_2_udyam_registered === UDYAM_YES,
+        notHeld: {
+          key: "q5_2_udyam_registered",
+          prompt: "Not registered on Udyam?",
+          options: [
+            { value: UDYAM_NOT_YET, label: "Not registered yet" },
+            { value: UDYAM_APPLIED, label: "Applied, waiting" },
+          ],
+        },
       },
       {
         ref: "7.8_gov_registrations",

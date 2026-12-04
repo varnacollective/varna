@@ -201,7 +201,7 @@ export function AssessmentForm({ invitation, initialData = {}, initialDocs = [],
 
       <div ref={sectionRef}>
         {step === DOCUMENTS_STEP && (
-          <DocumentsStep slug={slug} answers={answers} documents={documents} onDocumentsChange={setDocuments} onRemoved={forget} removalWarning={removalWarning}>
+          <DocumentsStep slug={slug} answers={answers} onChange={change} documents={documents} onDocumentsChange={setDocuments} onRemoved={forget} removalWarning={removalWarning}>
             <AutofillPanel slug={slug} answers={answers} documents={documents} onApply={change} onContinue={() => go(stepOfSection(1))} />
           </DocumentsStep>
         )}

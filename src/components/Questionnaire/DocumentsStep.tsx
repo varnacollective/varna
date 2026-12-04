@@ -2,15 +2,16 @@
 
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { DOCUMENT_GROUPS, inSlot } from "@/lib/assessment/documents";
+import { DOCUMENT_GROUPS, inSlot, type DocumentSlot, type NotHeld } from "@/lib/assessment/documents";
 import type { PartnerDocument } from "@/components/invitation/types";
 import type { Answers } from "@/lib/assessment/questions";
-import { RequiredMark } from "./QuestionField";
 import { UploadSlot } from "./UploadSlot";
 
 interface Props {
   slug: string;
   answers: Answers;
+  /** Saves answers (the "not registered" choices answer a section 1 question). */
+  onChange: (updates: Record<string, unknown>) => void;
   documents: PartnerDocument[];
   onDocumentsChange: (docs: PartnerDocument[]) => void;
   /** A file was removed; returns a note to show under its slot, if any. */
@@ -22,7 +23,7 @@ interface Props {
 }
 
 /** Step 1: every document on one page, before the questions. */
-export function DocumentsStep({ slug, answers, documents, onDocumentsChange, onRemoved, removalWarning, children }: Props) {
+export function DocumentsStep({ slug, answers, onChange, documents, onDocumentsChange, onRemoved, removalWarning, children }: Props) {
   return (
     <div className="space-y-6">
       <div className="space-y-2 border-b border-[#E7DFD3] pb-4">
@@ -42,7 +43,6 @@ export function DocumentsStep({ slug, answers, documents, onDocumentsChange, onR
                 <div>
                   <p className="text-[15px] font-semibold text-[#1E1A16]">
                     {slot.title}
-                    {slot.requiredIf?.(answers) && <RequiredMark />}
                   </p>
                   <p className="text-[13px] text-[#6B6259]">{slot.hint}</p>
                 </div>
@@ -55,6 +55,9 @@ export function DocumentsStep({ slug, answers, documents, onDocumentsChange, onR
                   {...(onRemoved ? { onRemoved } : {})}
                   {...(removalWarning ? { removalWarning } : {})}
                 />
+                {slot.notHeld && !documents.some((d) => inSlot(slot, d.question_ref)) && (
+                  <NotHeldChoice slot={slot} notHeld={slot.notHeld} answers={answers} onChange={onChange} />
+                )}
               </li>
             ))}
           </ul>
@@ -87,6 +90,42 @@ export function DocumentsStep({ slug, answers, documents, onDocumentsChange, onR
       })}
 
       {children}
+    </div>
+  );
+}
+
+/** Under an empty registration slot: say it isn't held, which answers the question in section 1 too. */
+function NotHeldChoice({ slot, notHeld, answers, onChange }: { slot: DocumentSlot; notHeld: NotHeld; answers: Answers; onChange: Props["onChange"] }) {
+  const chosen = notHeld.options.find((o) => o.value === answers[notHeld.key]);
+  if (chosen) {
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#1E5631]">
+        <span>
+          Noted: {chosen.label.toLowerCase()}. No certificate needed.
+        </span>
+        <button
+          type="button"
+          onClick={() => onChange({ [notHeld.key]: "" })}
+          className="rounded text-[#6B6259] underline underline-offset-2 hover:text-[#9A4A2E] focus-visible:outline-2 focus-visible:outline-[#9A4A2E]"
+        >
+          Undo<span className="sr-only">: {slot.title}</span>
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div role="group" aria-label={notHeld.prompt} className="flex flex-wrap items-center gap-2 text-[13px]">
+      <span className="text-[#6B6259]">{notHeld.prompt}</span>
+      {notHeld.options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange({ [notHeld.key]: o.value })}
+          className="rounded-full border border-[#E7DFD3] bg-white px-3 py-1 text-[#4A433D] hover:border-[#9A4A2E] hover:text-[#9A4A2E] focus-visible:outline-2 focus-visible:outline-[#9A4A2E]"
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }
