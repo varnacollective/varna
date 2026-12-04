@@ -142,6 +142,7 @@ describe("answers from a checked document", () => {
     expect(first("q1_3_year_founded")).toBe("2015");
     expect(first("q1_1_legal_name")).toBe("EXAMPLE PVT LTD");
     expect(combined.find((c) => c.key === "q3_6_environmental_certs")?.value).toEqual(["GOTS", "OEKO-TEX"]);
+    expect(combined.find((c) => c.key === "q3_6_environmental_certs")?.parts?.map((p) => p.values)).toHaveLength(2);
   });
 });
 

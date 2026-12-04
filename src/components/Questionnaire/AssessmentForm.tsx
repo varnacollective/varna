@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { SECTIONS, INDIAN_STATES, type Answers } from "@/lib/assessment/questions";
 import { missingRequired } from "@/lib/assessment/required";
-import { fromInvitation } from "@/lib/assessment/autofill";
+import { forgetDocument, fromInvitation } from "@/lib/assessment/autofill";
 import {
   DOCUMENTS_STEP,
   REVIEW_STEP,
@@ -100,6 +100,14 @@ export function AssessmentForm({ invitation, initialData = {}, initialDocs = [],
     [save],
   );
 
+  // A removed file takes the answers it filled (and the supplier didn't change) with it.
+  const forget = (doc: PartnerDocument): string | null => {
+    const { updates, cleared } = forgetDocument(answers, doc.id);
+    change(updates);
+    if (cleared.length === 0) return null;
+    return `Removed ${doc.file_name} and the ${cleared.length === 1 ? "answer" : `${String(cleared.length)} answers`} it filled in.`;
+  };
+
   const go = (target: number) => {
     setStep(target);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -187,7 +195,7 @@ export function AssessmentForm({ invitation, initialData = {}, initialDocs = [],
 
       <div ref={sectionRef}>
         {step === DOCUMENTS_STEP && (
-          <DocumentsStep slug={slug} answers={answers} documents={documents} onDocumentsChange={setDocuments}>
+          <DocumentsStep slug={slug} answers={answers} documents={documents} onDocumentsChange={setDocuments} onRemoved={forget}>
             <AutofillPanel slug={slug} answers={answers} documents={documents} onApply={change} onContinue={() => go(stepOfSection(1))} />
           </DocumentsStep>
         )}

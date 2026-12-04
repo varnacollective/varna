@@ -6,7 +6,10 @@ import {
   applyProposals,
   dismissSuggestion,
   documentSource,
+  forgetDocument,
   fromInvitation,
+  readDocumentIds,
+  READ_KEY,
   suggestionsOf,
   type Proposal,
 } from "@/lib/assessment/autofill";
@@ -80,6 +83,76 @@ describe("filling answers from documents", () => {
   it("the 'from your document' mark goes once the supplier edits the answer", () => {
     const { updates } = applyProposals({}, [gst("q1_4_district", "Kutch")]);
     expect(documentSource({ ...updates, q1_4_district: "Bhuj" }, "q1_4_district")).toBeNull();
+  });
+});
+
+const cert = (id: string, name: string, values: string[]): Proposal => ({
+  key: "q3_6_environmental_certs",
+  value: values,
+  documentId: id,
+  documentName: name,
+  quote: values.join(" "),
+  parts: [{ documentId: id, documentName: name, values }],
+});
+const merge = (a: Record<string, unknown>, b: Record<string, unknown>) => ({ ...a, ...b });
+
+describe("removing a file", () => {
+  it("clears the answers it filled that the supplier didn't change, and drops their mark", () => {
+    const filled = applyProposals({}, [gst("q1_9_gstin", "08AABCA1234B1Z5"), gst("q1_4_district", "Jaipur")]).updates;
+    const { updates, cleared } = forgetDocument(filled, "d1");
+    expect(cleared.sort()).toEqual(["q1_4_district", "q1_9_gstin"]);
+    const after = merge(filled, updates);
+    expect(after.q1_9_gstin).toBe("");
+    expect(documentSource(after, "q1_9_gstin")).toBeNull();
+  });
+
+  it("keeps answers the supplier changed or took from a suggestion; only the mark goes", () => {
+    const filled = applyProposals({}, [gst("q1_4_district", "Jaipur")]).updates;
+    const edited = merge(filled, { q1_4_district: "Jaipur Rural" });
+    const { updates, cleared } = forgetDocument(edited, "d1");
+    expect(cleared).toEqual([]);
+    expect(updates.q1_4_district).toBeUndefined();
+    expect(Object.keys(updates[SOURCES_KEY] as object)).toEqual([]);
+  });
+
+  it("drops the file's open suggestions and forgets it was read", () => {
+    const answers = { q1_4_district: "Kutch", [READ_KEY]: ["d1", "d2"] };
+    const withSuggestion = merge(answers, applyProposals(answers, [gst("q1_4_district", "Jaipur")]).updates);
+    const after = merge(withSuggestion, forgetDocument(withSuggestion, "d1").updates);
+    expect(suggestionsOf(after)).toEqual([]);
+    expect(after.q1_4_district).toBe("Kutch");
+    expect(readDocumentIds(after)).toEqual(["d2"]);
+  });
+
+  it("in a list filled from two files, removes only what no other file also found", () => {
+    const filled = applyProposals({}, [{ ...cert("a", "gots.pdf", ["GOTS", "Organic"]), parts: [
+      { documentId: "a", documentName: "gots.pdf", values: ["GOTS", "Organic"] },
+      { documentId: "b", documentName: "oeko.pdf", values: ["OEKO-TEX", "Organic"] },
+    ], value: ["GOTS", "Organic", "OEKO-TEX"] }], NONE_YET).updates;
+    const { updates, cleared } = forgetDocument(filled, "a");
+    expect(cleared).toEqual(["q3_6_environmental_certs"]);
+    const after = merge(filled, updates);
+    expect(after.q3_6_environmental_certs).toEqual(["Organic", "OEKO-TEX"]);
+    expect(documentSource(after, "q3_6_environmental_certs")?.documentName).toBe("oeko.pdf");
+  });
+
+  it("a list filled over two reads keeps both files' parts", () => {
+    const first = applyProposals({}, [cert("a", "gots.pdf", ["GOTS"])], NONE_YET).updates;
+    // The reader combines files into one list proposal, with each file's part.
+    const both: Proposal = { ...cert("a", "gots.pdf", ["GOTS", "OEKO-TEX"]), parts: [
+      { documentId: "a", documentName: "gots.pdf", values: ["GOTS"] },
+      { documentId: "b", documentName: "oeko.pdf", values: ["OEKO-TEX"] },
+    ] };
+    const second = merge(first, applyProposals(first, [both], NONE_YET).updates);
+    expect(second.q3_6_environmental_certs).toEqual(["GOTS", "OEKO-TEX"]);
+    expect(merge(second, forgetDocument(second, "b").updates).q3_6_environmental_certs).toEqual(["GOTS"]);
+  });
+
+  it("reading the same files again changes and counts nothing", () => {
+    const first = applyProposals({}, [cert("a", "gots.pdf", ["GOTS"]), gst("q1_9_gstin", "08AABCA1234B1Z5")], NONE_YET).updates;
+    const again = applyProposals(first, [cert("a", "gots.pdf", ["GOTS"]), gst("q1_9_gstin", "08AABCA1234B1Z5")], NONE_YET);
+    expect(again.filled).toEqual([]);
+    expect(again.suggested).toEqual([]);
   });
 });
 

@@ -13,12 +13,14 @@ interface Props {
   answers: Answers;
   documents: PartnerDocument[];
   onDocumentsChange: (docs: PartnerDocument[]) => void;
+  /** A file was removed; returns a note to show under its slot, if any. */
+  onRemoved?: (doc: PartnerDocument) => string | null;
   /** The "fill my answers" panel, under the slots. */
   children?: ReactNode;
 }
 
 /** Step 1: every document on one page, before the questions. */
-export function DocumentsStep({ slug, answers, documents, onDocumentsChange, children }: Props) {
+export function DocumentsStep({ slug, answers, documents, onDocumentsChange, onRemoved, children }: Props) {
   return (
     <div className="space-y-6">
       <div className="space-y-2 border-b border-[#E7DFD3] pb-4">
@@ -48,6 +50,7 @@ export function DocumentsStep({ slug, answers, documents, onDocumentsChange, chi
                   label={slot.title}
                   documents={documents}
                   onDocumentsChange={onDocumentsChange}
+                  {...(onRemoved ? { onRemoved } : {})}
                 />
               </li>
             ))}

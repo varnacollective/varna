@@ -310,7 +310,10 @@ export function combine(reads: readonly { kind: ReadKind; proposals: readonly Pr
     const same = Array.isArray(p.value) ? out.find((o) => o.key === p.key && Array.isArray(o.value)) : undefined;
     if (same && Array.isArray(same.value) && Array.isArray(p.value)) {
       for (const v of p.value) if (!same.value.includes(v)) same.value = [...same.value, v];
-    } else out.push({ ...p, value: Array.isArray(p.value) ? [...p.value] : p.value });
+      same.parts = [...(same.parts ?? []), { documentId: p.documentId, documentName: p.documentName, values: [...p.value] }];
+    } else if (Array.isArray(p.value)) {
+      out.push({ ...p, value: [...p.value], parts: [{ documentId: p.documentId, documentName: p.documentName, values: [...p.value] }] });
+    } else out.push({ ...p });
   }
   return out;
 }

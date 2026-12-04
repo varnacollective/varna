@@ -19,14 +19,17 @@ interface Props {
   accept?: string;
   /** Called with the new files after they're uploaded. */
   onUploaded?: (added: PartnerDocument[]) => void;
+  /** Called after a file is removed; may return a note to show, e.g. answers cleared with it. */
+  onRemoved?: (doc: PartnerDocument) => string | null;
 }
 
 /** A compact upload: an "Add files" button, progress, and the uploaded files with Remove. */
-export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, accept = DOCUMENT_TYPES, onUploaded }: Props) {
+export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, accept = DOCUMENT_TYPES, onUploaded, onRemoved }: Props) {
   const inputId = useId();
   const [progress, setProgress] = useState<{ name: string; fraction: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const forVideo = accept.startsWith("video");
   const files = documents.filter((d) => d.question_ref != null && refs.includes(d.question_ref));
   const ref = refs[0] ?? "";
@@ -35,6 +38,7 @@ export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, ac
     const chosen = Array.from(list ?? []);
     if (chosen.length === 0) return;
     setError(null);
+    setNote(null);
     const added: PartnerDocument[] = [];
     const errors: string[] = [];
     for (const file of chosen) {
@@ -56,10 +60,12 @@ export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, ac
   async function remove(doc: PartnerDocument) {
     setRemoving(doc.id);
     setError(null);
+    setNote(null);
     try {
       const res = await fetch(`/api/invitation/${encodeURIComponent(slug)}/upload?documentId=${encodeURIComponent(doc.id)}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
       onDocumentsChange(documents.filter((d) => d.id !== doc.id));
+      setNote(onRemoved?.(doc) ?? null);
     } catch {
       setError(`"${doc.file_name}" couldn't be removed. Please try again.`);
     } finally {
@@ -112,6 +118,10 @@ export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, ac
           </div>
         </div>
       )}
+
+      <p aria-live="polite" className="text-[13px] text-[#4A433D] empty:hidden">
+        {note}
+      </p>
 
       {error && (
         <p role="alert" className="flex items-start gap-2 rounded-lg bg-[#FEE2E2] px-3 py-2 text-[13px] text-[#B42318]">
