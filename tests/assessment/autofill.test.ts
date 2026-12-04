@@ -148,6 +148,15 @@ describe("removing a file", () => {
     expect(merge(second, forgetDocument(second, "b").updates).q3_6_environmental_certs).toEqual(["GOTS"]);
   });
 
+  it("a new copy of a file that says the same takes over the answers, so removing it clears them", () => {
+    const first = applyProposals({}, [gst("q1_9_gstin", "08AABCA1234B1Z5")]).updates;
+    const copy: Proposal = { ...gst("q1_9_gstin", "08AABCA1234B1Z5"), documentId: "d2" };
+    const again = applyProposals(first, [copy]);
+    expect(again.filled).toEqual([]);
+    const after = merge(first, again.updates);
+    expect(forgetDocument(after, "d2").cleared).toEqual(["q1_9_gstin"]);
+  });
+
   it("reading the same files again changes and counts nothing", () => {
     const first = applyProposals({}, [cert("a", "gots.pdf", ["GOTS"]), gst("q1_9_gstin", "08AABCA1234B1Z5")], NONE_YET).updates;
     const again = applyProposals(first, [cert("a", "gots.pdf", ["GOTS"]), gst("q1_9_gstin", "08AABCA1234B1Z5")], NONE_YET);

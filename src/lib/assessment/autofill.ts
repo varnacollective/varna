@@ -182,7 +182,11 @@ export function applyProposals(answers: Answers, proposals: readonly Proposal[],
     }
 
     if (isEmpty(current) || ours) {
-      if (sameAnswer(current, p.value) && sources[p.key]?.from === "document") continue;
+      if (sameAnswer(current, p.value) && sources[p.key]?.from === "document") {
+        // Same answer: now marked as from this file (the earlier one may be gone).
+        sources[p.key] = source;
+        continue;
+      }
       updates[p.key] = p.value;
       sources[p.key] = source;
       filled.push(p.key);

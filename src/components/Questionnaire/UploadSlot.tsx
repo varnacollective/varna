@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { MAX_FILE_BYTES, MAX_VIDEO_BYTES, limitLabel, sizeLabel } from "@/lib/supplier-uploads/rules";
 import { uploadFile } from "@/components/invitation/upload-file";
@@ -22,15 +22,27 @@ interface Props {
   onUploaded?: (added: PartnerDocument[]) => void;
   /** Called after a file is removed; may return a note to show, e.g. answers cleared with it. */
   onRemoved?: (doc: PartnerDocument) => string | null;
+  /** What else removing a file does, for the confirmation (e.g. answers it filled). */
+  removalWarning?: (doc: PartnerDocument) => string | null;
 }
 
 /** A compact upload: an "Add files" button, progress, and the uploaded files with Remove. */
-export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, accept = DOCUMENT_TYPES, onUploaded, onRemoved }: Props) {
+export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, accept = DOCUMENT_TYPES, onUploaded, onRemoved, removalWarning }: Props) {
   const inputId = useId();
   const [progress, setProgress] = useState<{ name: string; fraction: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<PartnerDocument | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (confirming && !dialog.open) dialog.showModal();
+    if (!confirming && dialog.open) dialog.close();
+  }, [confirming]);
   const forVideo = accept.startsWith("video");
   const files = documents.filter((d) => d.question_ref != null && refs.includes(d.question_ref));
   const ref = refs[0] ?? "";
@@ -140,7 +152,7 @@ export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, ac
               {doc.file_size ? <span className="shrink-0 text-[12px] text-[#9A8E84]">{sizeLabel(doc.file_size)}</span> : null}
               <button
                 type="button"
-                onClick={() => void remove(doc)}
+                onClick={() => setConfirming(doc)}
                 disabled={removing === doc.id}
                 className="shrink-0 rounded p-1.5 text-[#9A8E84] hover:text-[#C0392B] focus-visible:outline-2 focus-visible:outline-[#9A4A2E] disabled:opacity-50"
               >
@@ -151,6 +163,40 @@ export function UploadSlot({ slug, refs, label, documents, onDocumentsChange, ac
           ))}
         </ul>
       )}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={titleId}
+        onClose={() => setConfirming(null)}
+        className="m-auto w-[min(92vw,26rem)] rounded-xl border border-[#E7DFD3] bg-white p-5 text-[#1E1A16] shadow-xl backdrop:bg-black/40"
+      >
+        {confirming && (
+          <div className="space-y-4">
+            <h3 id={titleId} className="break-words text-[17px] font-semibold">
+              Remove {confirming.file_name}?
+            </h3>
+            {(() => {
+              const warning = removalWarning?.(confirming);
+              return warning ? <p className="text-[15px] leading-relaxed text-[#4A433D]">{warning}</p> : null;
+            })()}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" autoFocus onClick={() => setConfirming(null)} className="inv-btn-secondary !py-2.5">
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const doc = confirming;
+                  setConfirming(null);
+                  void remove(doc);
+                }}
+                className="inv-btn-primary !bg-[#B42318] !py-2.5 hover:!bg-[#912018]"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }

@@ -108,6 +108,12 @@ export function AssessmentForm({ invitation, initialData = {}, initialDocs = [],
     return `Removed ${doc.file_name} and the ${cleared.length === 1 ? "answer" : `${String(cleared.length)} answers`} it filled in.`;
   };
 
+  const removalWarning = (doc: PartnerDocument): string | null => {
+    const n = forgetDocument(answers, doc.id).cleared.length;
+    if (n === 0) return null;
+    return `The ${n === 1 ? "answer" : `${String(n)} answers`} it filled in will be cleared too. Answers you changed stay as they are.`;
+  };
+
   const go = (target: number) => {
     setStep(target);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -195,7 +201,7 @@ export function AssessmentForm({ invitation, initialData = {}, initialDocs = [],
 
       <div ref={sectionRef}>
         {step === DOCUMENTS_STEP && (
-          <DocumentsStep slug={slug} answers={answers} documents={documents} onDocumentsChange={setDocuments} onRemoved={forget}>
+          <DocumentsStep slug={slug} answers={answers} documents={documents} onDocumentsChange={setDocuments} onRemoved={forget} removalWarning={removalWarning}>
             <AutofillPanel slug={slug} answers={answers} documents={documents} onApply={change} onContinue={() => go(stepOfSection(1))} />
           </DocumentsStep>
         )}
