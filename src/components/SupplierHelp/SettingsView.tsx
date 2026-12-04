@@ -19,14 +19,15 @@ interface Props {
   aiConfigured: boolean;
 }
 
-type NumberKey = "supplierDailyQuestions" | "supplierTotalQuestions" | "maxQuestionChars" | "hotelMonthlyUsd" | "overallMonthlyUsd";
+type NumberKey = "supplierDailyQuestions" | "supplierTotalQuestions" | "maxQuestionChars" | "supplierTotalUsd" | "hotelMonthlyUsd" | "overallMonthlyUsd";
 
 const NUMBERS: { key: NumberKey; label: string; hint: string; step: number }[] = [
   { key: "supplierDailyQuestions", label: "AI answers per supplier per day", hint: "AI answers per supplier per day. Past this their questions go to the team.", step: 1 },
   { key: "supplierTotalQuestions", label: "AI answers per supplier in total", hint: "AI answers per supplier ever. Past this their questions go to the team.", step: 1 },
   { key: "maxQuestionChars", label: "Longest question (characters)", hint: "Longer questions are refused.", step: 10 },
-  { key: "hotelMonthlyUsd", label: "AI budget per hotel per month (US$)", hint: "Default for every hotel; set a hotel's own below.", step: 0.5 },
-  { key: "overallMonthlyUsd", label: "AI budget for all hotels per month (US$)", hint: "Over this, all questions go to the team.", step: 1 },
+  { key: "supplierTotalUsd", label: "AI spend per supplier in total (US$)", hint: "Help chat and document reading together. A supplier usually uses about 1¢.", step: 0.05 },
+  { key: "hotelMonthlyUsd", label: "AI budget per hotel per month (US$)", hint: "Help chat and document reading. Default for every hotel; set a hotel's own below.", step: 0.5 },
+  { key: "overallMonthlyUsd", label: "AI budget for all hotels per month (US$)", hint: "Over this, questions go to the team and documents aren't read.", step: 1 },
 ];
 
 function BudgetCell({ hotelId, budget }: { hotelId: string; budget: number | null }) {
@@ -208,11 +209,12 @@ export default function SettingsView({ settings, spend, hotels, aiConfigured }: 
           AI spend this month: {formatUsd(total)} of {formatUsd(settings.overallMonthlyUsd)}
         </h2>
         <div className="overflow-x-auto">
-          <table className="sa-table w-full min-w-[560px]">
+          <table className="sa-table w-full min-w-[640px]">
             <thead>
               <tr>
                 <th scope="col">Hotel</th>
                 <th scope="col">Questions</th>
+                <th scope="col">Documents read</th>
                 <th scope="col">Spent</th>
                 <th scope="col">Budget</th>
                 <th scope="col">Own budget</th>
@@ -221,8 +223,8 @@ export default function SettingsView({ settings, spend, hotels, aiConfigured }: 
             <tbody>
               {spend.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="text-[var(--sa-muted)]">
-                    No questions this month yet.
+                  <td colSpan={6} className="text-[var(--sa-muted)]">
+                    No AI use this month yet.
                   </td>
                 </tr>
               )}
@@ -235,6 +237,7 @@ export default function SettingsView({ settings, spend, hotels, aiConfigured }: 
                     <td>
                       {s.questions} ({s.aiQuestions} by AI)
                     </td>
+                    <td>{s.documentsRead}</td>
                     <td className={near ? "font-semibold text-[var(--sa-danger,#b42318)]" : ""}>
                       {formatUsd(s.costUsd)}
                       {near && " · 80%+ used"}

@@ -44,7 +44,7 @@ const READY: HelpSettings = {
   outputUsdPerMillion: 2,
 };
 
-const NO_USAGE: HelpUsage = { supplierToday: 0, supplierTotal: 0, hotelMonthUsd: 0, overallMonthUsd: 0, hotelBudgetUsd: null };
+const NO_USAGE: HelpUsage = { supplierToday: 0, supplierTotal: 0, supplierUsd: 0, hotelMonthUsd: 0, overallMonthUsd: 0, hotelBudgetUsd: null };
 
 class FakeStore implements HelpStore {
   saved: NewQuestion[] = [];
@@ -320,8 +320,8 @@ describe("askQuestion", () => {
     const cases: { store: FakeStore; reason: OpenReason; ai: boolean }[] = [
       { store: new FakeStore({ ...READY, aiEnabled: false }), reason: "ai_off", ai: true },
       { store: new FakeStore({ ...READY, inputUsdPerMillion: null }), reason: "ai_off", ai: true },
-      { store: new FakeStore(READY, { ...NO_USAGE, hotelMonthUsd: 5 }), reason: "budget", ai: true },
-      { store: new FakeStore(READY, { ...NO_USAGE, overallMonthUsd: 20 }), reason: "budget", ai: true },
+      { store: new FakeStore(READY, { ...NO_USAGE, hotelMonthUsd: READY.hotelMonthlyUsd }), reason: "budget", ai: true },
+      { store: new FakeStore(READY, { ...NO_USAGE, overallMonthUsd: READY.overallMonthlyUsd }), reason: "budget", ai: true },
       { store: new FakeStore(), reason: "ai_off", ai: false },
     ];
     for (const c of cases) {
@@ -363,7 +363,17 @@ describe("askQuestion", () => {
   });
 
   it("a hotel's own budget can be higher than the default", () => {
-    expect(aiBlocked(READY, { ...NO_USAGE, hotelMonthUsd: 6, hotelBudgetUsd: 10 })).toBeNull();
+    expect(aiBlocked(READY, { ...NO_USAGE, hotelMonthUsd: 12, hotelBudgetUsd: 20 })).toBeNull();
+    expect(aiBlocked(READY, { ...NO_USAGE, hotelMonthUsd: 12 })).toBe("budget");
+  });
+
+  it("a supplier who used up their AI allowance gets no more AI answers", async () => {
+    expect(aiBlocked(READY, { ...NO_USAGE, supplierUsd: READY.supplierTotalUsd })).toBe("supplier_limit");
+    const { deps, store, provider } = setup([], new FakeStore(READY, { ...NO_USAGE, supplierUsd: 1 }));
+    const outcome = await askQuestion(deps, ASKER, "How long does it take?", NOW);
+    expect(provider.requests).toHaveLength(0);
+    expect(outcome.kind === "answered" && outcome.question.replyKind).toBe("offer");
+    expect(store.saved[0]?.openReason).toBe("supplier_limit");
   });
 
   it("refuses empty and overlong questions", async () => {

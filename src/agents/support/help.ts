@@ -40,6 +40,8 @@ export interface HelpSettings {
   supplierDailyQuestions: number;
   supplierTotalQuestions: number;
   maxQuestionChars: number;
+  /** Most AI spend for one supplier, ever (help chat and document reading), in US dollars. */
+  supplierTotalUsd: number;
   /** Default monthly AI budget per hotel, in US dollars. */
   hotelMonthlyUsd: number;
   /** Monthly AI budget over all hotels, in US dollars. */
@@ -55,8 +57,9 @@ export const DEFAULT_SETTINGS: HelpSettings = {
   supplierDailyQuestions: 20,
   supplierTotalQuestions: 100,
   maxQuestionChars: 500,
-  hotelMonthlyUsd: 5,
-  overallMonthlyUsd: 20,
+  supplierTotalUsd: 0.25,
+  hotelMonthlyUsd: 10,
+  overallMonthlyUsd: 50,
   inputUsdPerMillion: null,
   outputUsdPerMillion: null,
 };
@@ -64,6 +67,9 @@ export const DEFAULT_SETTINGS: HelpSettings = {
 export interface HelpUsage {
   supplierToday: number;
   supplierTotal: number;
+  /** The supplier's AI spend so far, help chat and document reading. */
+  supplierUsd: number;
+  /** This month's AI spend, help chat and document reading. */
   hotelMonthUsd: number;
   overallMonthUsd: number;
   /** This hotel's own budget, if one is set; otherwise the default applies. */
@@ -219,12 +225,22 @@ export function costUsd(inputTokens: number, outputTokens: number, settings: Hel
   return (inputTokens * inPrice + outputTokens * outPrice) / 1_000_000;
 }
 
-/** Why the AI may not answer now, or null if it may. */
-export function aiBlocked(settings: HelpSettings, usage: HelpUsage): "ai_off" | "budget" | null {
-  if (!settings.aiEnabled || settings.inputUsdPerMillion === null || settings.outputUsdPerMillion === null) return "ai_off";
+/**
+ * Whether the AI budgets have room: the supplier's own (ever), the hotel's
+ * this month, and all hotels' this month. The help chat and document reading
+ * share them.
+ */
+export function overBudget(settings: HelpSettings, usage: HelpUsage): "budget" | "supplier_limit" | null {
   const hotelBudget = usage.hotelBudgetUsd ?? settings.hotelMonthlyUsd;
   if (usage.hotelMonthUsd >= hotelBudget || usage.overallMonthUsd >= settings.overallMonthlyUsd) return "budget";
+  if (usage.supplierUsd >= settings.supplierTotalUsd) return "supplier_limit";
   return null;
+}
+
+/** Why the AI may not answer now, or null if it may. */
+export function aiBlocked(settings: HelpSettings, usage: HelpUsage): "ai_off" | "budget" | "supplier_limit" | null {
+  if (!settings.aiEnabled || settings.inputUsdPerMillion === null || settings.outputUsdPerMillion === null) return "ai_off";
+  return overBudget(settings, usage);
 }
 
 export async function askQuestion(
