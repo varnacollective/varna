@@ -1,5 +1,6 @@
 "use client";
 
+import { productsOf } from "@/lib/assessment/products";
 import React from "react";
 import { PartnerInvitation, PartnerDocument, FormAnswers } from "./types";
 import { CheckCircle2, Clock, FileText, AlertCircle, ShieldCheck, Mail } from "lucide-react";
@@ -150,9 +151,9 @@ export function StatusPage({ invitation, latestResponse, documents }: StatusPage
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div>
-            <span className="text-[#9A8E84]">Primary Products & Category:</span>
+            <span className="text-[#9A8E84]">Products:</span>
             <p className="font-medium text-[#1E1A16] mt-0.5">
-              {answers.q2_1_products_overview || "—"}
+              {productsOf(answers.q2_products).map((p) => p.name).join(", ") || answers.q2_1_products_overview || "—"}
             </p>
           </div>
           <div>

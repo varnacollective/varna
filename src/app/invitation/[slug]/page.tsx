@@ -1,7 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/utils/supabase/admin";
-import { OnboardingForm } from "@/components/invitation/OnboardingForm";
+import { AssessmentForm } from "@/components/Questionnaire/AssessmentForm";
 import { StatusPage } from "@/components/invitation/StatusPage";
 import { Mail, AlertCircle, Clock, XCircle, ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -230,7 +230,7 @@ export default async function InvitationPage({ params }: PageProps) {
 
   return (
     <>
-      <OnboardingForm
+      <AssessmentForm
         invitation={invitation}
         initialData={draft?.answers || {}}
         initialDocs={documents || []}

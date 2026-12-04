@@ -29,6 +29,13 @@ Reads a hotel's supplier list (spreadsheet, PDF, photo or pasted text) with AI, 
 - Database reads here declare the row type (`.single<T>()`, `.overrideTypes<T[], { merge: false }>()`), because the Supabase clients are untyped.
 - With a free Gemini key, use only made-up lists (`npm run list:samples`), never real supplier data.
 
+## Supplier assessment
+The form suppliers fill in: documents first, then the sections, review and submit.
+
+- The questions, document slots and product fields are defined once in `src/lib/assessment/` (`questions.ts`, `documents.ts`, `products.ts`); the form (`src/components/Questionnaire/`), required checks, Review page and reminders read them. Change a question there, nowhere else. A saved answer key keeps its name only while its meaning stays the same.
+- Reading documents: `src/agents/documents/` (no Next.js code), `src/lib/document-reads/`, `src/app/api/invitation/[slug]/read-documents/`. The AI quotes each value; code checks it (value in its quote, GSTIN check character, Udyam format, state, year). Answers the supplier typed are never changed: a different document value is only a suggestion. Every read is recorded in `supplier_document_reads`.
+- Tests: `tests/assessment/`, `tests/documents/` (fake AI). `npm run documents:eval` runs the reader on the real model with made-up files only.
+
 ## Assistant (superadmin side panel)
 Chats with Varna staff and works on lists, hotels and invitations through tools.
 

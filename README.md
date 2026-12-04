@@ -140,6 +140,7 @@ varna/
 ├── src/
 │   ├── agents/list/            # List agent: reads supplier lists with AI and checks every answer
 │   ├── agents/chat/            # Superadmin assistant: tool loop, history window, prompts
+│   ├── agents/documents/       # Reads supplier GST, Udyam and certificate files to fill in answers
 │   ├── app/                    # Next.js App Router routes & API endpoints
 │   │   ├── (auth)/login/       # Client authentication & onboarding
 │   │   ├── algorithm/          # The Varna Framework documentation & methodology page
@@ -173,9 +174,11 @@ varna/
 │   │   ├── SuperAdmin/         # Administration tables, modals, and management forms
 │   │   ├── ListUpload/         # Supplier list upload, review and invite screens
 │   │   ├── Chat/               # Superadmin assistant side panel
+│   │   ├── Questionnaire/      # Supplier assessment form: documents, sections, products
 │   │   └── ui/                 # Core atom components (hover cards, watermarks, dialogs)
 │   ├── context/                # Client state contexts (e.g., Active client, session)
 │   ├── lib/                    # Core utilities, Supabase client, and mock dataset backups
+│   │   ├── assessment/         # The assessment's questions, documents, products and required rules
 │   │   ├── chat/               # Assistant: saved chats, tools, confirm and undo
 │   │   ├── mcp/                # claude.ai connector: sign-in check, the assistant's tools over MCP
 │   │   ├── invitations/        # Creating and sending supplier invitations
