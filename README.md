@@ -183,7 +183,7 @@ varna/
 │   │   ├── mcp/                # claude.ai connector: sign-in check, the assistant's tools over MCP
 │   │   ├── invitations/        # Creating and sending supplier invitations
 │   │   ├── list-uploads/       # List upload: reading, review rules, database access
-│   │   └── scoring/            # Sutra score calculator (the workbook's formulas, no AI)
+│   │   └── scoring/            # Sutra score: calculator (workbook formulas) and proposals from answers
 │   ├── types/                  # TypeScript interface definitions (scores, pillars, clients)
 │   └── utils/                  # Formatting helpers, color mappers, and calculations
 ├── supabase/migrations/        # Database changes, one new file per change
