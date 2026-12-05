@@ -160,7 +160,7 @@ export async function reminderViews(db: SupabaseClient, invitationIds: readonly 
   return views;
 }
 
-/** Stop or restart one invitation's reminders. */
+/** Stop or resume one invitation's reminders. */
 export async function setRemindersStopped(
   db: SupabaseClient,
   invitationId: string,

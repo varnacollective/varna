@@ -17,7 +17,7 @@ interface Props {
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-/** "Next reminder on 8 Dec (2 of 6)", and a button to stop or restart them. */
+/** "Next reminder on 8 Dec (2 of 6)", and a button to stop or resume them. */
 export default function ReminderControl({ invitationId, initial, name, compact = false }: Props) {
   const [summary, setSummary] = useState<ReminderSummary | null>(initial ?? null);
   const [busy, setBusy] = useState(false);
@@ -89,11 +89,11 @@ export default function ReminderControl({ invitationId, initial, name, compact =
         type="button"
         onClick={() => void change(false)}
         disabled={busy}
-        aria-label={`Restart reminders to ${name}`}
+        aria-label={`Resume reminders to ${name}`}
         className="sa-btn-secondary inline-flex shrink-0 cursor-pointer items-center gap-1 px-2 py-1 text-[12px] disabled:cursor-not-allowed!"
       >
         {busy ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <BellRing className="h-3 w-3" aria-hidden />}
-        Restart
+        Resume
       </button>
     ) : null;
 

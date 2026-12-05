@@ -4,7 +4,7 @@ import { reminderViews, setRemindersStopped } from "@/lib/reminders/server";
 import { summarise, type ReminderSummary } from "@/lib/reminders/schedule";
 import { createAdminClient } from "@/utils/supabase/admin";
 
-/** One invitation's reminders: where they stand (GET), stop or restart them (POST). */
+/** One invitation's reminders: where they stand (GET), stop or resume them (POST). */
 
 const Body = z.strictObject({ stop: z.boolean() });
 
