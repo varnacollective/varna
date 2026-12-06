@@ -160,7 +160,7 @@ const claim = (input: number | string, sources: string[], reason: string): Propo
 const missing = (sources: string[], reason: string): Proposal => ({ input: null, evidence: null, sources, reason });
 
 /** The main product: the one marked hero, or the only product. */
-function mainProduct(products: Product[]): { product: Product; index: number } | null {
+export function mainProduct(products: Product[]): { product: Product; index: number } | null {
   const hero = products.findIndex((p) => p.hero === "Yes");
   if (hero >= 0) return { product: products[hero] as Product, index: hero };
   return products.length === 1 ? { product: products[0] as Product, index: 0 } : null;
@@ -340,6 +340,20 @@ export function proposeFromAnswers(answers: Answers, now: Date): AnswerProposals
     { label: "No illegal sources", points: 0, max: 25, sources: ["q5_5_top_suppliers"], note: "Decided later: no question asks this; judged from the suppliers and documents." },
     { label: "Fair payment", points: pays === PAYS_ON_TIME ? 20 : 0, max: 20, sources: ["q5_6_pay_suppliers_on_time"], note: pays === PAYS_ON_TIME ? "Always pays on time or early." : "Not always on time." },
   ];
+  // RK3: untraceable sources. Partly traceable (some names or places missing)
+  // takes 15 of the 25, as in the manual's worked example.
+  const traced = rows.filter((r) => r.isSelfSourced || (r.name !== "" && r.location !== "")).length;
+  if (traced < rows.length || rows.length === 0) {
+    const partly = traced > 0 || rows.some((r) => r.name !== "" || r.location !== "");
+    deductions.push({
+      block: "RK3",
+      label: "Untraceable sources",
+      points: partly ? 15 : 25,
+      sources: ["q5_5_top_suppliers"],
+      reason: partly ? `Only ${String(traced)} of ${String(rows.length)} main suppliers named with a place.` : "No main supplier named or located.",
+    });
+  }
+
   if (tier.tier !== "Micro A") {
     indicators.G3 = claim(g3.reduce((s, p) => s + p.points, 0), ["q5_5_top_suppliers", "q5_6_pay_suppliers_on_time"], "Sourcing checklist from the answers (illegal sources decided later).");
   }

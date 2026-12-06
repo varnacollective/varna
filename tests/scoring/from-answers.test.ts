@@ -126,6 +126,18 @@ describe("proposeFromAnswers", () => {
   it("treats \"Confidential\" suppliers as not named", () => {
     const p = propose({ q5_5_top_suppliers: [{ name: "Confidential", location: "", isSelfSourced: false }] });
     expect(p.indicators.G3?.input).toBe(20);
+    expect(p.deductions).toMatchObject([{ block: "RK3", label: "Untraceable sources", points: 25 }]);
+  });
+
+  it("takes part of the untraceable deduction when some suppliers lack a place", () => {
+    const p = propose({
+      q5_5_top_suppliers: [
+        { name: "Cotton Co-op", location: "Wardha", isSelfSourced: false },
+        { name: "Dye House", location: "", isSelfSourced: false },
+        { name: "", location: "", isSelfSourced: true },
+      ],
+    });
+    expect(p.deductions).toMatchObject([{ block: "RK3", points: 15, reason: "Only 2 of 3 main suppliers named with a place." }]);
   });
 
   it("asks for the main product when several exist and none is marked", () => {
