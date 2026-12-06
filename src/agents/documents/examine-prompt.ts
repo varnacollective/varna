@@ -8,7 +8,7 @@ import { DOCUMENT_TYPES, DOCUMENT_TYPE_IDS } from "@/lib/scoring/document-types"
  * Versioned: change the version whenever the text changes.
  */
 
-export const EXAMINE_DOCUMENT_PROMPT_VERSION = "examine_document@1";
+export const EXAMINE_DOCUMENT_PROMPT_VERSION = "examine_document@2";
 
 const TYPE_LIST = DOCUMENT_TYPE_IDS.map((id) => `- ${id}: ${DOCUMENT_TYPES[id].label}`).join("\n");
 
@@ -25,7 +25,7 @@ Pick the type that fits best; use "other" when none fits.
 - issuer: who issued, tested, verified or wrote it (the organisation's name), and issuer_kind:
   government (a government department, ministry, board or portal) · certification_body (a certifier or verifier) · laboratory (a testing lab) · consultant_or_ngo · the_business (the business itself or its staff wrote it) · other · unknown.
 - holder: the business or person it is issued to, or the subject it is about, exactly as printed. null if no name is shown.
-- numbers: registration or certificate numbers printed on it, each with its kind: gstin · udyam · cin · fssai · certificate · other.
+- numbers: registration or certificate numbers printed on it, each with its kind: gstin · pan · udyam · cin · fssai · certificate · other. A PAN is 10 characters (5 letters, 4 digits, 1 letter); list it as "pan" only when printed on its own, not as part of a GSTIN.
 - issued_on, valid_until: dates exactly as printed (valid_until = expiry or "valid till").
 - scope: what it covers (products, activity, site), as printed.
 - standards: standards it cites, for example "ISO 14001:2015", "EN 13432", "ASTM D6866", "IS/ISO 17088".
@@ -46,7 +46,7 @@ Return JSON only, in exactly this shape:
    "issuer": {"value": "...", "quote": "..."} | null,
    "issuer_kind": "government" | "certification_body" | "laboratory" | "consultant_or_ngo" | "the_business" | "other" | "unknown",
    "holder": {"value": "...", "quote": "..."} | null,
-   "numbers": [{"kind": "gstin" | "udyam" | "cin" | "fssai" | "certificate" | "other", "value": "...", "quote": "..."}],
+   "numbers": [{"kind": "gstin" | "pan" | "udyam" | "cin" | "fssai" | "certificate" | "other", "value": "...", "quote": "..."}],
    "issued_on": {"value": "...", "quote": "..."} | null,
    "valid_until": {"value": "...", "quote": "..."} | null,
    "scope": {"value": "...", "quote": "..."} | null,

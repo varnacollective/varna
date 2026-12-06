@@ -9,7 +9,7 @@ import { gradeDocument, namesMatch, registerRows, type EnterpriseFacts } from "@
 // Made-up businesses, numbers and documents only.
 const NOW = new Date("2026-12-05T00:00:00Z");
 const GSTIN = "27ABCDE1234F1Z0";
-const facts: EnterpriseFacts = { legalName: "Example Crafts Private Limited", brandName: "Example Crafts", gstin: GSTIN, udyam: "UDYAM-MH-01-0000001", stateCode: "27" };
+const facts: EnterpriseFacts = { legalName: "Example Crafts Private Limited", brandName: "Example Crafts", gstin: GSTIN, udyam: "UDYAM-MH-01-0000001" };
 
 const f = (value: string) => ({ value, quote: `… ${value} …` });
 

@@ -94,7 +94,7 @@ export function applyDocuments(answers: Answers, proposals: AnswerProposals, exa
     const type = claim.types[0] ?? "other";
     register.push({
       fileId: "", fileName: "", type, label: DOCUMENT_TYPES[type].label, title: null, issuer: null, holder: null, validUntil: null,
-      grade: "D", status: "Claimed, not received", supports: DOCUMENT_TYPES[type].supports,
+      grade: "D", status: "Claimed, not received", supports: DOCUMENT_TYPES[type].supports, numbers: [],
       issues: [`The answers claim ${claim.what}, but no such document was uploaded.`],
     });
     flags.push(`Claimed, not received: ${claim.what} (${claim.sources.join(", ")}). Counts for nothing until seen.`);

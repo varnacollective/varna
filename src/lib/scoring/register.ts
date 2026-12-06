@@ -1,4 +1,4 @@
-import type { ExaminedDocument } from "@/agents/documents/examine-document";
+import type { ExaminedDocument, NumberKind } from "@/agents/documents/examine-document";
 import { validGstin, validUdyam } from "@/agents/documents/read-document";
 import type { IndicatorId } from "./calculate";
 import { parseDate } from "./dates";
@@ -32,6 +32,8 @@ export interface RegisterRow {
   grade: Grade;
   status: DocumentStatus;
   supports: readonly IndicatorId[];
+  /** Registration numbers printed on it. */
+  numbers: { kind: NumberKind; value: string }[];
   /** Why the grade dropped, or what looks wrong. Plain sentences for the reviewer. */
   issues: string[];
 }
@@ -42,8 +44,6 @@ export interface EnterpriseFacts {
   brandName: string;
   gstin: string;
   udyam: string;
-  /** Two-digit GST state code of the answered state, if known. */
-  stateCode: string | null;
 }
 
 export interface ExaminedFile {
@@ -154,7 +154,6 @@ export function gradeDocument(doc: ExaminedDocument, facts: EnterpriseFacts, now
       const gstin = validGstin(n.value);
       const answered = validGstin(facts.gstin);
       if (gstin && answered && gstin !== answered) issues.push(`GSTIN ${gstin} differs from the answer (${answered}). The document counts; ask about the answer.`);
-      if (gstin && facts.stateCode && gstin.slice(0, 2) !== facts.stateCode) issues.push(`GSTIN state code ${gstin.slice(0, 2)} doesn't match the state answered.`);
     }
     if (n.kind === "udyam") {
       const udyam = validUdyam(n.value);
@@ -176,13 +175,13 @@ export function registerRows(files: readonly ExaminedFile[], facts: EnterpriseFa
     if (file.documents === null) {
       return [{
         fileId: file.fileId, fileName: file.fileName, type: "other", label: DOCUMENT_TYPES.other.label, title: null, issuer: null, holder: null,
-        validUntil: null, grade: "D", status: "Unreadable", supports: [], issues: ["Couldn't be read: counts for nothing until a person opens it."],
+        validUntil: null, grade: "D", status: "Unreadable", supports: [], numbers: [], issues: ["Couldn't be read: counts for nothing until a person opens it."],
       }];
     }
     if (file.documents.length === 0) {
       return [{
         fileId: file.fileId, fileName: file.fileName, type: "other", label: DOCUMENT_TYPES.other.label, title: null, issuer: null, holder: null,
-        validUntil: null, grade: "D", status: "Seen and read", supports: [], issues: ["No document found in this file."],
+        validUntil: null, grade: "D", status: "Seen and read", supports: [], numbers: [], issues: ["No document found in this file."],
       }];
     }
     return file.documents.map((doc) => {
@@ -199,6 +198,7 @@ export function registerRows(files: readonly ExaminedFile[], facts: EnterpriseFa
         grade,
         status: "Seen and read",
         supports: DOCUMENT_TYPES[doc.type].supports,
+        numbers: doc.numbers.map((n) => ({ kind: n.kind, value: n.value })),
         issues,
       };
     });

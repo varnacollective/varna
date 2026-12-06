@@ -2,13 +2,14 @@
  * Examining one supplier document for scoring: the AI task and the checks on
  * its answer. The AI reads and quotes (type, issuer, holder, numbers, dates,
  * scope, standards, accreditation, results); every value must appear in its
- * quote and every GSTIN must pass its check character, or the answer goes
+ * quote, every GSTIN must pass its check character and every PAN its format, or the answer goes
  * back to the AI. Grading the document is code (`src/lib/scoring/register.ts`).
  */
 import { z } from "zod/v4";
 import type { AiTask } from "../list/ai/task";
 import type { InputFile } from "../list/ai/provider";
 import { DOCUMENT_TYPE_IDS } from "@/lib/scoring/document-types";
+import { validPan } from "@/lib/scoring/ids";
 import { EXAMINE_DOCUMENT_PROMPT_VERSION, EXAMINE_INSTRUCTIONS } from "./examine-prompt";
 import { appearsIn, validGstin } from "./read-document";
 
@@ -22,7 +23,8 @@ const MaybeFact = z.preprocess(
 
 export const ISSUER_KINDS = ["government", "certification_body", "laboratory", "consultant_or_ngo", "the_business", "other", "unknown"] as const;
 export type IssuerKind = (typeof ISSUER_KINDS)[number];
-export const NUMBER_KINDS = ["gstin", "udyam", "cin", "fssai", "certificate", "other"] as const;
+export const NUMBER_KINDS = ["gstin", "pan", "udyam", "cin", "fssai", "certificate", "other"] as const;
+export type NumberKind = (typeof NUMBER_KINDS)[number];
 
 export const ExaminedDocument = z.strictObject({
   type: z.enum(DOCUMENT_TYPE_IDS),
@@ -63,6 +65,9 @@ export function checkExamined(answer: ExamineAnswer): string[] {
       fact(`numbers[${String(j)}]`, n);
       if (n.kind === "gstin" && validGstin(n.value) === null) {
         problems.push(`${at}.numbers[${String(j)}]: "${n.value}" isn't a valid GSTIN (15 characters with a matching check character). Copy it again exactly, or use kind "other" if it is another number.`);
+      }
+      if (n.kind === "pan" && validPan(n.value) === null) {
+        problems.push(`${at}.numbers[${String(j)}]: "${n.value}" isn't a PAN (5 letters, 4 digits, 1 letter). Copy it again exactly, or use kind "other" if it is another number.`);
       }
     });
   });
