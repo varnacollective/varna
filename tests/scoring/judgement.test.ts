@@ -161,6 +161,7 @@ describe("judge sources and checks", () => {
       expect(p.indicators.C1?.input).toBe("Artisan-led production");
       expect(p.indicators.C2?.input).toBe("Regional significance");
       expect(p.indicators.C3).toMatchObject({ input: null });
+      expect(p.flags.some((x) => x.startsWith("C3: the AI couldn't judge this"))).toBe(true);
       expect(p.checklists.G1.find((x) => x.label === "Product certification where needed")?.points).toBe(10);
       expect(p.checklists.G3.find((x) => x.label === "No illegal sources")?.points).toBe(25);
       expect(p.indicators.G3?.input).toBe(30 + 25 + 25); // named, located, no illegal sources; pays on time not answered

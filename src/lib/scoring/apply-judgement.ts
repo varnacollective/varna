@@ -108,7 +108,9 @@ export function applyJudgement(answers: Answers, docs: DocumentResult, proposals
       if (c3.condition !== "No connection") flags.push("C3: the district's climate risk is taken from the answers; check it against the NDMA zone.");
     }
     for (const id of ["C1", "C2", "C3"] as const) {
-      indicators[id] ??= { input: null, evidence: null, sources: ["q6_1_craft_forms", "q6_14_craft_story"], reason: "The craft answers don't say enough to judge this." };
+      if (indicators[id]) continue;
+      indicators[id] = { input: null, evidence: null, sources: ["q6_1_craft_forms", "q6_14_craft_story"], reason: "The craft answers don't say enough to judge this." };
+      flags.push(`${id}: the AI couldn't judge this from the craft answers, so it counts as 0; read section 6 and set it.`);
     }
   }
 
