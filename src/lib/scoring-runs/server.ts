@@ -368,9 +368,9 @@ export async function saveEdits(runId: string, edits: ScoringEdits): Promise<Out
 }
 
 /**
- * Approves the score as it stands. Every registration number must have a
- * registry check recorded, and any hard stop needs a note saying why it is
- * approved anyway.
+ * Approves the score as it stands. Unchecked registration numbers and hard
+ * stops are warnings, not blocks: the reviewer decides, and the approval
+ * records what was still open.
  */
 export async function approveRun(runId: string, note: string, by: string): Promise<Outcome<null>> {
   const db = createAdminClient();
@@ -385,13 +385,16 @@ export async function approveRun(runId: string, note: string, by: string): Promi
   if (!inputs.ok || !assembled.score) return { ok: false, status: 400, error: `The inputs aren't complete: ${(inputs.ok ? [] : inputs.problems).join(" ")}` };
   const checked = new Set(run.registry_results.map((r) => `${r.kind}:${r.number}`));
   const unchecked = assembled.lookups.filter((l) => !checked.has(`${l.kind}:${l.number}`)).length;
-  if (unchecked > 0) return { ok: false, status: 400, error: `Check ${String(unchecked)} registration number(s) or certificate(s) on their public lists first (or mark "Couldn't check").` };
-  if (assembled.hardStops.length > 0 && note.trim().length < 10) return { ok: false, status: 400, error: "There are hard stops: write a note saying why this score is approved anyway." };
+  const open = [
+    ...(unchecked > 0 ? [`${String(unchecked)} registration number(s) not checked on the government portals.`] : []),
+    ...(assembled.hardStops.length > 0 ? [`${String(assembled.hardStops.length)} hard stop(s) open.`] : []),
+  ];
+  const approvalNote = [note.trim(), open.length > 0 ? `Approved with: ${open.join(" ")}` : ""].filter(Boolean).join("\n") || null;
 
   const at = new Date().toISOString();
   const { error } = await db
     .from("scoring_runs")
-    .update({ status: "approved", approved_inputs: inputs.value, approved_score: assembled.score, approval_note: note.trim() || null, approved_by: by, approved_at: at, updated_at: at })
+    .update({ status: "approved", approved_inputs: inputs.value, approved_score: assembled.score, approval_note: approvalNote, approved_by: by, approved_at: at, updated_at: at })
     .eq("id", runId)
     .eq("status", "ready");
   return error ? { ok: false, status: 500, error: "Couldn't approve." } : { ok: true, value: null };

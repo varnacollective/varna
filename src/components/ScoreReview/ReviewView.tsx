@@ -520,13 +520,21 @@ export default function ReviewView(props: ReviewProps) {
                 </p>
               ) : editable ? (
                 <>
-                  {unchecked.length > 0 && (
+                  {(unchecked.length > 0 || assembled.hardStops.length > 0) && (
                     <p className="text-[14px]">
-                      {unchecked.length} registration number{unchecked.length === 1 ? "" : "s"} still to check on the government portals, in{" "}
-                      <button type="button" className="underline" onClick={() => go("s5")}>Sourcing and compliance</button>.
+                      ⚠ You can still approve, but{" "}
+                      {unchecked.length > 0 && (
+                        <>
+                          {unchecked.length} registration number{unchecked.length === 1 ? " isn't" : "s aren't"} checked on the government portals (
+                          <button type="button" className="underline" onClick={() => go("s5")}>Sourcing and compliance</button>)
+                        </>
+                      )}
+                      {unchecked.length > 0 && assembled.hardStops.length > 0 && " and "}
+                      {assembled.hardStops.length > 0 && `${String(assembled.hardStops.length)} hard stop${assembled.hardStops.length === 1 ? " is" : "s are"} open`}
+                      . The approval will record that.
                     </p>
                   )}
-                  <label htmlFor="approval-note" className="text-[12px] font-medium">Note{assembled.hardStops.length > 0 ? " (needed: there are hard stops)" : " (optional)"}</label>
+                  <label htmlFor="approval-note" className="text-[12px] font-medium">Note (optional)</label>
                   <textarea id="approval-note" className="sa-input min-h-[64px] w-full" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
                   <button type="button" className="sa-btn-primary w-fit" disabled={busy || dirty || !live.score} onClick={() => void approve()}>
                     Approve this score
