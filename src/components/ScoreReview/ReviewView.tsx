@@ -16,7 +16,7 @@ import { Arrow, documentLines, FactCard, Line, plain, ScoreCard, SUMMARY_CLASS, 
 import { INDICATOR_LABELS } from "./labels";
 import { AnswerValue, FlagList, IdChecks, RegistryCheck } from "./parts";
 import { call, formatUsd, when } from "./request";
-import { REVIEW_SECTIONS, SUMMARY_ID, type ReviewSection } from "./sections";
+import { ALWAYS_FROM, REVIEW_SECTIONS, SUMMARY_ID, type ReviewSection } from "./sections";
 
 export interface ReviewProps {
   runId: string;
@@ -196,7 +196,7 @@ export default function ReviewView(props: ReviewProps) {
   const cardOf = (id: IndicatorId) => {
     const proposal = assembled.proposals.indicators[id];
     const checklist = id === "G1" || id === "G3" ? assembled.proposals.checklists[id] : undefined;
-    const sources = [...(proposal?.sources ?? []), ...(checklist ?? []).flatMap((p) => p.sources)];
+    const sources = [...new Set([...(ALWAYS_FROM[id] ?? []), ...(proposal?.sources ?? []), ...(checklist ?? []).flatMap((p) => p.sources)])];
     const { lines: saidLines, keys } = said(sources);
     const docs = docsFor(id, sources);
     const cardFlags = flags.byIndicator.get(id) ?? [];
