@@ -73,6 +73,12 @@ describe("proposeFromAnswers", () => {
     expect(p.flags).toEqual([]);
   });
 
+  it("flags a craft-led business that names no craft form", () => {
+    const craft = { q1_10_description: [CRAFT_OPTION] };
+    expect(propose(craft).flags).toContain("Craft-led: ticked in 1.10, but no craft form is named in 6.1; check it really is craft.");
+    expect(propose({ ...craft, q6_1_craft_forms: "Bagru block printing" }).flags.some((f) => f.startsWith("Craft-led"))).toBe(false);
+  });
+
   it("feeds the calculator: answers-only proposals produce a valid score", () => {
     const p = propose();
     const inputs = {

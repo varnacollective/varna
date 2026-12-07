@@ -209,6 +209,9 @@ export function proposeFromAnswers(answers: Answers, now: Date): AnswerProposals
   if (description.includes(COMBINED_OPTION) && !description.includes(CRAFT_OPTION)) {
     flags.push("Craft-led: the supplier picked \"we combine more than one\" without craft; confirm whether it is craft-led.");
   }
+  if (craftLed && str(answers, "q6_1_craft_forms") === "") {
+    flags.push("Craft-led: ticked in 1.10, but no craft form is named in 6.1; check it really is craft.");
+  }
   const materialInnovation = description.some((d) => d.startsWith(INNOVATION_OPTION));
   const womenLed = WOMEN_LED.includes(str(answers, "q1_11_women_owned"));
 

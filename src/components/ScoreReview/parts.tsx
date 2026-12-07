@@ -6,11 +6,12 @@ import { AlertTriangle, CheckCircle2, ExternalLink, FileText, XCircle } from "lu
 import type { ExaminedDocument } from "@/agents/documents/examine-document";
 import { PRODUCT_FIELDS, productsOf } from "@/lib/assessment/products";
 import type { IndicatorId, IndicatorScore } from "@/lib/scoring/calculate";
-import { CONDITIONS, EVIDENCE, type Evidence } from "@/lib/scoring/framework";
+import { CONDITIONS, EVIDENCE, NUMBER_BANDS, WOMEN_LED_BONUS, type Evidence, type Tier } from "@/lib/scoring/framework";
 import type { ChecklistPart, Proposal } from "@/lib/scoring/from-answers";
 import type { IdCheck } from "@/lib/scoring/ids";
 import type { RegisterRow } from "@/lib/scoring/register";
 import { OUTCOME_LABELS, REGISTRY_OUTCOMES, type RegistryLookup, type RegistryOutcome, type RegistryResult } from "@/lib/scoring/registry";
+import { PILLAR_NAMES, percent, scaleOf, weightOf } from "./explain";
 import { INDICATOR_LABELS } from "./labels";
 import { call, when } from "./request";
 
@@ -260,6 +261,8 @@ interface IndicatorCardProps {
   notApplicable: boolean;
   changed: boolean;
   checklist?: readonly ChecklistPart[] | undefined;
+  /** The business facts that change how it's scored. */
+  business: { tier: Tier | null; craftLed: boolean; womenLed: boolean };
   /** Where the score comes from: links to the answers and documents. */
   from: readonly { key: string; label: string; go: (() => void) | null }[];
   editable: boolean;
@@ -268,7 +271,7 @@ interface IndicatorCardProps {
 }
 
 /** One score: what we propose and why, the proof, and the points; editable. */
-export function IndicatorCard({ id, proposal, value, score, notApplicable, changed, checklist, from, editable, onChange, onReset }: IndicatorCardProps) {
+export function IndicatorCard({ id, proposal, value, score, notApplicable, changed, checklist, business, from, editable, onChange, onReset }: IndicatorCardProps) {
   const label = INDICATOR_LABELS[id];
   const inputId = `input-${id}`;
   const proofId = `proof-${id}`;
@@ -299,8 +302,9 @@ export function IndicatorCard({ id, proposal, value, score, notApplicable, chang
           ))}
         </p>
       )}
+      {!notApplicable && <Workings id={id} input={value.input} score={score} business={business} />}
       {checklist && (
-        <ul className="flex flex-col gap-1 text-[13px]">
+        <ul className="flex flex-col gap-1 text-[13px]" aria-label="Checklist">
           {checklist.map((part) => (
             <li key={part.label} className="flex flex-wrap justify-between gap-2 border-b border-[var(--sa-border)] pb-1 last:border-0">
               <span>{part.label} <span className="text-[var(--sa-muted)]">({part.note})</span></span>
@@ -347,6 +351,51 @@ export function IndicatorCard({ id, proposal, value, score, notApplicable, chang
         <button type="button" className="w-fit text-[13px] underline" onClick={onReset}>
           Back to what we proposed
         </button>
+      )}
+    </div>
+  );
+}
+
+const PROOF_WORDS: Readonly<Record<Evidence, string>> = {
+  "Third-Party Verified": "full marks (verified by a third party)",
+  "Self-Reported": "¾ (self-reported)",
+  "None/Proxy": "½ (no proof)",
+};
+
+/** How one score is worked out: the scale, the sum, and what it adds to the final score. */
+function Workings({ id, input, score, business }: { id: IndicatorId; input: number | string | null; score: IndicatorScore | null | undefined; business: IndicatorCardProps["business"] }) {
+  const scale = scaleOf(id, input);
+  const weight = weightOf(id, business.tier, business.craftLed);
+  const bonus = id === "S2" && business.womenLed && typeof input === "number";
+  const base = bonus ? NUMBER_BANDS.S2(input) : score?.raw;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-[var(--sa-sand)] p-3 text-[13px]">
+      <p className="font-medium">How it&apos;s worked out</p>
+      {scale && (
+        <ol className="flex flex-wrap gap-1.5" aria-label="Scale">
+          {scale.steps.map((step, i) => {
+            const here = i === scale.current;
+            return (
+              <li key={step.label} aria-current={here ? "true" : undefined} className={`rounded-md border px-2 py-0.5 ${here ? "border-[var(--sa-accent)] bg-white font-semibold" : "border-[var(--sa-border)] text-[var(--sa-muted)]"}`}>
+                {step.label}: {step.points}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {score && (
+        <p>
+          {input === null ? "No answer, so 0 points" : `${String(base)} points`}
+          {bonus && ` + ${String(WOMEN_LED_BONUS)} women-led = ${String(score.raw)}`}
+          {input !== null && <> × {PROOF_WORDS[score.evidence]} = <strong>{score.effective.toFixed(1)}</strong> of 100</>}
+        </p>
+      )}
+      {weight && (
+        <p className="text-[var(--sa-muted)]">
+          It&apos;s {percent(weight.inPillar)} of {PILLAR_NAMES[weight.pillar]}, so it&apos;s worth up to {weight.maxOfFinal} of the final 100 points
+          {score && `; it adds ${(Math.round(score.effective * weight.maxOfFinal) / 100).toFixed(1)} now`}.
+          {weight.countsForReliability && " Third-party proof here also raises Data reliability (in Risk)."}
+        </p>
       )}
     </div>
   );

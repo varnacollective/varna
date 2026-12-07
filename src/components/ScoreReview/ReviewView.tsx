@@ -7,9 +7,11 @@ import type { ExaminedDocument } from "@/agents/documents/examine-document";
 import { SECTIONS, type Answers } from "@/lib/assessment/questions";
 import { scoreOf, withEdits, type Assembled, type ScoringEdits } from "@/lib/scoring/assemble";
 import type { IndicatorId, ScoreResult } from "@/lib/scoring/calculate";
-import { TIERS, type Evidence, type Tier } from "@/lib/scoring/framework";
+import type { Evidence } from "@/lib/scoring/framework";
 import type { ExaminedFile, RegisterRow } from "@/lib/scoring/register";
 import type { RegistryLookup, RegistryResult } from "@/lib/scoring/registry";
+import { ScoreWorkings } from "./breakdown";
+import { EnterpriseBox } from "./enterprise";
 import { INDICATOR_LABELS } from "./labels";
 import { AnswerValue, DocumentCard, FlagList, IdChecks, IndicatorCard, RegistryCheck } from "./parts";
 import { call, formatUsd, when } from "./request";
@@ -228,6 +230,7 @@ export default function ReviewView(props: ReviewProps) {
         changed={edits.indicators?.[id] !== undefined}
         checklist={id === "G1" || id === "G3" ? assembled.proposals.checklists[id] : undefined}
         from={fromOf(id)}
+        business={{ tier: inputs.tier, craftLed: inputs.craftLed, womenLed: inputs.womenLed }}
         editable={editable}
         onChange={(part) => setIndicator(id, part)}
         onReset={() => resetIndicator(id)}
@@ -292,27 +295,13 @@ export default function ReviewView(props: ReviewProps) {
         <FlagList flags={flagsBySection.get(section.id) ?? []} />
 
         {section.id === "s1" && (
-          <section aria-labelledby="enterprise" className="sa-card flex flex-col gap-3 p-4">
-            <h3 id="enterprise" className="font-semibold">Enterprise</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="tier" className="sa-label">Tier (from turnover)</label>
-                <select id="tier" className="sa-input" value={inputs.tier ?? ""} disabled={!editable} onChange={(e) => change({ ...edits, tier: e.target.value as Tier })}>
-                  {inputs.tier === null && <option value="">Choose</option>}
-                  {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </div>
-              <fieldset className="flex flex-col gap-1">
-                <legend className="sa-label">This business is</legend>
-                {([["craftLed", "Craft-led (adds the Craft pillar)"], ["materialInnovation", "Material innovation"], ["womenLed", "Women-led (+10 on gender)"]] as const).map(([key, label]) => (
-                  <label key={key} className="flex items-center gap-2 text-[14px]">
-                    <input type="checkbox" checked={inputs[key]} disabled={!editable} onChange={(e) => change({ ...edits, [key]: e.target.checked })} />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
-            </div>
-          </section>
+          <EnterpriseBox
+            answers={answers}
+            value={{ tier: inputs.tier, craftLed: inputs.craftLed, materialInnovation: inputs.materialInnovation, womenLed: inputs.womenLed }}
+            proposed={{ tier: assembled.proposed.tier, craftLed: assembled.proposed.craftLed, materialInnovation: assembled.proposed.materialInnovation, womenLed: assembled.proposed.womenLed }}
+            editable={editable}
+            onChange={({ tier, ...rest }) => change({ ...edits, ...rest, ...(tier ? { tier } : {}) })}
+          />
         )}
 
         {formSection && (
@@ -374,6 +363,7 @@ export default function ReviewView(props: ReviewProps) {
           <section aria-labelledby="score" className="sa-card flex flex-col gap-3 p-4">
             <h3 id="score" className="font-semibold">Score</h3>
             <ScoreBox score={live.score} problems={live.problems} />
+            {live.score && <ScoreWorkings score={live.score} />}
           </section>
         )}
 
