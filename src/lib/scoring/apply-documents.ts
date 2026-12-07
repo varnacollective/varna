@@ -85,6 +85,10 @@ const SET_WITH_INPUT: readonly IndicatorId[] = ["E1", "E4"];
 
 const RANK: Readonly<Record<Evidence, number>> = { "None/Proxy": 0, "Self-Reported": 1, "Third-Party Verified": 2 };
 
+/** GOTS goods carry at least 70% organic fibre ("made with organic"); 95% to be labelled "organic". */
+const GOTS_MIN_ORGANIC = 70;
+const isGots = (row: RegisterRow) => /GOTS|Global Organic Textile/i.test(`${row.title ?? ""} ${row.issuer ?? ""} ${row.fileName}`);
+
 export function applyDocuments(answers: Answers, proposals: AnswerProposals, examined: readonly RegisterRow[]): DocumentResult {
   const flags = [...proposals.flags];
   const register = [...examined];
@@ -112,6 +116,18 @@ export function applyDocuments(answers: Answers, proposals: AnswerProposals, exa
     indicators[key] = raise
       ? { ...proposal, evidence: suggestion.evidence, reason: `${proposal.reason} Backed by ${suggestion.rows.map((r) => `${r.fileName} (grade ${r.grade})`).join(", ")}.` }
       : proposal;
+    // A GOTS certificate proves GOTS goods are at least 70% organic fibre, not the supplier's own %.
+    const onlyGots = raise && key === "E2" && suggestion.rows.every((r) => r.type === "material_certificate" && isGots(r));
+    const claimed = proposal.input;
+    if (onlyGots && typeof claimed === "number" && claimed > GOTS_MIN_ORGANIC) {
+      indicators[key] = {
+        ...proposal,
+        input: GOTS_MIN_ORGANIC,
+        evidence: suggestion.evidence,
+        reason: `${proposal.reason} The GOTS certificate (${suggestion.rows.map((r) => r.fileName).join(", ")}) proves at least ${String(GOTS_MIN_ORGANIC)}% organic fibre, not ${String(claimed)}%: counted as ${String(GOTS_MIN_ORGANIC)}%.`,
+      };
+      flags.push(`E2: the supplier says ${String(claimed)}%, but a GOTS certificate only proves ${String(GOTS_MIN_ORGANIC)}%; counted as ${String(GOTS_MIN_ORGANIC)}%. A lab test or transaction certificate stating the % would count in full.`);
+    }
     for (const row of suggestion.toDecide) {
       flags.push(`${key}: ${row.fileName} (grade B) could support it. Decide: Third-Party Verified, Self-Reported or None/Proxy.`);
     }

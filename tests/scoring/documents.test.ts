@@ -1,3 +1,4 @@
+import { emptyProduct } from "@/lib/assessment/products";
 import { describe, expect, it } from "vitest";
 import { checkExamined, type ExaminedDocument } from "@/agents/documents/examine-document";
 import { GST_YES, UDYAM_YES, type Answers } from "@/lib/assessment/questions";
@@ -153,6 +154,18 @@ describe("applyDocuments", () => {
     // ISO 45001 says nothing about water or chemicals.
     expect(r.proposals.indicators.E4?.evidence).toBe("None/Proxy");
     expect(r.evidence.R2.evidence).toBe("Third-Party Verified");
+  });
+
+  it("counts a GOTS certificate as proof of 70% organic, not the supplier's higher %", () => {
+    const withProduct: Answers = { ...answers, q2_products: [{ ...emptyProduct(), name: "Tablecloth", sustainable_pct: "90" }] };
+    const gots = doc({ type: "material_certificate", title: f("Scope Certificate: Global Organic Textile Standard (GOTS)"), standards: [f("GOTS Version 6.0")] });
+    const register = registerRows([{ fileId: "o", fileName: "scope.pdf", documents: [gots] }], facts, NOW);
+    const r = applyDocuments(withProduct, proposeFromAnswers(withProduct, NOW), register);
+    expect(r.proposals.indicators.E2).toMatchObject({ input: 70, evidence: "Third-Party Verified" });
+    expect(r.proposals.flags.some((x) => x.startsWith("E2: the supplier says 90%"))).toBe(true);
+
+    const lower: Answers = { ...answers, q2_products: [{ ...emptyProduct(), name: "Tablecloth", sustainable_pct: "60" }] };
+    expect(applyDocuments(lower, proposeFromAnswers(lower, NOW), register).proposals.indicators.E2).toMatchObject({ input: 60, evidence: "Third-Party Verified" });
   });
 
   it("withholds G1 points for a registration not seen, and lists claims with no document", () => {
