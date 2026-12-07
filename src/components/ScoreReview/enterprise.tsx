@@ -27,39 +27,34 @@ function answerText(answers: Answers, key: string): string {
   return "";
 }
 
-/** "1.13 Yearly sales (turnover): “₹3 crore to ₹10 crore per year”" */
+/** “1.13: ₹3 crore to ₹10 crore per year” */
 function Said({ answers, keys }: { answers: Answers; keys: readonly string[] }) {
   return (
-    <ul className="flex flex-col gap-0.5">
-      {keys.map((key) => {
+    <>
+      {keys.map((key, i) => {
         const q = QUESTION.get(key);
         const text = answerText(answers, key);
         return (
-          <li key={key}>
-            <span className="text-[var(--sa-muted)]">{q ? `${q.ref} ${q.label}: ` : `${key}: `}</span>
+          <span key={key}>
+            {i > 0 && " · "}
+            <span className="text-[var(--sa-muted)]" title={q?.label}>{q ? q.ref : key}: </span>
             {text ? `“${text}”` : <em>not answered</em>}
-          </li>
+          </span>
         );
       })}
-    </ul>
+    </>
   );
 }
 
-function Item({ title, children, why, effect, changedFrom }: { title: string; children: React.ReactNode; why: React.ReactNode; effect: React.ReactNode; changedFrom: string | null }) {
+function Row({ control, from, effect, changedFrom, extra }: { control: React.ReactNode; from: React.ReactNode; effect: string; changedFrom: string | null; extra?: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-[var(--sa-border)] pb-4 last:border-0 last:pb-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium">{title}</p>
-        {children}
-      </div>
-      {changedFrom !== null && <p className="text-[13px]"><span className="sa-pill sa-pill-pending">Changed by you</span> The questionnaire answers gave: {changedFrom}.</p>}
-      <div className="text-[13px]">
-        <p className="font-medium">Why</p>
-        {why}
-      </div>
-      <div className="text-[13px]">
-        <p className="font-medium">What it changes</p>
-        {effect}
+    <div className="grid gap-x-4 gap-y-1 border-t border-[var(--sa-border)] py-2.5 text-[13px] first:border-0 md:grid-cols-[200px_1fr]">
+      <div className="flex items-start">{control}</div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="break-words">{from}</p>
+        <p className="text-[12px] text-[var(--sa-muted)]">{effect}</p>
+        {changedFrom !== null && <p className="text-[12px]"><span className="sa-pill sa-pill-pending">Changed by you</span> The answers gave: {changedFrom}.</p>}
+        {extra}
       </div>
     </div>
   );
@@ -73,98 +68,71 @@ export function EnterpriseBox({ answers, value, proposed, editable, onChange }: 
     return Object.entries(w).map(([id, share]) => `${percent(share)} ${id}`).join(" + ");
   };
   const toggle = (key: "craftLed" | "materialInnovation" | "womenLed", label: string) => (
-    <label className="flex items-center gap-2 text-[14px]">
-      <input type="checkbox" checked={value[key]} disabled={!editable} onChange={(e) => onChange({ [key]: e.target.checked })} />
+    <label className="flex items-center gap-2 font-medium">
+      <input type="checkbox" className="h-4 w-4" checked={value[key]} disabled={!editable} onChange={(e) => onChange({ [key]: e.target.checked })} />
       {label}
     </label>
   );
 
   return (
-    <section aria-labelledby="enterprise" className="sa-card flex flex-col gap-4 p-4">
-      <div>
-        <h3 id="enterprise" className="font-semibold">How this business is scored</h3>
-        <p className="text-[13px] text-[var(--sa-muted)]">Set from the questionnaire answers. Confirm them; change one only if the answers or documents clearly say otherwise.</p>
-      </div>
+    <section aria-labelledby="enterprise" className="sa-card flex flex-col p-4">
+      <h3 id="enterprise" className="font-semibold">How this business is scored</h3>
+      <p className="mb-1 text-[12px] text-[var(--sa-muted)]">Set from their answers. Confirm; change only if the answers or documents clearly say otherwise.</p>
 
-      <Item
-        title="Tier"
-        why={
-          <>
-            <Said answers={answers} keys={["q1_14_turnover"]} />
-            <p className="mt-1">Turnover sets the tier. Workers and years are only a cross-check (a yellow flag above if they point elsewhere):</p>
-            <Said answers={answers} keys={["q1_15_workers_count", "q1_3_year_founded"]} />
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[320px] text-left text-[12px]">
-                <caption className="sr-only">Tier limits</caption>
-                <thead>
-                  <tr className="text-[var(--sa-muted)]"><th scope="col" className="pr-3 font-normal">Tier</th><th scope="col" className="pr-3 font-normal">Turnover up to</th><th scope="col" className="pr-3 font-normal">Workers up to</th><th scope="col" className="font-normal">Years up to</th></tr>
-                </thead>
-                <tbody>
-                  {TIER_LIMITS.map((t) => (
-                    <tr key={t.tier} className={t.tier === value.tier ? "font-semibold" : ""}>
-                      <th scope="row" className="pr-3 font-[inherit]">{t.tier}</th>
-                      <td className="pr-3">₹{t.turnover} crore</td>
-                      <td className="pr-3">{Number.isFinite(t.employees) ? t.employees : "any"}</td>
-                      <td>{Number.isFinite(t.years) ? t.years : "any"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+      <Row
+        control={
+          <div className="flex items-center gap-2">
+            <label htmlFor="tier" className="font-medium">Tier</label>
+            <select id="tier" className="sa-input text-[13px]" value={value.tier ?? ""} disabled={!editable} onChange={(e) => onChange({ tier: e.target.value as Tier })}>
+              {value.tier === null && <option value="">Choose</option>}
+              {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
         }
-        effect={<p>Only Responsible sourcing (G3): it isn&apos;t scored for Micro A. Governance is now {governance(value.tier)}{value.tier === "Micro A" ? "" : ` (Micro A: ${governance("Micro A")})`}.</p>}
+        from={<><Said answers={answers} keys={["q1_14_turnover"]} /> <span className="text-[var(--sa-muted)]">(sets it; workers and age only cross-check)</span></>}
+        effect={`Only decides if Responsible sourcing (G3) counts. Governance = ${governance(value.tier)}${value.tier === "Micro A" ? "" : `; Micro A: ${governance("Micro A")}`}.`}
         changedFrom={value.tier !== proposed.tier ? (proposed.tier ?? "no tier") : null}
-      >
-        <div className="flex items-center gap-2">
-          <label htmlFor="tier" className="sr-only">Tier</label>
-          <select id="tier" className="sa-input" value={value.tier ?? ""} disabled={!editable} onChange={(e) => onChange({ tier: e.target.value as Tier })}>
-            {value.tier === null && <option value="">Choose</option>}
-            {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </div>
-      </Item>
-
-      <Item
-        title="Craft-led"
-        why={
-          <>
-            <Said answers={answers} keys={["q1_10_description", "q6_1_craft_forms"]} />
-            <p className="mt-1">Craft-led when 1.10 includes “Craft-based production” or “we combine more than one”.</p>
-          </>
+        extra={
+          <details className="text-[12px]">
+            <summary className="cursor-pointer text-[var(--sa-accent)]">Tier limits</summary>
+            <table className="mt-1 text-left">
+              <caption className="sr-only">Tier limits</caption>
+              <thead>
+                <tr className="text-[var(--sa-muted)]"><th scope="col" className="pr-4 font-normal">Tier</th><th scope="col" className="pr-4 font-normal">Turnover up to</th><th scope="col" className="pr-4 font-normal">Workers</th><th scope="col" className="font-normal">Years</th></tr>
+              </thead>
+              <tbody>
+                {TIER_LIMITS.map((t) => (
+                  <tr key={t.tier} className={t.tier === value.tier ? "font-semibold" : ""}>
+                    <th scope="row" className="pr-4 font-[inherit]">{t.tier}</th>
+                    <td className="pr-4">₹{t.turnover} cr</td>
+                    <td className="pr-4">{Number.isFinite(t.employees) ? `≤ ${String(t.employees)}` : "any"}</td>
+                    <td>{Number.isFinite(t.years) ? `≤ ${String(t.years)}` : "any"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1"><Said answers={answers} keys={["q1_15_workers_count", "q1_3_year_founded"]} /></p>
+          </details>
         }
-        effect={
-          <p>
-            {value.craftLed ? "Adds" : "Would add"} the Craft pillar (section 6: C1–C3). Impact is then 25% each of Environment, Social, Governance and Craft, instead of a third each of Environment, Social and Governance.
-          </p>
-        }
+      />
+      <Row
+        control={toggle("craftLed", "Craft-led")}
+        from={<Said answers={answers} keys={["q1_10_description", "q6_1_craft_forms"]} />}
+        effect="Adds the Craft pillar (section 6). Impact becomes 25% each of Environment, Social, Governance and Craft, instead of a third each of the first three."
         changedFrom={value.craftLed !== proposed.craftLed ? yesNo(proposed.craftLed) : null}
-      >
-        {toggle("craftLed", "Craft-led")}
-      </Item>
-
-      <Item
-        title="Material innovation"
-        why={
-          <>
-            <Said answers={answers} keys={["q1_10_description"]} />
-            <p className="mt-1">Only when 1.10 includes “Innovation-led”. “Sustainable materials” is different.</p>
-          </>
-        }
-        effect={<p>No points. With craft-led, Craft authenticity (C1) of {INTERSECTION.C1}+ and Sustainable material (E2) of {INTERSECTION.E2}+, the business is labelled an Intersection Supplier.</p>}
+      />
+      <Row
+        control={toggle("materialInnovation", "Material innovation")}
+        from={<>Only when 1.10 includes “Innovation-led” (“Sustainable materials” is different).</>}
+        effect={`No points. With craft-led, C1 ≥ ${String(INTERSECTION.C1)} and E2 ≥ ${String(INTERSECTION.E2)}, it earns the Intersection Supplier label.`}
         changedFrom={value.materialInnovation !== proposed.materialInnovation ? yesNo(proposed.materialInnovation) : null}
-      >
-        {toggle("materialInnovation", "Material innovation")}
-      </Item>
-
-      <Item
-        title="Women-led"
-        why={<Said answers={answers} keys={["q1_11_women_owned"]} />}
-        effect={<p>+{WOMEN_LED_BONUS} on Gender inclusion (S2), up to 100. Nothing checks this yet: if a document clearly shows otherwise, untick it.</p>}
+      />
+      <Row
+        control={toggle("womenLed", "Women-led")}
+        from={<Said answers={answers} keys={["q1_11_women_owned"]} />}
+        effect={`+${String(WOMEN_LED_BONUS)} on Gender inclusion (S2). Not checked against documents yet.`}
         changedFrom={value.womenLed !== proposed.womenLed ? yesNo(proposed.womenLed) : null}
-      >
-        {toggle("womenLed", "Women-led")}
-      </Item>
+      />
     </section>
   );
 }

@@ -251,10 +251,10 @@ export default function ReviewView(props: ReviewProps) {
   const otherLookups = assembled.lookups.filter((l) => !shownLookups.has(l.kind));
 
   return (
-    <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-      {/* Steps: a sidebar on wide screens, a scrolling row on phones. */}
-      <nav aria-label="Review sections" className="lg:sticky lg:top-4 lg:w-64 lg:shrink-0">
-        <ol className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
+    <div className="flex flex-col gap-4">
+      {/* Steps across the top, staying in view while scrolling. */}
+      <nav aria-label="Review sections" className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--sa-border)] bg-[var(--sa-canvas)] px-1 py-2">
+        <ol className="flex flex-1 gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
           {sections.map((s, i) => {
             const count = attention(s.id);
             const active = s.id === section.id;
@@ -264,11 +264,11 @@ export default function ReviewView(props: ReviewProps) {
                   type="button"
                   aria-current={active ? "step" : undefined}
                   onClick={() => go(s.id)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-[14px] ${active ? "border-[var(--sa-accent)] bg-[var(--sa-sand)] font-semibold" : "border-[var(--sa-border)]"}`}
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] ${active ? "border-[var(--sa-accent)] bg-[var(--sa-accent)] font-semibold text-white" : "border-[var(--sa-border)] bg-white hover:border-[var(--sa-accent)]"}`}
                 >
                   <span className="whitespace-nowrap">{s.number ? `${String(i + 1)}. ` : ""}{s.title}</span>
                   {count > 0 && (
-                    <span className={`sa-pill ${hasStop(s.id) ? "sa-pill-declined" : "sa-pill-pending"}`} aria-label={`${String(count)} to look at`}>
+                    <span className={`rounded-full px-1.5 text-[11px] font-semibold ${hasStop(s.id) ? "bg-[var(--sa-danger-tint)] text-[var(--sa-danger-fg,#b42318)]" : "bg-[var(--sa-warning-tint)] text-[var(--sa-warning-fg)]"}`} aria-label={`${String(count)} to look at`}>
                       {count}
                     </span>
                   )}
@@ -277,23 +277,25 @@ export default function ReviewView(props: ReviewProps) {
             );
           })}
         </ol>
-        <p className="mt-3 hidden text-[13px] text-[var(--sa-muted)] lg:block">
-          {live.score ? <>Score so far: <strong>{live.score.final.toFixed(1)}</strong> ({live.score.band})</> : "No score yet"}
+        <p className="shrink-0 text-[13px]" aria-live="polite">
+          {live.score ? <>Score <strong className="text-[16px]">{live.score.final.toFixed(1)}</strong> <span className="text-[var(--sa-muted)]">{live.score.band}</span></> : <span className="text-[var(--sa-muted)]">No score yet</span>}
         </p>
       </nav>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-5">
         {props.error && <p role="alert" className="sa-card p-4 text-[14px] text-[var(--sa-danger-fg,#b42318)]">{props.error}</p>}
 
         <header>
           <h2 className="text-[20px] font-semibold">{section.title}</h2>
           <p className="text-[13px] text-[var(--sa-muted)]">
-            {section.id === SUMMARY_ID ? "The score, everything left to look at, and approval." : "What they answered, the documents they sent for this part, our checks, then the scores it gives."}
+            {section.id === SUMMARY_ID ? "The score, everything left to look at, and approval." : "Their answers and documents, with the scores they give alongside."}
           </p>
         </header>
 
         <FlagList flags={flagsBySection.get(section.id) ?? []} />
 
+        <div className={section.id === SUMMARY_ID ? "flex flex-col gap-5" : "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]"}>
+        <div className="flex min-w-0 flex-col gap-5">
         {section.id === "s1" && (
           <EnterpriseBox
             answers={answers}
@@ -314,20 +316,20 @@ export default function ReviewView(props: ReviewProps) {
                   const used = feeds.get(q.key) ?? [];
                   const numberKind = NUMBER_QUESTION[q.key];
                   return (
-                    <div key={q.key} id={`answer-${q.key}`} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-1 py-3">
-                      <dt className="text-[13px] text-[var(--sa-muted)]">{q.ref} {q.label}</dt>
-                      <dd className="flex flex-col gap-2">
+                    <div key={q.key} id={`answer-${q.key}`} tabIndex={-1} className="grid scroll-mt-24 gap-x-4 gap-y-1 py-2.5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                      <dt className="text-[13px] text-[var(--sa-muted)]"><span className="font-medium">{q.ref}</span> {q.label}</dt>
+                      <dd className="flex min-w-0 flex-col gap-1.5">
                         <AnswerValue kind={q.kind} value={answers[q.key]} />
                         {used.length > 0 && (
                           <p className="text-[12px]">
-                            <span className="text-[var(--sa-muted)]">Used for: </span>
+                            <span className="text-[var(--sa-muted)]">Used for </span>
                             {used.map((id, i) => {
                               const at = sectionOfIndicator(id);
                               return (
                                 <span key={id}>
                                   {i > 0 && ", "}
                                   {visible.has(at) ? (
-                                    <button type="button" className="underline" onClick={() => jump(at, `indicator-${id}`)}>{INDICATOR_LABELS[id].name}</button>
+                                    <button type="button" className="text-[var(--sa-accent)] underline" onClick={() => jump(at, `indicator-${id}`)}>{INDICATOR_LABELS[id].name}</button>
                                   ) : (
                                     INDICATOR_LABELS[id].name
                                   )}
@@ -358,6 +360,16 @@ export default function ReviewView(props: ReviewProps) {
             {sectionDocs.length === 0 ? <p className="text-[14px] text-[var(--sa-muted)]">None for this part.</p> : sectionDocs.map((d) => <DocumentCard key={d.anchor} row={d.row} doc={d.doc} anchor={d.anchor} />)}
           </section>
         )}
+        </div>
+
+        {section.id !== SUMMARY_ID && section.indicators.length > 0 && (
+          <aside aria-labelledby="scores" className="flex flex-col gap-2">
+            <h3 id="scores" className="font-semibold">Scores from this part</h3>
+            <p className="text-[12px] text-[var(--sa-muted)]">Click an answer&apos;s “Used for” to jump here; click “From” to jump back.</p>
+            {indicatorCards(section.indicators)}
+          </aside>
+        )}
+        </div>
 
         {section.id === SUMMARY_ID && (
           <section aria-labelledby="score" className="sa-card flex flex-col gap-3 p-4">
@@ -367,9 +379,9 @@ export default function ReviewView(props: ReviewProps) {
           </section>
         )}
 
-        {section.indicators.length > 0 && (
-          <section aria-labelledby="scores" className="flex flex-col gap-3">
-            <h3 id="scores" className="font-semibold">{section.id === SUMMARY_ID ? "Certifications" : "Scores from this part"}</h3>
+        {section.id === SUMMARY_ID && (
+          <section aria-labelledby="certifications" className="flex flex-col gap-3">
+            <h3 id="certifications" className="font-semibold">Certifications</h3>
             {indicatorCards(section.indicators)}
           </section>
         )}

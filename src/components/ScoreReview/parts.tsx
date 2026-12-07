@@ -123,7 +123,7 @@ export function DocumentCard({ row, doc, anchor }: { row: RegisterRow; doc: Exam
   const grade = GRADES[row.grade];
   const supports = row.supports.map((id) => INDICATOR_LABELS[id].name).join(", ");
   return (
-    <div id={anchor} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-2 rounded-lg border border-[var(--sa-border)] p-3">
+    <div id={anchor} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-2 rounded-lg border border-[var(--sa-border)] p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-medium">{row.label}</p>
@@ -191,14 +191,19 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
     }
   }
 
+  const small = "rounded-md border border-[var(--sa-border)] bg-white px-2 py-1 text-[12px] hover:border-[var(--sa-accent)] disabled:opacity-50";
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-sand)] p-3">
+    <div className="flex flex-col gap-2 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-sand)] p-2.5 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[13px] font-medium">Check on the {lookup.portal.register}:</span>
+        <span className="font-medium">{lookup.portal.register}</span>
         {latest ? <span className={`sa-pill ${OUTCOME_PILL[latest.outcome]}`}>{OUTCOME_LABELS[latest.outcome]}</span> : <span className="sa-pill sa-pill-pending">Not checked yet</span>}
+        <a className="ml-auto inline-flex items-center gap-1 text-[12px] underline" href={lookup.portal.url} target="_blank" rel="noopener noreferrer">
+          Open portal <ExternalLink className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only">(opens in a new tab)</span>
+        </a>
       </div>
-      <p className="text-[13px]">
-        It should show <strong>{lookup.expectNames.join(" or ") || "the business's name"}</strong>. {lookup.portal.steps}
+      <p className="text-[12px]">
+        Should show <strong>{lookup.expectNames.join(" or ") || "the business's name"}</strong>.{" "}
+        <span className="text-[var(--sa-muted)]">{lookup.portal.steps}</span>
       </p>
       {latest && (
         <p className="text-[12px] text-[var(--sa-muted)]">
@@ -206,24 +211,19 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
         </p>
       )}
       {editable && (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            <a className="sa-btn-secondary" href={lookup.portal.url} target="_blank" rel="noopener noreferrer">
-              Open {lookup.portal.register} <ExternalLink className="h-4 w-4" aria-hidden /> <span className="sr-only">(opens in a new tab)</span>
-            </a>
-            <label htmlFor={noteId} className="sr-only">What the site showed for {lookup.number}</label>
-            <input id={noteId} className="sa-input min-w-[180px] flex-1" placeholder="What it showed (optional)" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
-          </div>
-          <div role="group" aria-label={`Result for ${lookup.number}`} className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label htmlFor={noteId} className="sr-only">What the portal showed for {lookup.number}</label>
+          <input id={noteId} className="sa-input h-8 min-w-[160px] flex-1 text-[12px]" placeholder="What it showed (optional)" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+          <div role="group" aria-label={`Result for ${lookup.number}`} className="flex flex-wrap gap-1.5">
             {REGISTRY_OUTCOMES.map((o) => (
-              <button key={o} type="button" className={o === "matches" ? "sa-btn-primary" : "sa-btn-secondary"} disabled={busy} onClick={() => void record(o)}>
+              <button key={o} type="button" className={o === "matches" ? `${small} border-[var(--sa-accent)] font-medium text-[var(--sa-accent)]` : small} disabled={busy} onClick={() => void record(o)}>
                 {OUTCOME_LABELS[o]}
               </button>
             ))}
           </div>
-        </>
+        </div>
       )}
-      {error && <p role="alert" className={`text-[13px] ${danger}`}>{error}</p>}
+      {error && <p role="alert" className={`text-[12px] ${danger}`}>{error}</p>}
     </div>
   );
 }
@@ -253,6 +253,12 @@ export function IdChecks({ checks }: { checks: readonly IdCheck[] }) {
 
 const isCondition = (id: IndicatorId): id is keyof typeof CONDITIONS => id in CONDITIONS;
 
+const PROOF_SHORT: Readonly<Record<Evidence, { text: string; pill: string }>> = {
+  "Third-Party Verified": { text: "Verified · full marks", pill: "sa-pill-active" },
+  "Self-Reported": { text: "Self-reported · ¾", pill: "sa-pill-sent" },
+  "None/Proxy": { text: "No proof · ½", pill: "sa-pill-pending" },
+};
+
 interface IndicatorCardProps {
   id: IndicatorId;
   proposal: Proposal | undefined;
@@ -270,114 +276,122 @@ interface IndicatorCardProps {
   onReset: () => void;
 }
 
-/** One score: what we propose and why, the proof, and the points; editable. */
+/** One score: the points and proof at a glance, the reason, and the workings and controls in Details. */
 export function IndicatorCard({ id, proposal, value, score, notApplicable, changed, checklist, business, from, editable, onChange, onReset }: IndicatorCardProps) {
   const label = INDICATOR_LABELS[id];
   const inputId = `input-${id}`;
   const proofId = `proof-${id}`;
+  const proof = score ? PROOF_SHORT[score.evidence] : null;
   return (
-    <div id={`indicator-${id}`} tabIndex={-1} className={`flex scroll-mt-4 flex-col gap-3 rounded-lg border border-[var(--sa-border)] p-3 ${notApplicable ? "opacity-60" : ""}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h4 className="font-semibold">{label.name} <span className="font-normal text-[var(--sa-muted)]">({id})</span></h4>
-          {changed && <span className="sa-pill sa-pill-pending">Changed by you</span>}
-        </div>
-        <p className="text-[14px]" aria-label={`${label.name} points`}>
-          {notApplicable ? "Not scored for this business" : score ? <><strong className="text-[18px]">{score.effective.toFixed(1)}</strong> <span className="text-[var(--sa-muted)]">of 100</span></> : "—"}
+    <div id={`indicator-${id}`} tabIndex={-1} className={`sa-card flex scroll-mt-24 flex-col gap-2 p-3 ${notApplicable ? "opacity-60" : ""}`}>
+      <div className="flex items-start justify-between gap-3">
+        <h4 className="text-[14px] font-semibold leading-tight">
+          {label.name} <span className="font-normal text-[var(--sa-muted)]">{id}</span>
+        </h4>
+        <p className="shrink-0 text-right leading-tight" aria-label={`${label.name}: ${notApplicable ? "not scored" : score ? `${score.effective.toFixed(1)} of 100` : "no score"}`}>
+          {notApplicable ? <span className="text-[12px] text-[var(--sa-muted)]">Not scored</span> : score ? <><strong className="text-[18px]">{score.effective.toFixed(1)}</strong><span className="text-[12px] text-[var(--sa-muted)]"> /100</span></> : "—"}
         </p>
       </div>
-      <p className="text-[13px]">{proposal?.reason ?? "Nothing in the answers or documents for this."}</p>
+      {!notApplicable && (proof || changed) && (
+        <div className="flex flex-wrap gap-1.5">
+          {proof && <span className={`sa-pill ${proof.pill}`}>{proof.text}</span>}
+          {changed && <span className="sa-pill sa-pill-pending">Changed by you</span>}
+        </div>
+      )}
+      <Reason text={proposal?.reason ?? "Nothing in the answers or documents for this."} />
       {from.length > 0 && (
-        <p className="text-[13px]">
-          <span className="text-[var(--sa-muted)]">Comes from: </span>
+        <p className="text-[12px] text-[var(--sa-muted)]">
+          From{" "}
           {from.map((f, i) => (
             <span key={f.key}>
               {i > 0 && ", "}
-              {f.go ? (
-                <button type="button" className="underline" onClick={f.go}>{f.label}</button>
-              ) : (
-                f.label
-              )}
+              {f.go ? <button type="button" className="underline hover:text-[var(--sa-accent)]" onClick={f.go}>{f.label}</button> : f.label}
             </span>
           ))}
         </p>
       )}
-      {!notApplicable && <Workings id={id} input={value.input} score={score} business={business} />}
       {checklist && (
-        <ul className="flex flex-col gap-1 text-[13px]" aria-label="Checklist">
+        <ul className="flex flex-col text-[12px]" aria-label="Checklist">
           {checklist.map((part) => (
-            <li key={part.label} className="flex flex-wrap justify-between gap-2 border-b border-[var(--sa-border)] pb-1 last:border-0">
-              <span>{part.label} <span className="text-[var(--sa-muted)]">({part.note})</span></span>
-              <strong>{part.points} / {part.max}</strong>
+            <li key={part.label} className="flex justify-between gap-2 border-t border-[var(--sa-border)] py-1">
+              <span>{part.label} <span className="text-[var(--sa-muted)]">· {part.note}</span></span>
+              <strong className="shrink-0">{part.points}/{part.max}</strong>
             </li>
           ))}
         </ul>
       )}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={inputId} className="sa-label">{label.input}</label>
-          {isCondition(id) ? (
-            <select id={inputId} className="sa-input w-full" value={typeof value.input === "string" ? value.input : ""} disabled={!editable} onChange={(e) => onChange({ input: e.target.value === "" ? null : e.target.value, evidence: e.target.value === "" ? null : (value.evidence ?? "None/Proxy") })}>
-              <option value="">Missing</option>
-              {Object.keys(CONDITIONS[id]).map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          ) : (
-            <input
-              id={inputId}
-              type="number"
-              step="any"
-              inputMode="decimal"
-              className="sa-input w-full"
-              value={typeof value.input === "number" ? String(value.input) : ""}
-              placeholder="Missing"
-              disabled={!editable}
-              onChange={(e) => {
-                const n = e.target.value.trim() === "" ? null : Number(e.target.value);
-                const input = n === null || Number.isFinite(n) ? n : null;
-                onChange({ input, evidence: input === null ? null : (value.evidence ?? "None/Proxy") });
-              }}
-            />
-          )}
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={proofId} className="sa-label">Proof</label>
-          <select id={proofId} className="sa-input w-full" value={value.evidence ?? ""} disabled={!editable || value.input === null} onChange={(e) => onChange({ evidence: e.target.value === "" ? null : (e.target.value as Evidence) })}>
-            <option value="">No proof tag (half marks)</option>
-            {EVIDENCE.map((ev) => <option key={ev} value={ev}>{EVIDENCE_LABELS[ev]}</option>)}
-          </select>
-        </div>
-      </div>
-      {changed && editable && (
-        <button type="button" className="w-fit text-[13px] underline" onClick={onReset}>
-          Back to what we proposed
-        </button>
+      {!notApplicable && (
+        <details className="text-[13px]" open={changed}>
+          <summary className="cursor-pointer text-[12px] font-medium text-[var(--sa-accent)]">Details and change</summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <Workings id={id} input={value.input} score={score} business={business} />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <label htmlFor={inputId} className="text-[12px] font-medium">{label.input}</label>
+                {isCondition(id) ? (
+                  <select id={inputId} className="sa-input w-full" value={typeof value.input === "string" ? value.input : ""} disabled={!editable} onChange={(e) => onChange({ input: e.target.value === "" ? null : e.target.value, evidence: e.target.value === "" ? null : (value.evidence ?? "None/Proxy") })}>
+                    <option value="">Blank</option>
+                    {Object.keys(CONDITIONS[id]).map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                ) : (
+                  <input
+                    id={inputId}
+                    type="number"
+                    step="any"
+                    inputMode="decimal"
+                    className="sa-input w-full"
+                    value={typeof value.input === "number" ? String(value.input) : ""}
+                    placeholder="Blank"
+                    disabled={!editable}
+                    onChange={(e) => {
+                      const n = e.target.value.trim() === "" ? null : Number(e.target.value);
+                      const input = n === null || Number.isFinite(n) ? n : null;
+                      onChange({ input, evidence: input === null ? null : (value.evidence ?? "None/Proxy") });
+                    }}
+                  />
+                )}
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor={proofId} className="text-[12px] font-medium">Proof</label>
+                <select id={proofId} className="sa-input w-full" value={value.evidence ?? ""} disabled={!editable || value.input === null} onChange={(e) => onChange({ evidence: e.target.value === "" ? null : (e.target.value as Evidence) })}>
+                  <option value="">No proof (half marks)</option>
+                  {EVIDENCE.map((ev) => <option key={ev} value={ev}>{EVIDENCE_LABELS[ev]}</option>)}
+                </select>
+              </div>
+            </div>
+            {changed && editable && (
+              <button type="button" className="w-fit text-[12px] underline" onClick={onReset}>
+                Back to what we proposed
+              </button>
+            )}
+          </div>
+        </details>
       )}
     </div>
   );
 }
 
 const PROOF_WORDS: Readonly<Record<Evidence, string>> = {
-  "Third-Party Verified": "full marks (verified by a third party)",
+  "Third-Party Verified": "full (verified)",
   "Self-Reported": "¾ (self-reported)",
   "None/Proxy": "½ (no proof)",
 };
 
 /** How one score is worked out: the scale, the sum, and what it adds to the final score. */
 function Workings({ id, input, score, business }: { id: IndicatorId; input: number | string | null; score: IndicatorScore | null | undefined; business: IndicatorCardProps["business"] }) {
-  const scale = scaleOf(id, input);
+  const scale = scaleOf(id, input ?? (isCondition(id) ? null : 0));
   const weight = weightOf(id, business.tier, business.craftLed);
-  const bonus = id === "S2" && business.womenLed && typeof input === "number";
-  const base = bonus ? NUMBER_BANDS.S2(input) : score?.raw;
+  const bonus = id === "S2" && business.womenLed;
+  const base = bonus && typeof input === "number" ? NUMBER_BANDS.S2(input) : bonus ? NUMBER_BANDS.S2(0) : score?.raw;
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-[var(--sa-sand)] p-3 text-[13px]">
-      <p className="font-medium">How it&apos;s worked out</p>
+    <div className="flex flex-col gap-2 rounded-lg bg-[var(--sa-sand)] p-3 text-[12px]">
       {scale && (
-        <ol className="flex flex-wrap gap-1.5" aria-label="Scale">
+        <ol className="flex flex-wrap gap-1" aria-label="Scale">
           {scale.steps.map((step, i) => {
             const here = i === scale.current;
             return (
-              <li key={step.label} aria-current={here ? "true" : undefined} className={`rounded-md border px-2 py-0.5 ${here ? "border-[var(--sa-accent)] bg-white font-semibold" : "border-[var(--sa-border)] text-[var(--sa-muted)]"}`}>
-                {step.label}: {step.points}
+              <li key={step.label} aria-current={here ? "true" : undefined} className={`rounded border px-1.5 py-0.5 ${here ? "border-[var(--sa-accent)] bg-white font-semibold" : "border-transparent text-[var(--sa-muted)]"}`}>
+                {step.label} <span className="whitespace-nowrap">→ {step.points}</span>
               </li>
             );
           })}
@@ -385,18 +399,34 @@ function Workings({ id, input, score, business }: { id: IndicatorId; input: numb
       )}
       {score && (
         <p>
-          {input === null ? "No answer, so 0 points" : `${String(base)} points`}
-          {bonus && ` + ${String(WOMEN_LED_BONUS)} women-led = ${String(score.raw)}`}
-          {input !== null && <> × {PROOF_WORDS[score.evidence]} = <strong>{score.effective.toFixed(1)}</strong> of 100</>}
+          {input === null && (isCondition(id) ? "Blank: " : "Blank, counted as 0: ")}
+          {String(base)} points
+          {bonus && ` + ${String(WOMEN_LED_BONUS)} women-led = ${String(score.raw)}`} × {PROOF_WORDS[score.evidence]} = <strong>{score.effective.toFixed(1)}</strong>
         </p>
       )}
       {weight && (
         <p className="text-[var(--sa-muted)]">
-          It&apos;s {percent(weight.inPillar)} of {PILLAR_NAMES[weight.pillar]}, so it&apos;s worth up to {weight.maxOfFinal} of the final 100 points
-          {score && `; it adds ${(Math.round(score.effective * weight.maxOfFinal) / 100).toFixed(1)} now`}.
-          {weight.countsForReliability && " Third-party proof here also raises Data reliability (in Risk)."}
+          {percent(weight.inPillar)} of {PILLAR_NAMES[weight.pillar]}: worth up to {weight.maxOfFinal} of the final 100{score && `, adds ${(Math.round(score.effective * weight.maxOfFinal) / 100).toFixed(1)} now`}.
+          {weight.countsForReliability && " Verified proof also raises Data reliability (Risk)."}
         </p>
       )}
     </div>
+  );
+}
+
+/** The reason, with long AI quotes cut down to a few lines until opened. */
+function Reason({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 220;
+  const shown = long && !open ? `${text.replace(/ \(file:[^)]*\)/g, "").slice(0, 200).trimEnd()}…` : text;
+  return (
+    <p className="text-[13px]">
+      {shown}{" "}
+      {long && (
+        <button type="button" className="text-[12px] text-[var(--sa-accent)] underline" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Show all"}
+        </button>
+      )}
+    </p>
   );
 }

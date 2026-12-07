@@ -1,9 +1,13 @@
-import type { Answers } from "@/lib/assessment/questions";
+import { SECTIONS, type Answers } from "@/lib/assessment/questions";
 import type { DocumentResult } from "./apply-documents";
 import { DOCUMENT_TYPES, type DocumentTypeId } from "./document-types";
 import type { Condition } from "./framework";
 import type { AnswerProposals, Proposal } from "./from-answers";
 import type { RegisterRow } from "./register";
+
+/** A question's number in the form ("q7_1_track_energy" → "3.7"). */
+const REFS = new Map(SECTIONS.flatMap((s) => s.questions.map((q) => [q.key, q.ref] as const)));
+const refOf = (key: string) => REFS.get(key) ?? key;
 
 /**
  * Readiness (R1–R4): how well the business manages what it does, read from
@@ -77,7 +81,10 @@ function management(id: "R1" | "R2" | "R3", parts: readonly Part[], docs: Docume
 
   let level = answered.map((p) => p.level).reduce(higher);
   const proof = verifiedBy(docs.register, VERIFIES[id]);
-  let reason = `Highest of the answers: ${answered.map((p) => `${p.key} → ${p.level}`).join("; ")}.`;
+  let reason =
+    answered.length === 1
+      ? `From answer ${refOf(answered[0]?.key ?? "")}: ${level}.`
+      : `The higher of the answers: ${answered.map((p) => `${refOf(p.key)} says ${p.level}`).join("; ")}.`;
   if (proof.length > 0) {
     level = "Systematic and verified";
     reason = `Verified by ${proof.map((r) => `${r.fileName} (${r.label}, grade A)`).join(", ")}.`;
