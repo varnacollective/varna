@@ -149,7 +149,7 @@ export function assemble(params: {
   const valid = toScoringInputs(inputs);
 
   return {
-    register: registry.register,
+    register: docs.register,
     idChecks,
     lookups,
     certificateLinks,

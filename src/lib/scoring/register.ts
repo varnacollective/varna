@@ -179,6 +179,12 @@ export function asTestReport(doc: ExaminedDocument): ExaminedDocument {
   return report && doc.type === "chemical_certificate" ? { ...doc, type: "product_safety_test" } : doc;
 }
 
+/** "Not Applicable", "N/A", "-" in the validity field mean it doesn't expire (e.g. a GST registration). */
+const NO_EXPIRY = /^\s*(not\s+applicable|n\.?\s*\/?\s*a\.?|nil|none|-+)\s*$/i;
+export function withoutNoExpiry(doc: ExaminedDocument): ExaminedDocument {
+  return doc.valid_until && NO_EXPIRY.test(doc.valid_until.value) ? { ...doc, valid_until: null } : doc;
+}
+
 /** The register rows for the examined files: one per document found, one per unreadable file. */
 export function registerRows(files: readonly ExaminedFile[], facts: EnterpriseFacts, now: Date): RegisterRow[] {
   return files.flatMap((file): RegisterRow[] => {
@@ -195,7 +201,7 @@ export function registerRows(files: readonly ExaminedFile[], facts: EnterpriseFa
       }];
     }
     return file.documents.map((read) => {
-      const doc = asTestReport(read);
+      const doc = withoutNoExpiry(asTestReport(read));
       const { grade, issues } = gradeDocument(doc, facts, now);
       return {
         fileId: file.fileId,

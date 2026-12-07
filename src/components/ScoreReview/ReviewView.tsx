@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight } from "lucide-react";
 import { productsOf, PRODUCT_FIELDS } from "@/lib/assessment/products";
@@ -10,6 +10,7 @@ import type { IndicatorId, ScoreResult } from "@/lib/scoring/calculate";
 import { TIERS, type Evidence, type Tier } from "@/lib/scoring/framework";
 import { mainProduct, tierFacts } from "@/lib/scoring/from-answers";
 import type { ExaminedFile, RegisterRow } from "@/lib/scoring/register";
+import { DOCUMENT_TYPES } from "@/lib/scoring/document-types";
 import { isCertificateKind, type RegistryLookup, type RegistryResult } from "@/lib/scoring/registry";
 import { ScoreWorkings } from "./breakdown";
 import { Arrow, documentLines, FactCard, Line, plain, ScoreCard, SUMMARY_CLASS, TagLegend } from "./cards";
@@ -193,6 +194,37 @@ export default function ReviewView(props: ReviewProps) {
       );
     });
 
+  /** Certifications (R4): which documents count, why the others don't, and the rule. */
+  const certificationsCard = (saidLines: ReactNode[], docs: readonly RegisterRow[]) => {
+    const seen = docs.filter((d) => d.status === "Seen and read");
+    const counts = (d: RegisterRow) => d.grade === "A";
+    const isCertificate = (d: RegisterRow) => DOCUMENT_TYPES[d.type].gradeClass === "accredited";
+    const certificates = new Set(seen.filter((d) => counts(d) && isCertificate(d)).map((d) => d.label)).size;
+    const registrations = new Set(seen.filter((d) => counts(d) && !isCertificate(d)).map((d) => d.label)).size;
+    const why = (d: RegisterRow) => d.issues.find((i) => !i.includes("not yet checked on the")) ?? "not proved well enough.";
+    const lines = [
+      ...saidLines,
+      <Line key="docs" kind="doc">
+        <ul className="flex flex-col gap-1">
+          {seen.map((d) => (
+            <li key={`${d.fileId}-${d.label}`}>
+              {counts(d) ? <span className="font-medium text-[var(--sa-success-fg)]">✓ Counts</span> : <span className="font-medium text-[var(--sa-danger-fg,#b42318)]">✗ Doesn&apos;t count</span>}{" "}
+              · <a className="underline" href={`/api/superadmin/scoring/files/${d.fileId}`} target="_blank" rel="noopener noreferrer">{d.fileName}</a>
+              {!counts(d) && <span className="text-[var(--sa-muted)]">: {why(d)}</span>}
+            </li>
+          ))}
+          {docs.filter((d) => d.status === "Claimed, not received").map((d) => (
+            <li key={`claim-${d.label}`}>
+              <span className="font-medium text-[var(--sa-danger-fg,#b42318)]">✗ Doesn&apos;t count</span> · {d.label}: ticked, but no document uploaded.
+            </li>
+          ))}
+        </ul>
+      </Line>,
+    ];
+    const reason = `How it works: no documents = 20 · registrations or 1 certificate = 40 · 2–3 certificates = 75 · 4 or more = 100. Only documents in date and in their name count. Here: ${String(registrations)} registration${registrations === 1 ? "" : "s"} and ${String(certificates)} certificate${certificates === 1 ? "" : "s"} count.`;
+    return { lines, reason, attention: null, notApplicable: null };
+  };
+
   /** Everything one score card shows, and whether it needs a look. */
   const cardOf = (id: IndicatorId) => {
     const proposal = assembled.proposals.indicators[id];
@@ -210,6 +242,7 @@ export default function ReviewView(props: ReviewProps) {
         ? "check the registration numbers on the government portals (below)."
       : docs.some((d) => d.issues.length > 0 || d.grade === "B") ? "a document above has a problem; decide if it should count."
       : null;
+    if (id === "R4") return { ...certificationsCard(saidLines, docs), proposal, checklist, keys };
     const lines = [
       ...saidLines,
       ...docs.flatMap(documentLines),
@@ -230,7 +263,7 @@ export default function ReviewView(props: ReviewProps) {
         score={live.score?.indicators[id]}
         notApplicable={card.notApplicable}
         changed={edits.indicators?.[id] !== undefined}
-        reason={card.proposal?.reason ?? "Nothing in the answers or documents for this."}
+        reason={("reason" in card ? card.reason : undefined) ?? card.proposal?.reason ?? "Nothing in the answers or documents for this."}
         lines={card.lines}
         checklist={card.checklist}
         attention={card.attention}

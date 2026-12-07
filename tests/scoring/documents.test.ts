@@ -69,6 +69,13 @@ describe("gradeDocument", () => {
     expect(registerRows([{ fileId: "c", fileName: "oeko.pdf", documents: [cert] }], facts, NOW)[0]?.issues).toContain("No expiry date shown.");
   });
 
+  it("reads \"Not Applicable\" validity as no expiry", () => {
+    const gst = doc({ type: "gst_registration", issuer_kind: "government", accreditation: null, valid_until: f("Not Applicable") });
+    const [row] = registerRows([{ fileId: "g", fileName: "gst.pdf", documents: [gst] }], facts, NOW);
+    expect(row?.validUntil).toBeNull();
+    expect(row?.issues.some((i) => i.includes("unclear"))).toBe(false);
+  });
+
   it("is valid through its expiry day", () => {
     expect(grade({ valid_until: f("05/12/2026") }).grade).toBe("A");
     expect(grade({ valid_until: f("03/12/2026") }).grade).toBe("B");
