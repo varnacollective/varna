@@ -58,8 +58,8 @@ export const PORTALS: Readonly<Record<RegistryKind, Portal>> = {
   },
   gots: {
     register: "GOTS database",
-    url: "https://global-standard.org/find-suppliers-shops-and-inputs",
-    steps: "Open Certified Suppliers, search the company name. Check it is listed and its scope certificate is valid today. Not listed means not certified.",
+    url: "https://global-standards.org/suppliers/certified-suppliers",
+    steps: "Search the company name. Check it is listed and its scope certificate is valid today. Not listed means not certified (the database is still being updated, so if it's missing, ask the certifier before saying Not found).",
   },
   oekotex: {
     register: "OEKO-TEX Label Check",
