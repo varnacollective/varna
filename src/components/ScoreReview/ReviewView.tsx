@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { productsOf, PRODUCT_FIELDS } from "@/lib/assessment/products";
 import { SECTIONS, type Answers } from "@/lib/assessment/questions";
 import { scoreOf, withEdits, type Assembled, type ScoringEdits } from "@/lib/scoring/assemble";
@@ -407,10 +407,6 @@ export default function ReviewView(props: ReviewProps) {
     </>
   );
 
-  const toLook = sections.filter((s) => s.id !== SUMMARY_ID).flatMap((s) => {
-    const items = [...s.indicators.filter((id) => toDo(id, cardOf(id).attention)).map((id) => INDICATOR_LABELS[id].name), ...(s.id === "s1" ? (["tier", "craft"] as const).filter((f) => toDo(f, flags.byFact[f][0] ?? null)).map(() => "Business facts") : [])];
-    return items.length > 0 ? [{ section: s, items: [...new Set(items)] }] : [];
-  });
 
   return (
     <div className="flex flex-col gap-4 [&_a]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:not(:disabled)]:cursor-pointer [&_input[type=checkbox]]:cursor-pointer [&_select]:cursor-pointer [&_summary]:cursor-pointer">
@@ -473,23 +469,12 @@ export default function ReviewView(props: ReviewProps) {
               {live.score && <ScoreWorkings score={live.score} />}
             </section>
 
-            <section aria-labelledby="left" className="sa-card flex flex-col gap-2 rounded-xl p-4">
-              <h3 id="left" className="font-semibold">Still to look at</h3>
-              {toLook.length === 0 && flags.general.length === 0 ? (
-                <p className="text-[14px] text-[var(--sa-success-fg)]">Nothing left. Every part looks right.</p>
-              ) : (
-                <ul className="flex flex-col gap-1 text-[14px]">
-                  {toLook.map((t) => (
-                    <li key={t.section.id} className="flex flex-wrap items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-[var(--sa-warning-fg)]" aria-hidden />
-                      <button type="button" className="font-medium underline" onClick={() => go(t.section.id)}>{t.section.title}</button>
-                      <span className="text-[var(--sa-muted)]">{t.items.join(", ")}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <FlagList flags={flags.general} />
-            </section>
+            {flags.general.length > 0 && (
+              <section aria-labelledby="left" className="sa-card flex flex-col gap-2 rounded-xl p-4">
+                <h3 id="left" className="font-semibold">Also look at</h3>
+                <FlagList flags={flags.general} />
+              </section>
+            )}
 
             {scoreCard("R4")}
 
