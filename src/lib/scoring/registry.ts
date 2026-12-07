@@ -59,7 +59,7 @@ export const PORTALS: Readonly<Record<RegistryKind, Portal>> = {
   gots: {
     register: "GOTS database",
     url: "https://global-standards.org/suppliers/certified-suppliers",
-    steps: "Paste the certificate number or the company name into the first box (Free Text) and click Search for suppliers. Check it is listed and its scope certificate is valid today. Not listed means not certified (the database is still being updated, so if it's missing, ask the certifier before saying Not found).",
+    steps: "Paste the certificate number or the company name into the first box (Free Text) and click Search for suppliers. Check it is listed and its scope certificate is valid today. Not listed means not certified (the database is still being updated, so if it's missing, ask the certifier before marking it wrong).",
   },
   oekotex: {
     register: "OEKO-TEX Label Check",
@@ -69,7 +69,7 @@ export const PORTALS: Readonly<Record<RegistryKind, Portal>> = {
   iso: {
     register: "IAF CertSearch",
     url: "https://www.iafcertsearch.org/",
-    steps: "Search the certificate number or the company name. Check the standard, the name and that the status is valid. Not every certifier lists there: if it's missing, check the certifier's own website before saying Not found.",
+    steps: "Search the certificate number or the company name. Check the standard, the name and that the status is valid. Not every certifier lists there: if it's missing, check the certifier's own website before marking it wrong.",
   },
   bis: {
     register: "BIS licence search",

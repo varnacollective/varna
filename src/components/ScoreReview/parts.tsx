@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, XCircle } from "lucide-react";
 import { PRODUCT_FIELDS, productsOf } from "@/lib/assessment/products";
 import type { IdCheck } from "@/lib/scoring/ids";
-import { OUTCOME_LABELS, REGISTRY_OUTCOMES, type RegistryLookup, type RegistryOutcome, type RegistryResult } from "@/lib/scoring/registry";
+import { OUTCOME_LABELS, type RegistryLookup, type RegistryOutcome, type RegistryResult } from "@/lib/scoring/registry";
 import { call, when } from "./request";
 
 const danger = "text-[var(--sa-danger-fg,#b42318)]";
@@ -96,6 +96,7 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
   const router = useRouter();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const noteId = useId();
 
@@ -106,6 +107,7 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
     setError(result.ok ? null : result.error);
     if (result.ok) {
       setNote("");
+      setWrong(false);
       router.refresh();
     }
   }
@@ -137,17 +139,30 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
         </p>
       )}
       {editable && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label htmlFor={noteId} className="sr-only">What the {lookup.portal.register} showed for {lookup.number}</label>
-          <input id={noteId} className="sa-input h-8 min-w-[160px] flex-1 text-[12px]" placeholder="What it showed (optional)" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
-          <div role="group" aria-label={`Result for ${lookup.number}`} className="flex flex-wrap gap-1.5">
-            {REGISTRY_OUTCOMES.map((o) => (
-              <button key={o} type="button" className={o === "matches" ? `${small} border-[var(--sa-accent)] font-medium text-[var(--sa-accent)]` : small} disabled={busy} onClick={() => void record(o)}>
-                {OUTCOME_LABELS[o]}
+        wrong ? (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={noteId} className="text-[12px] font-medium">What was wrong? (optional)</label>
+            <input id={noteId} className="sa-input h-8 w-full text-[12px]" placeholder="e.g. not listed, another company's name, expired" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className={`${small} font-medium ${danger}`} disabled={busy} onClick={() => void record("doesnt_match")}>
+                Save: it&apos;s not right
               </button>
-            ))}
+              <button type="button" className="text-[12px] underline" onClick={() => setWrong(false)}>Back</button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div role="group" aria-label={`Result for ${lookup.number}`} className="flex flex-wrap items-center gap-2">
+            <button type="button" className={`${small} border-[var(--sa-accent)] font-medium text-[var(--sa-accent)]`} disabled={busy} onClick={() => void record("matches")}>
+              ✓ Found, and it matches
+            </button>
+            <button type="button" className={small} disabled={busy} onClick={() => setWrong(true)}>
+              ✗ Not found, or something&apos;s wrong
+            </button>
+            <button type="button" className="text-[12px] text-[var(--sa-muted)] underline" disabled={busy} onClick={() => void record("couldnt_check")}>
+              Couldn&apos;t check
+            </button>
+          </div>
+        )
       )}
       {error && <p role="alert" className={`text-[12px] ${danger}`}>{error}</p>}
     </div>
