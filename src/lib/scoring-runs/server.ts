@@ -288,6 +288,10 @@ export interface Review {
   edits: ScoringEdits;
   registryResults: RegistryResult[];
   assembled: Assembled;
+  /** What the AI read from each file, with its quotes. */
+  exams: ExaminedFile[];
+  /** Every uploaded file and the slot it was uploaded to. */
+  files: { id: string; fileName: string; questionRef: string | null }[];
   aiRuns: Pick<AiRecord, "type" | "fileName" | "ok" | "model" | "costUsd" | "error">[];
 }
 
@@ -301,10 +305,12 @@ export async function loadReview(runId: string, now: Date): Promise<Review | nul
   const db = createAdminClient();
   const run = await loadRun(db, runId);
   if (!run) return null;
-  const [answers, inv] = await Promise.all([
+  const [answers, inv, uploaded] = await Promise.all([
     submittedAnswers(db, run.invitation_id),
     db.from("partner_invitations").select("id, enterprise_name, brand_name, client_id, status").eq("id", run.invitation_id).maybeSingle(),
+    db.from("partner_documents").select("id, file_name, question_ref").eq("invitation_id", run.invitation_id).order("uploaded_at", { ascending: true }),
   ]);
+  const files = z.array(z.object({ id: z.string(), file_name: z.string(), question_ref: z.string().nullable() })).catch([]).parse(uploaded.data);
   const invitation = InvitationRow.safeParse(inv.data);
   const judgement = JudgeAnswer.safeParse(run.judgement);
   const edits = ScoringEdits.safeParse(run.edits);
@@ -327,6 +333,8 @@ export async function loadReview(runId: string, now: Date): Promise<Review | nul
       edits: edits.success ? edits.data : {},
       now,
     }),
+    exams,
+    files: files.map((f) => ({ id: f.id, fileName: f.file_name, questionRef: f.question_ref })),
     aiRuns: aiRuns.success ? aiRuns.data : [],
   };
 }
@@ -387,4 +395,13 @@ export async function approveRun(runId: string, note: string, by: string): Promi
     .eq("id", runId)
     .eq("status", "ready");
   return error ? { ok: false, status: 500, error: "Couldn't approve." } : { ok: true, value: null };
+}
+
+/** A short-lived link to open one of a supplier's files. */
+export async function fileLink(documentId: string): Promise<string | null> {
+  const db = createAdminClient();
+  const { data, error } = await db.from("partner_documents").select("file_path, storage_bucket").eq("id", documentId).maybeSingle<{ file_path: string; storage_bucket: string | null }>();
+  if (error || !data) return null;
+  const signed = await db.storage.from(data.storage_bucket ?? BUCKET).createSignedUrl(data.file_path, 300);
+  return signed.error ? null : signed.data.signedUrl;
 }

@@ -25,13 +25,14 @@ export default async function ScoreReviewPage({ params }: PageProps<"/superadmin
       <ReviewView
         runId={run.id}
         status={run.status}
-        enterprise={review.enterprise}
-        brand={review.brand}
         createdAt={run.created_at}
         costUsd={run.cost_usd}
         error={run.error}
         approval={{ by: run.approved_by, at: run.approved_at, note: run.approval_note }}
+        answers={review.answers}
         assembled={review.assembled}
+        exams={review.exams}
+        files={review.files}
         edits={review.edits}
         registryResults={review.registryResults}
         aiRuns={review.aiRuns}
