@@ -384,7 +384,7 @@ export default function ReviewView(props: ReviewProps) {
   });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 [&_a]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:not(:disabled)]:cursor-pointer [&_input[type=checkbox]]:cursor-pointer [&_select]:cursor-pointer [&_summary]:cursor-pointer">
       <nav aria-label="Review sections" className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--sa-border)] bg-[var(--sa-canvas)] px-1 py-2">
         <ol className="flex flex-1 gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
           {sections.map((s, i) => {
