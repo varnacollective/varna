@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import type { Answers } from "@/lib/assessment/questions";
 import { normalId, type FoundNumber, type IdKind } from "./ids";
+import { DOCUMENT_TYPES } from "./document-types";
 import type { Grade, RegisterRow } from "./register";
 import { namesMatch } from "./register";
 
@@ -19,12 +20,17 @@ import { namesMatch } from "./register";
  * documents to grade D: possible forgery, a hard stop for a person.
  */
 
-export const REGISTRY_KINDS = ["gstin", "udyam", "fssai", "cin"] as const;
+export const GOVERNMENT_KINDS = ["gstin", "udyam", "fssai", "cin"] as const;
+/** Certificates, checked on the certifier's public list (never automatic yet). */
+export const CERTIFICATE_KINDS = ["gots", "oekotex", "iso", "bis", "issuer"] as const;
+export const REGISTRY_KINDS = [...GOVERNMENT_KINDS, ...CERTIFICATE_KINDS] as const;
 export type RegistryKind = (typeof REGISTRY_KINDS)[number];
+export type CertificateKind = (typeof CERTIFICATE_KINDS)[number];
 
 export interface Portal {
   register: string;
-  url: string;
+  /** null: no single public list (the reviewer finds the issuer's own). */
+  url: string | null;
   steps: string;
 }
 
@@ -50,9 +56,35 @@ export const PORTALS: Readonly<Record<RegistryKind, Portal>> = {
     url: "https://www.mca.gov.in/content/mca/global/en/mca/master-data/MDS.html",
     steps: "Open View Company or LLP Master Data, type the CIN and the captcha. Compare the company name, the state of the registered office, and that the status is Active.",
   },
+  gots: {
+    register: "GOTS database",
+    url: "https://global-standard.org/find-suppliers-shops-and-inputs",
+    steps: "Open Certified Suppliers, search the company name. Check it is listed and its scope certificate is valid today. Not listed means not certified.",
+  },
+  oekotex: {
+    register: "OEKO-TEX Label Check",
+    url: "https://www.oeko-tex.com/",
+    steps: "Open Label Check and type the certificate number. Check the owner's name and that it is valid. \"Does not exist\" means not genuine.",
+  },
+  iso: {
+    register: "IAF CertSearch",
+    url: "https://www.iafcertsearch.org/",
+    steps: "Search the certificate number or the company name. Check the standard, the name and that the status is valid. Not every certifier lists there: if it's missing, check the certifier's own website before saying Not found.",
+  },
+  bis: {
+    register: "BIS licence search",
+    url: "https://www.manakonline.in/MANAK/ApplicationLicenceRelatedrpt",
+    steps: "Search the licence number (CM/L or R-number). Check the firm's name and that the status is Operative, not suspended or expired.",
+  },
+  issuer: {
+    register: "certifier's own website",
+    url: null,
+    steps: "Find the certifier named on the certificate and use the certificate search on its website. Check the name and that it is valid today.",
+  },
 };
 
-const isRegistryKind = (kind: string): kind is RegistryKind => (REGISTRY_KINDS as readonly string[]).includes(kind);
+const isGovernmentKind = (kind: string): kind is (typeof GOVERNMENT_KINDS)[number] => (GOVERNMENT_KINDS as readonly string[]).includes(kind);
+export const isCertificateKind = (kind: RegistryKind): kind is CertificateKind => (CERTIFICATE_KINDS as readonly string[]).includes(kind);
 
 /** One number to look up, with what the register should show. */
 export interface RegistryLookup {
@@ -87,7 +119,7 @@ export function foundNumbers(answers: Answers, register: readonly RegisterRow[])
 export function registryLookups(found: readonly FoundNumber[], names: readonly string[]): RegistryLookup[] {
   const lookups: RegistryLookup[] = [];
   for (const f of found) {
-    if (!isRegistryKind(f.kind)) continue;
+    if (!isGovernmentKind(f.kind)) continue;
     const number = normalId(f.kind, f.value);
     if (!number) continue;
     const same = lookups.find((l) => l.kind === f.kind && l.number === number);
@@ -96,6 +128,42 @@ export function registryLookups(found: readonly FoundNumber[], names: readonly s
     } else {
       lookups.push({ kind: f.kind, number, foundIn: [f.foundIn], expectNames: names.filter((n) => n.trim() !== ""), portal: PORTALS[f.kind] });
     }
+  }
+  return lookups;
+}
+
+/**
+ * Which public list a certificate is checked on, and the number to look
+ * up (its certificate number, or the file when none is printed). Only
+ * independent certificates (grade class "accredited") that were read.
+ */
+export function certificateCheck(row: RegisterRow): { kind: CertificateKind; number: string } | null {
+  if (row.status !== "Seen and read" || DOCUMENT_TYPES[row.type].gradeClass !== "accredited") return null;
+  const text = `${row.title ?? ""} ${row.issuer ?? ""} ${row.fileName}`;
+  const kind: CertificateKind =
+    row.type === "iso_14001" || row.type === "iso_45001" || (row.type === "quality_certificate" && /\bISO\b/i.test(text)) ? "iso"
+    : row.type === "bis_certificate" ? "bis"
+    : /GOTS|Global Organic Textile/i.test(text) ? "gots"
+    : /OEKO.?TEX/i.test(text) ? "oekotex"
+    : "issuer";
+  const printed = row.numbers.find((n) => n.kind === "certificate")?.value.trim();
+  return { kind, number: (printed || `file ${row.fileName}`).slice(0, 120) };
+}
+
+/** Each certificate to look up on its public list, once per number. */
+export function certificateLookups(register: readonly RegisterRow[], names: readonly string[]): RegistryLookup[] {
+  const lookups: RegistryLookup[] = [];
+  for (const row of register) {
+    const check = certificateCheck(row);
+    if (!check) continue;
+    const same = lookups.find((l) => l.kind === check.kind && l.number === check.number);
+    if (same) {
+      if (!same.foundIn.includes(row.fileName)) same.foundIn.push(row.fileName);
+      continue;
+    }
+    const base = PORTALS[check.kind];
+    const direct = check.kind === "oekotex" && !check.number.startsWith("file ") ? `https://www.oeko-tex.com/v/${encodeURIComponent(check.number)}` : null;
+    lookups.push({ kind: check.kind, number: check.number, foundIn: [row.fileName], expectNames: names.filter((n) => n.trim() !== ""), portal: direct ? { ...base, url: direct } : base });
   }
   return lookups;
 }
@@ -115,7 +183,7 @@ export const OUTCOME_LABELS: Readonly<Record<RegistryOutcome, string>> = {
 
 export const RegistryResult = z.strictObject({
   kind: z.enum(REGISTRY_KINDS),
-  number: z.string().min(1).max(30),
+  number: z.string().min(1).max(120),
   outcome: z.enum(REGISTRY_OUTCOMES),
   method: z.enum(["manual", "automatic"]),
   /** The reviewer's user id, or the provider's name. */
@@ -207,6 +275,9 @@ export async function checkRegistries(lookups: readonly RegistryLookup[], mode: 
 
 const FAILED: readonly RegistryOutcome[] = ["doesnt_match", "not_found", "cancelled"];
 
+/** A certificate with no printed number is keyed by its file. */
+const shown = (number: string) => (number.startsWith("file ") ? `the certificate in ${number.slice(5)}` : number);
+
 /**
  * Each document carrying a checked number takes the result: a failed check
  * sends it to grade D (possible forgery); an unchecked one is noted. The
@@ -219,23 +290,28 @@ export function applyRegistryResults(register: readonly RegisterRow[], results: 
 
   for (const r of latest.values()) {
     if (FAILED.includes(r.outcome)) {
-      flags.push(`Hard stop: ${PORTALS[r.kind].register} says ${OUTCOME_LABELS[r.outcome].toLowerCase()} for ${r.number}${r.note ? ` (${r.note})` : ""}. The documents carrying it may not be genuine; a person must look at this.`);
+      flags.push(`Hard stop: ${PORTALS[r.kind].register} says ${OUTCOME_LABELS[r.outcome].toLowerCase()} for ${shown(r.number)}${r.note ? ` (${r.note})` : ""}. The documents carrying it may not be genuine; a person must look at this.`);
     }
   }
 
   const rows = register.map((row): RegisterRow => {
     const issues = [...row.issues];
     let grade: Grade = row.grade;
+    const keys: { kind: RegistryKind; number: string }[] = [];
     for (const n of row.numbers) {
-      if (!isRegistryKind(n.kind)) continue;
+      if (!isGovernmentKind(n.kind)) continue;
       const number = normalId(n.kind, n.value);
-      if (!number) continue;
-      const result = latest.get(`${n.kind}:${number}`);
-      const register = PORTALS[n.kind].register;
+      if (number) keys.push({ kind: n.kind, number });
+    }
+    const certificate = certificateCheck(row);
+    if (certificate) keys.push(certificate);
+    for (const { kind, number } of keys) {
+      const result = latest.get(`${kind}:${number}`);
+      const register = PORTALS[kind].register;
       if (!result || result.outcome === "couldnt_check") {
-        issues.push(`${number} not yet checked on the ${register}.`);
+        issues.push(`${shown(number)} not yet checked on the ${register}.`);
       } else if (FAILED.includes(result.outcome)) {
-        issues.push(`${register}: ${OUTCOME_LABELS[result.outcome]} for ${number}${result.note ? ` (${result.note})` : ""}. May not be genuine.`);
+        issues.push(`${register}: ${OUTCOME_LABELS[result.outcome]} for ${shown(number)}${result.note ? ` (${result.note})` : ""}. May not be genuine.`);
         grade = "D";
       }
     }

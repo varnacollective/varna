@@ -385,7 +385,7 @@ export async function approveRun(runId: string, note: string, by: string): Promi
   if (!inputs.ok || !assembled.score) return { ok: false, status: 400, error: `The inputs aren't complete: ${(inputs.ok ? [] : inputs.problems).join(" ")}` };
   const checked = new Set(run.registry_results.map((r) => `${r.kind}:${r.number}`));
   const unchecked = assembled.lookups.filter((l) => !checked.has(`${l.kind}:${l.number}`)).length;
-  if (unchecked > 0) return { ok: false, status: 400, error: `Check ${String(unchecked)} registration number(s) on the government sites first (or mark "Couldn't check").` };
+  if (unchecked > 0) return { ok: false, status: 400, error: `Check ${String(unchecked)} registration number(s) or certificate(s) on their public lists first (or mark "Couldn't check").` };
   if (assembled.hardStops.length > 0 && note.trim().length < 10) return { ok: false, status: 400, error: "There are hard stops: write a note saying why this score is approved anyway." };
 
   const at = new Date().toISOString();

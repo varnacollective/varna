@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, ExternalLink, XCircle } from "lucide-react";
 import { PRODUCT_FIELDS, productsOf } from "@/lib/assessment/products";
@@ -97,7 +97,7 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const noteId = `note-${lookup.kind}-${lookup.number}`;
+  const noteId = useId();
 
   async function record(outcome: RegistryOutcome) {
     setBusy(true);
@@ -114,11 +114,13 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-sand)] p-2.5 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{lookup.portal.register}</span>
+        <span className="font-medium">{lookup.portal.register.charAt(0).toUpperCase() + lookup.portal.register.slice(1)}</span>
         {latest ? <span className={`sa-pill ${OUTCOME_PILL[latest.outcome]}`}>{OUTCOME_LABELS[latest.outcome]}</span> : <span className="sa-pill sa-pill-pending">Not checked yet</span>}
-        <a className="ml-auto inline-flex items-center gap-1 text-[12px] underline" href={lookup.portal.url} target="_blank" rel="noopener noreferrer">
-          Open portal <ExternalLink className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only">(opens in a new tab)</span>
-        </a>
+        {lookup.portal.url && (
+          <a className="ml-auto inline-flex items-center gap-1 text-[12px] underline" href={lookup.portal.url} target="_blank" rel="noopener noreferrer">
+            Open the {lookup.portal.register} <ExternalLink className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        )}
       </div>
       <p className="text-[12px]">
         Should show <strong>{lookup.expectNames.join(" or ") || "the business's name"}</strong>.{" "}
@@ -131,7 +133,7 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
       )}
       {editable && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <label htmlFor={noteId} className="sr-only">What the portal showed for {lookup.number}</label>
+          <label htmlFor={noteId} className="sr-only">What the {lookup.portal.register} showed for {lookup.number}</label>
           <input id={noteId} className="sa-input h-8 min-w-[160px] flex-1 text-[12px]" placeholder="What it showed (optional)" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
           <div role="group" aria-label={`Result for ${lookup.number}`} className="flex flex-wrap gap-1.5">
             {REGISTRY_OUTCOMES.map((o) => (

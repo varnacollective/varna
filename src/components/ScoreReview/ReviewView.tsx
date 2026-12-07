@@ -10,7 +10,7 @@ import type { IndicatorId, ScoreResult } from "@/lib/scoring/calculate";
 import { TIERS, type Evidence, type Tier } from "@/lib/scoring/framework";
 import { mainProduct, tierFacts } from "@/lib/scoring/from-answers";
 import type { ExaminedFile, RegisterRow } from "@/lib/scoring/register";
-import type { RegistryLookup, RegistryResult } from "@/lib/scoring/registry";
+import { isCertificateKind, type RegistryLookup, type RegistryResult } from "@/lib/scoring/registry";
 import { ScoreWorkings } from "./breakdown";
 import { Arrow, documentLines, FactCard, Line, plain, ScoreCard, SUMMARY_CLASS, TagLegend } from "./cards";
 import { INDICATOR_LABELS } from "./labels";
@@ -128,6 +128,13 @@ export default function ReviewView(props: ReviewProps) {
     return map;
   }, [props.registryResults]);
   const unchecked = assembled.lookups.filter((l) => !latest.has(`${l.kind}:${l.number}`));
+  /** Where a check sits: numbers on Legal compliance; a certificate on the first score it supports. */
+  const sectionOfLookup = (l: RegistryLookup): string => {
+    if (!isCertificateKind(l.kind)) return "s5";
+    const row = assembled.register.find((r) => l.foundIn.includes(r.fileName));
+    const first = REVIEW_SECTIONS.find((s) => s.id !== SUMMARY_ID && s.indicators.some((id) => row?.supports.includes(id)));
+    return first?.id ?? SUMMARY_ID;
+  };
 
   const main = mainProduct(productsOf(answers.q2_products));
   const sizing = useMemo(() => tierFacts(answers, new Date()), [answers]);
@@ -181,7 +188,7 @@ export default function ReviewView(props: ReviewProps) {
       return (
         <Line key={`${l.kind}:${l.number}`} kind={!result ? "todo" : ok ? "checked" : "problem"}>
           <p className="mb-2">
-            <strong>{l.number}</strong> on the {l.portal.register}
+            {isCertificateKind(l.kind) ? <>The certificate{l.number.startsWith("file ") ? "" : <> <strong>{l.number}</strong></>}</> : <strong>{l.number}</strong>} on the {l.portal.register}
             {!result && <span className="text-[var(--sa-muted)]"> · open it and say what it shows</span>}
           </p>
           <RegistryCheck lookup={l} latest={result} runId={runId} editable={editable} />
@@ -192,6 +199,16 @@ export default function ReviewView(props: ReviewProps) {
       );
     });
 
+  /** The card's ask when checks are left: numbers on the portals, certificates on their lists. */
+  const toCheck = (left: readonly RegistryLookup[]) => {
+    const certs = left.filter((l) => isCertificateKind(l.kind));
+    const parts = [
+      ...(certs.length < left.length ? ["the registration numbers on the government portals"] : []),
+      ...(certs.length === 1 && certs[0] ? [`the certificate on the ${certs[0].portal.register}`] : certs.length > 1 ? [`${String(certs.length)} certificates on their public lists`] : []),
+    ];
+    return `check ${parts.join(" and ")} (below).`;
+  };
+
   /** Everything one score card shows, and whether it needs a look. */
   const cardOf = (id: IndicatorId) => {
     const proposal = assembled.proposals.indicators[id];
@@ -200,10 +217,12 @@ export default function ReviewView(props: ReviewProps) {
     const { lines: saidLines, keys } = said(sources);
     const docs = docsFor(id, sources);
     const cardFlags = flags.byIndicator.get(id) ?? [];
-    const lookups = id === "G1" ? assembled.lookups : [];
+    const docFiles = new Set(docs.map((d) => d.fileName));
+    const lookups = assembled.lookups.filter((l) => (isCertificateKind(l.kind) ? l.foundIn.some((f) => docFiles.has(f)) : id === "G1"));
     const attention =
       cardFlags[0] ? flagText(cardFlags[0]) + (cardFlags.length > 1 ? ` (+${String(cardFlags.length - 1)} more below)` : "")
-      : lookups.some((l) => !latest.has(`${l.kind}:${l.number}`)) ? "check the registration numbers on the government portals."
+      : lookups.some((l) => !latest.has(`${l.kind}:${l.number}`))
+        ? toCheck(lookups.filter((l) => !latest.has(`${l.kind}:${l.number}`)))
       : docs.some((d) => d.issues.length > 0 || d.grade === "B") ? "a document above has a problem; decide if it should count."
       : null;
     const lines = [
@@ -489,8 +508,14 @@ export default function ReviewView(props: ReviewProps) {
                 <>
                   {unchecked.length > 0 && (
                     <p className="text-[14px]">
-                      {unchecked.length} registration number{unchecked.length === 1 ? "" : "s"} still to check on the government portals, in{" "}
-                      <button type="button" className="underline" onClick={() => go("s5")}>Sourcing and compliance</button>.
+                      {unchecked.length} number{unchecked.length === 1 ? "" : "s"} or certificate{unchecked.length === 1 ? "" : "s"} still to check on {unchecked.length === 1 ? "its" : "their"} public list, in{" "}
+                      {[...new Set(unchecked.map(sectionOfLookup))].map((sid, i, all) => (
+                        <span key={sid}>
+                          {i > 0 && (i === all.length - 1 ? " and " : ", ")}
+                          <button type="button" className="underline" onClick={() => go(sid)}>{REVIEW_SECTIONS.find((x) => x.id === sid)?.title ?? sid}</button>
+                        </span>
+                      ))}
+                      .
                     </p>
                   )}
                   <label htmlFor="approval-note" className="text-[12px] font-medium">Note{assembled.hardStops.length > 0 ? " (needed: there are hard stops)" : " (optional)"}</label>

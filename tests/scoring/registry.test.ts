@@ -3,6 +3,7 @@ import { checkIds, parseCin, validFssai, validPan, type FoundNumber, type IdChec
 import type { RegisterRow } from "@/lib/scoring/register";
 import {
   applyRegistryResults,
+  certificateLookups,
   checkRegistries,
   compareRecord,
   foundNumbers,
@@ -151,5 +152,44 @@ describe("registry lookups", () => {
     const lookup = lookups[0];
     if (!lookup) throw new Error("no lookup");
     expect(() => manualResult(lookup, "matches", "", null, NOW)).toThrow();
+  });
+});
+
+describe("certificate checks", () => {
+  const cert = (fileName: string, type: RegisterRow["type"], title: string, numbers: RegisterRow["numbers"] = [], status: RegisterRow["status"] = "Seen and read"): RegisterRow => ({
+    fileId: fileName, fileName, type, label: type, title, issuer: "Example Certifier", holder: "Example Crafts Private Limited", validUntil: "2027-03-31",
+    grade: "A", status, supports: ["E2", "R4"], numbers, issues: [],
+  });
+  const register = [
+    cert("gots.pdf", "material_certificate", "GOTS Scope Certificate", [{ kind: "certificate", value: "CU 123456" }]),
+    cert("oeko.pdf", "chemical_certificate", "OEKO-TEX Standard 100", [{ kind: "certificate", value: "22.HIN.12345" }]),
+    cert("iso.pdf", "iso_14001", "ISO 14001:2015 certificate"),
+    cert("organic.pdf", "material_certificate", "Organic Content Standard"),
+    cert("gst.pdf", "gst_registration", "Registration certificate"),
+    cert("missing.pdf", "bis_certificate", "BIS", [], "Claimed, not received"),
+  ];
+  const lookups = certificateLookups(register, ["Example Crafts Private Limited", ""]);
+
+  it("finds the public list for each independent certificate it read", () => {
+    expect(lookups.map((l) => [l.kind, l.number])).toEqual([
+      ["gots", "CU 123456"],
+      ["oekotex", "22.HIN.12345"],
+      ["iso", "file iso.pdf"],
+      ["issuer", "file organic.pdf"],
+    ]);
+    expect(lookups[1]?.portal.url).toBe("https://www.oeko-tex.com/v/22.HIN.12345");
+    expect(lookups[3]?.portal.url).toBeNull();
+  });
+
+  it("notes an unchecked certificate and sends a failed one to grade D", () => {
+    const gots = lookups[0];
+    const iso = lookups[2];
+    if (!gots || !iso) throw new Error("no lookup");
+    const applied = applyRegistryResults(register, [manualResult(gots, "not_found", "reviewer-1", null, NOW)]);
+    expect(applied.register[0]?.grade).toBe("D");
+    expect(applied.flags[0]).toMatch(/^Hard stop: GOTS database says not found for CU 123456/);
+    expect(applied.register[2]?.issues).toEqual(["the certificate in iso.pdf not yet checked on the IAF CertSearch."]);
+    const ok = applyRegistryResults(register, [manualResult(iso, "matches", "reviewer-1", null, NOW)]);
+    expect(ok.register[2]).toMatchObject({ grade: "A", issues: [] });
   });
 });

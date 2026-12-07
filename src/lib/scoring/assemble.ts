@@ -9,7 +9,7 @@ import { proposeFromAnswers, type AnswerProposals } from "./from-answers";
 import { checkIds, type IdCheck } from "./ids";
 import { proposeReadiness } from "./readiness";
 import { registerRows, type EnterpriseFacts, type ExaminedFile, type RegisterRow } from "./register";
-import { applyRegistryResults, foundNumbers, registryLookups, type RegistryLookup, type RegistryResult } from "./registry";
+import { applyRegistryResults, certificateLookups, foundNumbers, registryLookups, type RegistryLookup, type RegistryResult } from "./registry";
 
 /**
  * One supplier's score review, put together from what was stored: the
@@ -115,7 +115,7 @@ export function assemble(params: {
   const found = foundNumbers(answers, examined);
   const founded = Number(answers.q1_3_year_founded);
   const idChecks = checkIds(found, { legalName: facts.legalName, state: str(answers, "q1_5_state") || null, yearFounded: Number.isInteger(founded) ? founded : null }, now);
-  const lookups = registryLookups(found, [facts.legalName, facts.brandName]);
+  const lookups = [...registryLookups(found, [facts.legalName, facts.brandName]), ...certificateLookups(examined, [facts.legalName, facts.brandName])];
   const registry = applyRegistryResults(examined, registryResults);
 
   const docs = applyDocuments(answers, proposeFromAnswers(answers, now), registry.register);
