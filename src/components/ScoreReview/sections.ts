@@ -28,7 +28,7 @@ export const REVIEW_SECTIONS: readonly ReviewSection[] = [
   { id: SUMMARY_ID, number: null, title: "Summary and approval", indicators: ["R4"] },
 ];
 
-const sectionOfIndicator = (id: string): string => REVIEW_SECTIONS.find((s) => (s.indicators as readonly string[]).includes(id))?.id ?? SUMMARY_ID;
+export const sectionOfIndicator = (id: string): string => REVIEW_SECTIONS.find((s) => (s.indicators as readonly string[]).includes(id))?.id ?? SUMMARY_ID;
 
 /** Upload slots shown in a different section from their number. */
 const SLOT_SECTION: Readonly<Record<string, string>> = {

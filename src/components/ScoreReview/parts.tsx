@@ -118,11 +118,11 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /** One document: what it is, its grade in plain words, what was read from it, and any problem. */
-export function DocumentCard({ row, doc }: { row: RegisterRow; doc: ExaminedDocument | undefined }) {
+export function DocumentCard({ row, doc, anchor }: { row: RegisterRow; doc: ExaminedDocument | undefined; anchor: string }) {
   const grade = GRADES[row.grade];
   const supports = row.supports.map((id) => INDICATOR_LABELS[id].name).join(", ");
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-[var(--sa-border)] p-3">
+    <div id={anchor} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-2 rounded-lg border border-[var(--sa-border)] p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-medium">{row.label}</p>
@@ -260,18 +260,20 @@ interface IndicatorCardProps {
   notApplicable: boolean;
   changed: boolean;
   checklist?: readonly ChecklistPart[] | undefined;
+  /** Where the score comes from: links to the answers and documents. */
+  from: readonly { key: string; label: string; go: (() => void) | null }[];
   editable: boolean;
   onChange: (part: { input?: number | string | null; evidence?: Evidence | null }) => void;
   onReset: () => void;
 }
 
 /** One score: what we propose and why, the proof, and the points; editable. */
-export function IndicatorCard({ id, proposal, value, score, notApplicable, changed, checklist, editable, onChange, onReset }: IndicatorCardProps) {
+export function IndicatorCard({ id, proposal, value, score, notApplicable, changed, checklist, from, editable, onChange, onReset }: IndicatorCardProps) {
   const label = INDICATOR_LABELS[id];
   const inputId = `input-${id}`;
   const proofId = `proof-${id}`;
   return (
-    <div className={`flex flex-col gap-3 rounded-lg border border-[var(--sa-border)] p-3 ${notApplicable ? "opacity-60" : ""}`}>
+    <div id={`indicator-${id}`} tabIndex={-1} className={`flex scroll-mt-4 flex-col gap-3 rounded-lg border border-[var(--sa-border)] p-3 ${notApplicable ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h4 className="font-semibold">{label.name} <span className="font-normal text-[var(--sa-muted)]">({id})</span></h4>
@@ -282,6 +284,21 @@ export function IndicatorCard({ id, proposal, value, score, notApplicable, chang
         </p>
       </div>
       <p className="text-[13px]">{proposal?.reason ?? "Nothing in the answers or documents for this."}</p>
+      {from.length > 0 && (
+        <p className="text-[13px]">
+          <span className="text-[var(--sa-muted)]">Comes from: </span>
+          {from.map((f, i) => (
+            <span key={f.key}>
+              {i > 0 && ", "}
+              {f.go ? (
+                <button type="button" className="underline" onClick={f.go}>{f.label}</button>
+              ) : (
+                f.label
+              )}
+            </span>
+          ))}
+        </p>
+      )}
       {checklist && (
         <ul className="flex flex-col gap-1 text-[13px]">
           {checklist.map((part) => (

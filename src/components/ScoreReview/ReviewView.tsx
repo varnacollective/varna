@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { ExaminedDocument } from "@/agents/documents/examine-document";
@@ -13,7 +13,7 @@ import type { RegistryLookup, RegistryResult } from "@/lib/scoring/registry";
 import { INDICATOR_LABELS } from "./labels";
 import { AnswerValue, DocumentCard, FlagList, IdChecks, IndicatorCard, RegistryCheck } from "./parts";
 import { call, formatUsd, when } from "./request";
-import { REVIEW_SECTIONS, SUMMARY_ID, sectionOfClaim, sectionOfFlag, sectionOfUpload, type ReviewSection } from "./sections";
+import { REVIEW_SECTIONS, SUMMARY_ID, sectionOfClaim, sectionOfFlag, sectionOfIndicator, sectionOfUpload, type ReviewSection } from "./sections";
 
 export interface ReviewProps {
   runId: string;
@@ -31,8 +31,19 @@ export interface ReviewProps {
   aiRuns: { type: string; fileName: string | null; ok: boolean; model: string | null; costUsd: number; error: string | null }[];
 }
 
-/** The answer key an indicator's source points to ("q2_products[0].sustainable_pct" → "q2_products"). */
-const baseKey = (source: string) => source.replace(/\[.*$/, "").replace(/\..*$/, "");
+/**
+ * What a score's source points to: a question ("q2_products[0].sustainable_pct"
+ * and "product.material" → q2_products) or an uploaded file ("file:Report.pdf#2").
+ */
+function originOf(source: string): { question: string } | { file: string } | null {
+  if (source.startsWith("file:")) return { file: source.slice(5).replace(/#\d+$/, "") };
+  if (source.startsWith("product.")) return { question: "q2_products" };
+  if (source === "documents") return null;
+  return { question: source.replace(/\[.*$/, "").replace(/\..*$/, "") };
+}
+
+/** Every question in the form: its number, wording and section. */
+const QUESTIONS = new Map(SECTIONS.flatMap((s) => s.questions.map((q) => [q.key, { ref: q.ref, label: q.label, section: `s${String(s.number)}` }] as const)));
 
 /** Registration numbers shown under the question they answer. */
 const NUMBER_QUESTION: Readonly<Record<string, string>> = { q1_9_gstin: "gstin", q1_8_udyam: "udyam" };
@@ -117,7 +128,8 @@ export default function ReviewView(props: ReviewProps) {
   const feeds = useMemo(() => {
     const map = new Map<string, IndicatorId[]>();
     for (const [id, p] of Object.entries(assembled.proposals.indicators) as [IndicatorId, { sources: string[] }][]) {
-      for (const key of new Set(p.sources.map(baseKey))) map.set(key, [...(map.get(key) ?? []), id]);
+      const keys = p.sources.map(originOf).flatMap((o) => (o && "question" in o ? [o.question] : []));
+      for (const key of new Set(keys)) map.set(key, [...(map.get(key) ?? []), id]);
     }
     return map;
   }, [assembled.proposals.indicators]);
@@ -166,7 +178,42 @@ export default function ReviewView(props: ReviewProps) {
 
   const go = (id: string) => {
     setCurrent(id);
+    setTarget(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Jumping to one answer, document or score: open its section, then scroll to it.
+  const [target, setTarget] = useState<string | null>(null);
+  const jump = (sectionId: string, elementId: string) => {
+    setCurrent(sectionId);
+    setTarget(elementId);
+  };
+  useEffect(() => {
+    if (!target) return;
+    const element = document.getElementById(target);
+    element?.scrollIntoView({ behavior: "smooth", block: "start" });
+    element?.focus({ preventScroll: true });
+  }, [target, current]);
+
+  const visible = new Set(sections.map((s) => s.id));
+  const fromOf = (id: IndicatorId) => {
+    const sources = [...(assembled.proposals.indicators[id]?.sources ?? []), ...((id === "G1" || id === "G3") ? assembled.proposals.checklists[id].flatMap((p) => p.sources) : [])];
+    const seen = new Set<string>();
+    return sources.flatMap((source) => {
+      const origin = originOf(source);
+      if (!origin) return [];
+      if ("question" in origin) {
+        const q = QUESTIONS.get(origin.question);
+        if (!q || seen.has(origin.question)) return [];
+        seen.add(origin.question);
+        return [{ key: origin.question, label: `${q.ref} ${q.label}`, go: visible.has(q.section) ? () => jump(q.section, `answer-${origin.question}`) : null }];
+      }
+      const doc = documents.findIndex((d) => d.row.fileName === origin.file);
+      if (seen.has(source)) return [];
+      seen.add(source);
+      const at = documents[doc]?.at;
+      return [{ key: source, label: origin.file, go: at && visible.has(at) ? () => jump(at, `document-${String(doc)}`) : null }];
+    });
   };
 
   const indicatorCards = (ids: readonly IndicatorId[]) =>
@@ -180,6 +227,7 @@ export default function ReviewView(props: ReviewProps) {
         notApplicable={live.score !== null && live.score.indicators[id] === null}
         changed={edits.indicators?.[id] !== undefined}
         checklist={id === "G1" || id === "G3" ? assembled.proposals.checklists[id] : undefined}
+        from={fromOf(id)}
         editable={editable}
         onChange={(part) => setIndicator(id, part)}
         onReset={() => resetIndicator(id)}
@@ -195,7 +243,7 @@ export default function ReviewView(props: ReviewProps) {
     ));
 
   const formSection = SECTIONS.find((s) => s.number === section.number);
-  const sectionDocs = documents.filter((d) => d.at === section.id);
+  const sectionDocs = documents.map((d, i) => ({ ...d, anchor: `document-${String(i)}` })).filter((d) => d.at === section.id);
   const shownLookups = new Set(Object.values(NUMBER_QUESTION));
   const otherLookups = assembled.lookups.filter((l) => !shownLookups.has(l.kind));
 
@@ -277,11 +325,28 @@ export default function ReviewView(props: ReviewProps) {
                   const used = feeds.get(q.key) ?? [];
                   const numberKind = NUMBER_QUESTION[q.key];
                   return (
-                    <div key={q.key} className="flex flex-col gap-1 py-3">
+                    <div key={q.key} id={`answer-${q.key}`} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-1 py-3">
                       <dt className="text-[13px] text-[var(--sa-muted)]">{q.ref} {q.label}</dt>
                       <dd className="flex flex-col gap-2">
                         <AnswerValue kind={q.kind} value={answers[q.key]} />
-                        {used.length > 0 && <p className="text-[12px] text-[var(--sa-muted)]">Used for: {used.map((id) => INDICATOR_LABELS[id].name).join(", ")}</p>}
+                        {used.length > 0 && (
+                          <p className="text-[12px]">
+                            <span className="text-[var(--sa-muted)]">Used for: </span>
+                            {used.map((id, i) => {
+                              const at = sectionOfIndicator(id);
+                              return (
+                                <span key={id}>
+                                  {i > 0 && ", "}
+                                  {visible.has(at) ? (
+                                    <button type="button" className="underline" onClick={() => jump(at, `indicator-${id}`)}>{INDICATOR_LABELS[id].name}</button>
+                                  ) : (
+                                    INDICATOR_LABELS[id].name
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </p>
+                        )}
                         {numberKind && lookupRows(assembled.lookups.filter((l) => l.kind === numberKind))}
                       </dd>
                     </div>
@@ -301,7 +366,7 @@ export default function ReviewView(props: ReviewProps) {
         {(sectionDocs.length > 0 || section.id !== SUMMARY_ID) && (
           <section aria-labelledby="docs" className="sa-card flex flex-col gap-3 p-4">
             <h3 id="docs" className="font-semibold">Their documents{sectionDocs.length > 0 && ` (${String(sectionDocs.length)})`}</h3>
-            {sectionDocs.length === 0 ? <p className="text-[14px] text-[var(--sa-muted)]">None for this part.</p> : sectionDocs.map((d, i) => <DocumentCard key={`${d.row.fileId}-${String(i)}`} row={d.row} doc={d.doc} />)}
+            {sectionDocs.length === 0 ? <p className="text-[14px] text-[var(--sa-muted)]">None for this part.</p> : sectionDocs.map((d) => <DocumentCard key={d.anchor} row={d.row} doc={d.doc} anchor={d.anchor} />)}
           </section>
         )}
 
