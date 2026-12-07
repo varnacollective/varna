@@ -79,13 +79,29 @@ export async function listForScoring(): Promise<ScoringListItem[]> {
   const db = createAdminClient();
   const { data, error } = await db
     .from("partner_invitations")
-    .select("id, enterprise_name, brand_name, client_id, status, updated_at")
+    .select("id, enterprise_name, brand_name, client_id, status")
     .in("status", [...SUBMITTED])
-    .order("updated_at", { ascending: false })
+    .order("created_at", { ascending: false })
     .limit(500);
   if (error) throw new Error(`Reading invitations failed: ${error.message}`);
-  const invitations = z.array(InvitationRow.extend({ updated_at: z.string().nullable() })).parse(data);
-  if (invitations.length === 0) return [];
+  const found = z.array(InvitationRow).parse(data);
+  if (found.length === 0) return [];
+
+  // When each was submitted: the latest submitted response.
+  const { data: responses, error: responseError } = await db
+    .from("partner_form_responses")
+    .select("invitation_id, submitted_at")
+    .in("invitation_id", found.map((i) => i.id))
+    .eq("status", "submitted");
+  if (responseError) throw new Error(`Reading responses failed: ${responseError.message}`);
+  const submitted = new Map<string, string>();
+  for (const r of z.array(z.object({ invitation_id: z.string(), submitted_at: z.string().nullable() })).parse(responses)) {
+    const earlier = submitted.get(r.invitation_id);
+    if (r.submitted_at && (!earlier || r.submitted_at > earlier)) submitted.set(r.invitation_id, r.submitted_at);
+  }
+  const invitations = found
+    .map((i) => ({ ...i, submitted_at: submitted.get(i.id) ?? null }))
+    .sort((a, b) => (b.submitted_at ?? "").localeCompare(a.submitted_at ?? ""));
 
   const { data: runs, error: runError } = await db
     .from("scoring_runs")
@@ -102,7 +118,7 @@ export async function listForScoring(): Promise<ScoringListItem[]> {
     enterprise: i.enterprise_name,
     brand: i.brand_name,
     clientId: i.client_id,
-    submittedAt: i.updated_at,
+    submittedAt: i.submitted_at,
     run: latest.get(i.id) ?? null,
   }));
 }
