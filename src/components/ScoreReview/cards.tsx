@@ -197,12 +197,23 @@ function TitleToggle({ title, ask, changed, open, onToggle, controls, titleId }:
   );
 }
 
-function Footer({ attention, children, editLabel, open, onToggle, editable }: { attention: string | null; children?: React.ReactNode; editLabel: string; open: boolean; onToggle: () => void; editable: boolean }) {
+/** Keeping a warned card as it is: the warning stays visible but no longer counts as to do. */
+export interface Keep {
+  kept: boolean;
+  onKeep: (kept: boolean) => void;
+}
+
+function Footer({ attention, children, editLabel, open, onToggle, editable, keep }: { attention: string | null; children?: React.ReactNode; editLabel: string; open: boolean; onToggle: () => void; editable: boolean; keep?: Keep | undefined }) {
+  const kept = attention !== null && keep?.kept === true;
   return (
     <div className="flex flex-col gap-3 rounded-b-xl bg-[var(--sa-sand)] px-4 py-2.5 text-[13px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-start gap-1.5">
-          {attention ? (
+          {kept ? (
+            <>
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--sa-success-fg)]" aria-hidden /> <span><strong>You kept it as it is.</strong> <span className="text-[var(--sa-muted)]">(It said: {attention})</span></span>
+            </>
+          ) : attention ? (
             <>
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--sa-warning-fg)]" aria-hidden /> <span><strong>Look at this:</strong> {attention}</span>
             </>
@@ -213,9 +224,20 @@ function Footer({ attention, children, editLabel, open, onToggle, editable }: { 
           )}
         </p>
         {editable && (
-          <button type="button" className="text-[13px] text-[var(--sa-accent)] underline" aria-expanded={open} onClick={onToggle}>
-            {open ? "Close" : editLabel}
-          </button>
+          <span className="flex shrink-0 items-center gap-3">
+            {attention && keep && (
+              kept ? (
+                <button type="button" className="text-[13px] underline" onClick={() => keep.onKeep(false)}>Undo</button>
+              ) : (
+                <button type="button" className="rounded-md border border-[var(--sa-accent)] bg-white px-2.5 py-1 text-[13px] font-medium text-[var(--sa-accent)]" onClick={() => keep.onKeep(true)}>
+                  Keep as it is
+                </button>
+              )
+            )}
+            <button type="button" className="text-[13px] text-[var(--sa-accent)] underline" aria-expanded={open} onClick={onToggle}>
+              {open ? "Close" : editLabel}
+            </button>
+          </span>
         )}
       </div>
       {open && children}
@@ -234,6 +256,7 @@ interface ScoreCardProps {
   lines: React.ReactNode[];
   checklist?: readonly ChecklistPart[] | undefined;
   attention: string | null;
+  keep?: Keep | undefined;
   business: Business;
   editable: boolean;
   onChange: (part: { input?: number | string | null; evidence?: Evidence | null }) => void;
@@ -241,7 +264,7 @@ interface ScoreCardProps {
 }
 
 /** One score: the question it answers, what we based it on, and the points. */
-export function ScoreCard({ id, value, score, notApplicable, changed, reason, lines, checklist, attention, business, editable, onChange, onReset }: ScoreCardProps) {
+export function ScoreCard({ id, value, score, notApplicable, changed, reason, lines, checklist, attention, keep, business, editable, onChange, onReset }: ScoreCardProps) {
   const label = INDICATOR_LABELS[id];
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
@@ -296,7 +319,7 @@ export function ScoreCard({ id, value, score, notApplicable, changed, reason, li
         {!notApplicable && !checklist && <Line kind="result"><Clamp text={plain(reason)} /></Line>}
       </ul>
       {!notApplicable && (
-        <Footer attention={attention} editLabel="Change" open={editing} onToggle={() => setEditing(!editing)} editable={editable}>
+        <Footer attention={attention} editLabel="Change" open={editing} onToggle={() => setEditing(!editing)} editable={editable} keep={keep}>
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <label htmlFor={inputId} className="text-[12px] font-medium">{label.input}</label>
@@ -342,7 +365,7 @@ export function ScoreCard({ id, value, score, notApplicable, changed, reason, li
 }
 
 /** A fact about the business (tier, craft-led…): same layout as a score, with a value instead of points. */
-export function FactCard({ title, ask, value, lines, attention, changed, editable, editor }: { title: string; ask: string; value: string; lines: React.ReactNode[]; attention: string | null; changed: boolean; editable: boolean; editor: React.ReactNode }) {
+export function FactCard({ title, ask, value, lines, attention, keep, changed, editable, editor }: { title: string; ask: string; value: string; lines: React.ReactNode[]; attention: string | null; keep?: Keep | undefined; changed: boolean; editable: boolean; editor: React.ReactNode }) {
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   const detailsId = useId();
@@ -355,7 +378,7 @@ export function FactCard({ title, ask, value, lines, attention, changed, editabl
         <strong className="shrink-0 text-[18px]">{value}</strong>
       </header>
       <ul id={detailsId} hidden={!open}>{lines}</ul>
-      <Footer attention={attention} editLabel="Change" open={editing} onToggle={() => setEditing(!editing)} editable={editable}>
+      <Footer attention={attention} editLabel="Change" open={editing} onToggle={() => setEditing(!editing)} editable={editable} keep={keep}>
         {editor}
       </Footer>
     </article>

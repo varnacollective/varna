@@ -253,6 +253,14 @@ export default function ReviewView(props: ReviewProps) {
     return { proposal, checklist, keys, lines, attention, notApplicable };
   };
 
+  /** "Keep as it is": the reviewer saw the warning and keeps the card unchanged. */
+  const kept = new Set(edits.kept ?? []);
+  const keepFor = (key: string) => ({
+    kept: kept.has(key),
+    onKeep: (keep: boolean) => change({ ...edits, kept: keep ? [...kept, key] : [...kept].filter((k) => k !== key) }),
+  });
+  const toDo = (key: string, attention: string | null) => attention !== null && !kept.has(key);
+
   const scoreCard = (id: IndicatorId) => {
     const card = cardOf(id);
     return (
@@ -267,6 +275,7 @@ export default function ReviewView(props: ReviewProps) {
         lines={card.lines}
         checklist={card.checklist}
         attention={card.attention}
+        keep={keepFor(id)}
         business={business}
         editable={editable}
         onChange={(part) => setIndicator(id, part)}
@@ -276,8 +285,8 @@ export default function ReviewView(props: ReviewProps) {
   };
 
   const needsLook = (s: ReviewSection) => {
-    const cards = s.indicators.filter((id) => cardOf(id).attention !== null).length;
-    const facts = s.id === "s1" ? flags.byFact.tier.length + flags.byFact.craft.length : 0;
+    const cards = s.indicators.filter((id) => toDo(id, cardOf(id).attention)).length;
+    const facts = s.id === "s1" ? (["tier", "craft"] as const).filter((f) => toDo(f, flags.byFact[f][0] ?? null)).length : 0;
     return cards + facts + (s.id === SUMMARY_ID ? flags.general.length : 0);
   };
 
@@ -351,6 +360,7 @@ export default function ReviewView(props: ReviewProps) {
           ...flags.byFact.tier.slice(1).map((f) => <Line key={f} kind="problem">{flagText(f)}</Line>),
         ]}
         attention={flags.byFact.tier[0] ? flagText(flags.byFact.tier[0]) : null}
+        keep={keepFor("tier")}
         changed={inputs.tier !== assembled.proposed.tier}
         editable={editable}
         editor={
@@ -369,6 +379,7 @@ export default function ReviewView(props: ReviewProps) {
         value={yesNo(inputs.craftLed)}
         lines={[...saidKeys(["q1_10_description", "q6_1_craft_forms"]), ...flags.byFact.craft.slice(1).map((f) => <Line key={f} kind="problem">{flagText(f)}</Line>)]}
         attention={flags.byFact.craft[0] ? flagText(flags.byFact.craft[0]) : null}
+        keep={keepFor("craft")}
         changed={inputs.craftLed !== assembled.proposed.craftLed}
         editable={editable}
         editor={factEditor("craftLed", "Craft-led")}
@@ -397,7 +408,7 @@ export default function ReviewView(props: ReviewProps) {
   );
 
   const toLook = sections.filter((s) => s.id !== SUMMARY_ID).flatMap((s) => {
-    const items = [...s.indicators.filter((id) => cardOf(id).attention !== null).map((id) => INDICATOR_LABELS[id].name), ...(s.id === "s1" ? [...flags.byFact.tier, ...flags.byFact.craft].map(() => "Business facts") : [])];
+    const items = [...s.indicators.filter((id) => toDo(id, cardOf(id).attention)).map((id) => INDICATOR_LABELS[id].name), ...(s.id === "s1" ? (["tier", "craft"] as const).filter((f) => toDo(f, flags.byFact[f][0] ?? null)).map(() => "Business facts") : [])];
     return items.length > 0 ? [{ section: s, items: [...new Set(items)] }] : [];
   });
 

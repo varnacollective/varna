@@ -29,6 +29,8 @@ export const ScoringEdits = z.strictObject({
   indicators: z.partialRecord(z.enum(INDICATORS), IndicatorEdit).optional(),
   rk1Deduction: z.number().min(0).max(100).optional(),
   rk3Deduction: z.number().min(0).max(100).optional(),
+  /** Cards the reviewer kept as they are despite a warning (indicator ids, "tier", "craft"). */
+  kept: z.array(z.string().min(1).max(20)).max(60).optional(),
 });
 export type ScoringEdits = z.infer<typeof ScoringEdits>;
 
