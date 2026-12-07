@@ -284,16 +284,6 @@ export default function ReviewView(props: ReviewProps) {
 
   // ---- the section ---------------------------------------------------------------------
 
-  const formSection = SECTIONS.find((s) => s.number === section.number);
-  const cardKeys = new Set(section.indicators.flatMap((id) => [...cardOf(id).keys]));
-  if (section.id === "s1") for (const k of ["q1_14_turnover", "q1_15_workers_count", "q1_3_year_founded", "q1_10_description", "q1_11_women_owned"]) cardKeys.add(k);
-  const otherAnswers = (formSection?.questions ?? []).filter((q) => q.kind !== "video" && q.kind !== "upload" && (q.showIf?.(answers) ?? true) && !cardKeys.has(q.key));
-  /** Answers here that count towards a score shown in another part. */
-  const scoredElsewhere = new Map<string, { name: string; section: ReviewSection }>();
-  for (const other of REVIEW_SECTIONS) {
-    if (other.id === section.id) continue;
-    for (const id of other.indicators) for (const key of cardOf(id).keys) if (!scoredElsewhere.has(key)) scoredElsewhere.set(key, { name: INDICATOR_LABELS[id].name, section: other });
-  }
 
   const saidKeys = (keys: readonly string[]) => said(keys).lines;
   const yesNo = (v: boolean) => (v ? "Yes" : "No");
@@ -424,30 +414,6 @@ export default function ReviewView(props: ReviewProps) {
             {facts}
             {facts && <h3 className="mt-2 font-semibold">Scores</h3>}
             {section.indicators.map(scoreCard)}
-            {otherAnswers.length > 0 && (
-              <details className="group sa-card rounded-xl p-4 text-[14px]">
-                <summary className={`${SUMMARY_CLASS} text-[13px] text-[var(--sa-muted)]`}><Arrow />The rest of their answers in this part ({otherAnswers.length})</summary>
-                <p className="mt-2 text-[13px] text-[var(--sa-muted)]">These give no points here. They&apos;re shown so you can see everything they answered.</p>
-                <dl className="mt-2 flex flex-col divide-y divide-[var(--sa-border)]">
-                  {otherAnswers.map((q) => {
-                    const used = scoredElsewhere.get(q.key);
-                    return (
-                      <div key={q.key} className="grid gap-x-4 gap-y-1 py-2 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-                        <dt className="text-[13px] text-[var(--sa-muted)]">{q.ref} {q.label}</dt>
-                        <dd className="min-w-0">
-                          <AnswerValue kind={q.kind} value={answers[q.key]} />
-                          {used && (
-                            <button type="button" className="mt-0.5 block text-left text-[12px] text-[var(--sa-accent)] underline" onClick={() => go(used.section.id)}>
-                              Counts towards {used.name}, in {String(used.section.number ?? "")}{used.section.number ? ". " : ""}{used.section.title}
-                            </button>
-                          )}
-                        </dd>
-                      </div>
-                    );
-                  })}
-                </dl>
-              </details>
-            )}
           </>
         )}
 
