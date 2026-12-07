@@ -177,6 +177,16 @@ describe("applyDocuments", () => {
     expect(applyDocuments(lower, proposeFromAnswers(lower, NOW), register).proposals.indicators.E2).toMatchObject({ input: 60, evidence: "Third-Party Verified" });
   });
 
+  it("lifts the non-toxic cap when a grade A lab test is seen", () => {
+    const chem: Answers = { ...answers, q3_3_uses_chemicals: "Yes", q3_5_chemical_approach: "Everything we use is non-toxic and safe: we have completely moved away from harmful chemicals", q3_4_chemicals_list: ["Preservatives or stabilisers"] };
+    const capped = proposeFromAnswers(chem, NOW);
+    expect(capped.indicators.E5?.input).toBe("Mostly safe inputs");
+    const test = doc({ type: "product_safety_test", issuer_kind: "laboratory", title: f("TEST REPORT"), valid_until: null, standards: [f("ISO 14184-1")] });
+    const register = registerRows([{ fileId: "t", fileName: "lab.pdf", documents: [test] }], facts, NOW);
+    expect(applyDocuments(chem, capped, register).proposals.indicators.E5).toMatchObject({ input: "Non-toxic production", evidence: "Third-Party Verified" });
+    expect(applyDocuments(chem, capped, []).proposals.indicators.E5?.input).toBe("Mostly safe inputs");
+  });
+
   it("withholds G1 points for a registration not seen, and lists claims with no document", () => {
     const register = registerRows([{ fileId: "g", fileName: "gst.pdf", documents: [gst] }], facts, NOW);
     const r = applyDocuments(answers, proposals, register);

@@ -2,7 +2,7 @@ import { CRAFTMARK_YES, ENV_CERTS, GI_YES, GST_YES, PEHCHAAN_YES, SOCIAL_CERTS, 
 import { INDICATORS, type IndicatorId } from "./calculate";
 import { DOCUMENT_TYPES, type DocumentTypeId } from "./document-types";
 import type { Evidence } from "./framework";
-import type { AnswerProposals, ChecklistPart, Proposal } from "./from-answers";
+import { CHEMICAL_LEVEL, type AnswerProposals, type ChecklistPart, type Proposal } from "./from-answers";
 import type { RegisterRow } from "./register";
 
 /**
@@ -127,6 +127,16 @@ export function applyDocuments(answers: Answers, proposals: AnswerProposals, exa
         reason: `${proposal.reason} The GOTS certificate (${suggestion.rows.map((r) => r.fileName).join(", ")}) proves at least ${String(GOTS_MIN_ORGANIC)}% organic fibre, not ${String(claimed)}%: counted as ${String(GOTS_MIN_ORGANIC)}%.`,
       };
       flags.push(`E2: the supplier says ${String(claimed)}%, but a GOTS certificate only proves ${String(GOTS_MIN_ORGANIC)}%; counted as ${String(GOTS_MIN_ORGANIC)}%. A lab test or transaction certificate stating the % would count in full.`);
+    }
+    // "Non-toxic" was capped for want of a lab test: a grade A test or chemical certificate lifts the cap.
+    const tests = suggestion.rows.filter((r) => r.grade === "A" && (r.type === "product_safety_test" || r.type === "chemical_certificate"));
+    if (key === "E5" && proposal.input === "Mostly safe inputs" && CHEMICAL_LEVEL[str(answers, "q3_5_chemical_approach")] === "Non-toxic production" && tests.length > 0) {
+      indicators[key] = {
+        ...proposal,
+        input: "Non-toxic production",
+        evidence: suggestion.evidence,
+        reason: `Says non-toxic. It lists chemicals that would need a lab test, and ${tests.map((r) => r.fileName).join(", ")} is one (grade A), so it counts as non-toxic. Open it and check it says Pass.`,
+      };
     }
     for (const row of suggestion.toDecide) {
       flags.push(`${key}: ${row.fileName} (grade B) could support it. Decide: Third-Party Verified, Self-Reported or None/Proxy.`);
