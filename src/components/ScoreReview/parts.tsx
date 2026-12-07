@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, ExternalLink, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, XCircle } from "lucide-react";
 import { PRODUCT_FIELDS, productsOf } from "@/lib/assessment/products";
 import type { IdCheck } from "@/lib/scoring/ids";
 import { OUTCOME_LABELS, REGISTRY_OUTCOMES, type RegistryLookup, type RegistryOutcome, type RegistryResult } from "@/lib/scoring/registry";
@@ -122,6 +122,11 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
           </a>
         )}
       </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+        <span className="text-[var(--sa-muted)]">Paste one of these into their search:</span>
+        {!lookup.number.startsWith("file ") && <CopyText text={lookup.number} />}
+        {lookup.expectNames.map((n) => <CopyText key={n} text={n} />)}
+      </div>
       <p className="text-[12px]">
         Should show <strong>{lookup.expectNames.join(" or ") || "the business's name"}</strong>.{" "}
         <span className="text-[var(--sa-muted)]">{lookup.portal.steps}</span>
@@ -146,6 +151,30 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
       )}
       {error && <p role="alert" className={`text-[12px] ${danger}`}>{error}</p>}
     </div>
+  );
+}
+
+/** A value to paste into another site's search, with a Copy button. */
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <span className="inline-flex items-center gap-1">
+      <code className="rounded bg-white px-1.5 py-0.5 text-[12px]">{text}</code>
+      <button type="button" className="inline-flex items-center gap-0.5 text-[12px] text-[var(--sa-accent)] underline" onClick={() => void copy()} aria-label={`Copy ${text}`}>
+        {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+        {copied ? "Copied" : "Copy"}
+      </button>
+      <span className="sr-only" aria-live="polite">{copied ? "Copied" : ""}</span>
+    </span>
   );
 }
 
