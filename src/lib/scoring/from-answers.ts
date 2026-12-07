@@ -188,20 +188,42 @@ function supplierRows(value: unknown): SupplierRow[] {
 
 // ---- the proposals ----------------------------------------------------------
 
+export interface TierCheck {
+  by: "employees" | "years";
+  /** Plain words, e.g. "its 34 workers" or "its 12 years in business". */
+  what: string;
+  tier: Tier | null;
+  /** Only Micro A is scored differently (no Responsible sourcing). */
+  changesScore: boolean;
+}
+
+/** The tier from turnover, and where workers or years in business point elsewhere. */
+export function tierFacts(answers: Answers, now: Date): { proposal: TierProposal; checks: TierCheck[] } {
+  const turnover = TURNOVER_TIER[str(answers, "q1_14_turnover")];
+  const workers = num(answers.q1_15_workers_count);
+  const founded = num(answers.q1_3_year_founded);
+  const years = founded === null ? null : now.getFullYear() - founded;
+  const proposal = proposeTier({ turnoverCrore: turnover?.crore ?? null, employees: workers, years });
+  const checks = proposal.mismatches.map((m): TierCheck => ({
+    ...m,
+    what: m.by === "employees" ? `its ${String(workers)} workers` : `its ${String(years)} years in business`,
+    changesScore: m.tier === null || (m.tier === "Micro A") !== (proposal.tier === "Micro A"),
+  }));
+  return { proposal, checks };
+}
+
 export function proposeFromAnswers(answers: Answers, now: Date): AnswerProposals {
   const flags: string[] = [];
   const indicators: Partial<Record<IndicatorId, Proposal>> = {};
   const deductions: Deduction[] = [];
 
   // Enterprise facts.
-  const turnover = TURNOVER_TIER[str(answers, "q1_14_turnover")];
+  const sizing = tierFacts(answers, now);
+  const tier = sizing.proposal;
   const workers = num(answers.q1_15_workers_count);
-  const founded = num(answers.q1_3_year_founded);
-  const years = founded === null ? null : now.getFullYear() - founded;
-  const tier = proposeTier({ turnoverCrore: turnover?.crore ?? null, employees: workers, years });
   if (tier.tier === null) flags.push("Tier: no turnover answer; a person sets the tier.");
-  for (const m of tier.mismatches) {
-    flags.push(`Tier: turnover says ${String(tier.tier)}, ${m.by} point to ${m.tier ?? "above Medium"}; confirm the tier.`);
+  for (const m of sizing.checks) {
+    if (m.changesScore) flags.push(`Tier: turnover puts it in ${String(tier.tier)}, but ${m.what} fit ${m.tier ?? "above Medium"}. That changes whether Responsible sourcing counts; confirm the size.`);
   }
 
   const description = list(answers, "q1_10_description");

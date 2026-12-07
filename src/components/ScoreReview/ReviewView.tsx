@@ -8,7 +8,7 @@ import { SECTIONS, type Answers } from "@/lib/assessment/questions";
 import { scoreOf, withEdits, type Assembled, type ScoringEdits } from "@/lib/scoring/assemble";
 import type { IndicatorId, ScoreResult } from "@/lib/scoring/calculate";
 import { TIERS, type Evidence, type Tier } from "@/lib/scoring/framework";
-import { mainProduct } from "@/lib/scoring/from-answers";
+import { mainProduct, tierFacts } from "@/lib/scoring/from-answers";
 import type { ExaminedFile, RegisterRow } from "@/lib/scoring/register";
 import type { RegistryLookup, RegistryResult } from "@/lib/scoring/registry";
 import { ScoreWorkings } from "./breakdown";
@@ -128,6 +128,7 @@ export default function ReviewView(props: ReviewProps) {
   const unchecked = assembled.lookups.filter((l) => !latest.has(`${l.kind}:${l.number}`));
 
   const main = mainProduct(productsOf(answers.q2_products));
+  const sizing = useMemo(() => tierFacts(answers, new Date()), [answers]);
 
   /** THEY SAID lines for a score's sources, and the question keys they cover. */
   const said = (sources: readonly string[]) => {
@@ -296,11 +297,20 @@ export default function ReviewView(props: ReviewProps) {
     <>
       <FactCard
         title="Business size (tier)"
-        ask="Small businesses are scored on fewer things."
+        ask="How big is the business?"
         value={inputs.tier ?? "Not set"}
         lines={[
-          ...saidKeys(["q1_14_turnover"]),
-          <Line key="cross" kind="result">Turnover sets the tier. Workers and age only cross-check it. The tier only decides whether Responsible sourcing counts (not for Micro A).</Line>,
+          ...saidKeys(["q1_14_turnover", "q1_15_workers_count", "q1_3_year_founded"]),
+          <Line key="rule" kind="result">
+            Size goes by turnover: Micro A up to ₹3 crore · Micro B up to ₹10 crore · Small up to ₹100 crore · Medium up to ₹500 crore.
+            {sizing.proposal.tier && <> Their turnover makes it <strong>{sizing.proposal.tier}</strong>.</>}
+          </Line>,
+          <Line key="why" kind="result">Why it matters: a Micro A business isn&apos;t scored on Responsible sourcing. All other sizes are scored the same.</Line>,
+          ...sizing.checks.filter((c) => !c.changesScore).map((c) => (
+            <Line key={c.by} kind="limited">
+              But {c.what} fit {c.tier ?? "above Medium"}. This doesn&apos;t change the score, so nothing to do.
+            </Line>
+          )),
           ...flags.byFact.tier.slice(1).map((f) => <Line key={f} kind="problem">{flagText(f)}</Line>),
         ]}
         attention={flags.byFact.tier[0] ? flagText(flags.byFact.tier[0]) : null}

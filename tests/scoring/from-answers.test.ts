@@ -102,6 +102,12 @@ describe("proposeFromAnswers", () => {
     expect(p.indicators.G3).toBeUndefined();
   });
 
+  it("doesn't flag a tier mismatch that can't change the score", () => {
+    const p = propose({ q1_14_turnover: "₹3 crore to ₹10 crore per year", q1_3_year_founded: 1990 });
+    expect(p.tier.tier).toBe("Micro B");
+    expect(p.flags.some((f) => f.startsWith("Tier:"))).toBe(false);
+  });
+
   it("caps \"non-toxic\" at Mostly safe inputs when adhesives or preservatives are listed", () => {
     const p = propose({ q3_4_chemicals_list: ["Preservatives or stabilisers"] });
     expect(p.indicators.E5?.input).toBe("Mostly safe inputs");
