@@ -1,5 +1,6 @@
 import type { IndicatorId, ScoreResult } from "@/lib/scoring/calculate";
 import { BANDS, RK2_INDICATORS, WEIGHTS } from "@/lib/scoring/framework";
+import { Arrow, SUMMARY_CLASS } from "./cards";
 import { percent } from "./explain";
 import { INDICATOR_LABELS } from "./labels";
 
@@ -19,9 +20,10 @@ interface Row {
 
 function Sum({ title, rows, total, note }: { title: string; rows: readonly Row[]; total: number; note?: string }) {
   return (
-    <details className="rounded-lg border border-[var(--sa-border)] p-3 text-[13px]">
-      <summary className="cursor-pointer">
-        <span className="font-medium">{title}</span> = <strong>{fixed(total)}</strong>
+    <details className="group rounded-lg border border-[var(--sa-border)] p-3 text-[13px]">
+      <summary className={SUMMARY_CLASS}>
+        <Arrow />
+        <span className="font-medium">{title}</span><span>= <strong>{fixed(total)}</strong></span>
       </summary>
       {note && <p className="mt-2 text-[var(--sa-muted)]">{note}</p>}
       <div className="mt-2 overflow-x-auto">

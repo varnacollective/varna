@@ -12,7 +12,7 @@ import { mainProduct, tierFacts } from "@/lib/scoring/from-answers";
 import type { ExaminedFile, RegisterRow } from "@/lib/scoring/register";
 import type { RegistryLookup, RegistryResult } from "@/lib/scoring/registry";
 import { ScoreWorkings } from "./breakdown";
-import { documentLines, FactCard, Line, plain, ScoreCard, TagLegend } from "./cards";
+import { Arrow, documentLines, FactCard, Line, plain, ScoreCard, SUMMARY_CLASS, TagLegend } from "./cards";
 import { INDICATOR_LABELS } from "./labels";
 import { AnswerValue, FlagList, IdChecks, RegistryCheck } from "./parts";
 import { call, formatUsd, when } from "./request";
@@ -415,8 +415,8 @@ export default function ReviewView(props: ReviewProps) {
             {facts && <h3 className="mt-2 font-semibold">Scores</h3>}
             {section.indicators.map(scoreCard)}
             {otherAnswers.length > 0 && (
-              <details className="sa-card rounded-xl p-4 text-[14px]">
-                <summary className="cursor-pointer text-[13px] text-[var(--sa-muted)]">Other answers in this part that give no points ({otherAnswers.length})</summary>
+              <details className="group sa-card rounded-xl p-4 text-[14px]">
+                <summary className={`${SUMMARY_CLASS} text-[13px] text-[var(--sa-muted)]`}><Arrow />Other answers in this part that give no points ({otherAnswers.length})</summary>
                 <dl className="mt-2 flex flex-col divide-y divide-[var(--sa-border)]">
                   {otherAnswers.map((q) => (
                     <div key={q.key} className="grid gap-x-4 gap-y-1 py-2 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -518,8 +518,8 @@ export default function ReviewView(props: ReviewProps) {
               )}
             </section>
 
-            <details className="sa-card rounded-xl p-4 text-[13px]">
-              <summary className="cursor-pointer font-semibold">AI used: {formatUsd(props.costUsd)}, scored {when(props.createdAt)}</summary>
+            <details className="group sa-card rounded-xl p-4 text-[13px]">
+              <summary className={`${SUMMARY_CLASS} font-semibold`}><Arrow />AI used: {formatUsd(props.costUsd)}, scored {when(props.createdAt)}</summary>
               <ul className="mt-2 flex flex-col gap-1">
                 {props.aiRuns.length === 0 && <li className="text-[var(--sa-muted)]">No AI calls (earlier reads reused).</li>}
                 {props.aiRuns.map((r, i) => (

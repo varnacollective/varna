@@ -175,6 +175,12 @@ function HowTip({ id, input, score, business, checklist }: { id: IndicatorId; in
 
 // ---- cards -----------------------------------------------------------------------------
 
+/** The arrow in a <details> summary: the same one the cards use. The <details> needs `group`, the <summary> `SUMMARY_CLASS`. */
+export const SUMMARY_CLASS = "flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden";
+export function Arrow() {
+  return <ChevronRight className="h-4 w-4 shrink-0 text-[var(--sa-muted)] transition-transform group-open:rotate-90" aria-hidden />;
+}
+
 /** The card's title; pressing it (or its arrow) shows or hides the details. */
 function TitleToggle({ title, ask, changed, open, onToggle, controls, titleId }: { title: string; ask: string; changed: boolean; open: boolean; onToggle: () => void; controls: string; titleId?: string }) {
   return (
