@@ -175,10 +175,9 @@ describe("certificate checks", () => {
       ["gots", "CU 123456"],
       ["oekotex", "22.HIN.12345"],
       ["iso", "file iso.pdf"],
-      ["issuer", "file organic.pdf"],
-    ]);
+    ]); // the organic certificate has no public list we know of
+
     expect(lookups[1]?.portal.url).toBe("https://www.oeko-tex.com/v/22.HIN.12345");
-    expect(lookups[3]?.portal.url).toBeNull();
   });
 
   it("leaves an unchecked certificate alone and sends a failed one to grade D", () => {

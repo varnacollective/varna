@@ -117,13 +117,11 @@ export function RegistryCheck({ lookup, latest, runId, editable, record: recorda
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-sand)] p-2.5 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{lookup.portal.register.charAt(0).toUpperCase() + lookup.portal.register.slice(1)}</span>
+        <span className="font-medium">{lookup.portal.register}</span>
         {recordable && (latest ? <span className={`sa-pill ${OUTCOME_PILL[latest.outcome]}`}>{OUTCOME_LABELS[latest.outcome]}</span> : <span className="sa-pill sa-pill-pending">Not checked yet</span>)}
-        {lookup.portal.url && (
-          <a className="ml-auto inline-flex items-center gap-1 text-[12px] underline" href={lookup.portal.url} target="_blank" rel="noopener noreferrer">
-            Open the {lookup.portal.register} <ExternalLink className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only">(opens in a new tab)</span>
-          </a>
-        )}
+        <a className="ml-auto inline-flex items-center gap-1 text-[12px] underline" href={lookup.portal.url} target="_blank" rel="noopener noreferrer">
+          Open the {lookup.portal.register} <ExternalLink className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only">(opens in a new tab)</span>
+        </a>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
         <span className="text-[var(--sa-muted)]">Paste one of these into their search:</span>

@@ -22,15 +22,14 @@ import { namesMatch } from "./register";
 
 export const GOVERNMENT_KINDS = ["gstin", "udyam", "fssai", "cin"] as const;
 /** Certificates, checked on the certifier's public list (never automatic yet). */
-export const CERTIFICATE_KINDS = ["gots", "oekotex", "iso", "bis", "issuer"] as const;
+export const CERTIFICATE_KINDS = ["gots", "oekotex", "iso", "bis"] as const;
 export const REGISTRY_KINDS = [...GOVERNMENT_KINDS, ...CERTIFICATE_KINDS] as const;
 export type RegistryKind = (typeof REGISTRY_KINDS)[number];
 export type CertificateKind = (typeof CERTIFICATE_KINDS)[number];
 
 export interface Portal {
   register: string;
-  /** null: no single public list (the reviewer finds the issuer's own). */
-  url: string | null;
+  url: string;
   steps: string;
 }
 
@@ -75,11 +74,6 @@ export const PORTALS: Readonly<Record<RegistryKind, Portal>> = {
     register: "BIS licence search",
     url: "https://www.manakonline.in/MANAK/ApplicationLicenceRelatedrpt",
     steps: "Search the licence number (CM/L or R-number). Check the firm's name and that the status is Operative, not suspended or expired.",
-  },
-  issuer: {
-    register: "certifier's own website",
-    url: null,
-    steps: "Find the certifier named on the certificate and use the certificate search on its website. Check the name and that it is valid today.",
   },
 };
 
@@ -135,17 +129,18 @@ export function registryLookups(found: readonly FoundNumber[], names: readonly s
 /**
  * Which public list a certificate is checked on, and the number to look
  * up (its certificate number, or the file when none is printed). Only
- * independent certificates (grade class "accredited") that were read.
+ * certificates with a known public list: GOTS, OEKO-TEX, ISO, BIS.
  */
 export function certificateCheck(row: RegisterRow): { kind: CertificateKind; number: string } | null {
   if (row.status !== "Seen and read" || DOCUMENT_TYPES[row.type].gradeClass !== "accredited") return null;
   const text = `${row.title ?? ""} ${row.issuer ?? ""} ${row.fileName}`;
-  const kind: CertificateKind =
+  const kind: CertificateKind | null =
     row.type === "iso_14001" || row.type === "iso_45001" || (row.type === "quality_certificate" && /\bISO\b/i.test(text)) ? "iso"
     : row.type === "bis_certificate" ? "bis"
     : /GOTS|Global Organic Textile/i.test(text) ? "gots"
     : /OEKO.?TEX/i.test(text) ? "oekotex"
-    : "issuer";
+    : null; // no public list we know of: nothing to look up
+  if (!kind) return null;
   const printed = row.numbers.find((n) => n.kind === "certificate")?.value.trim();
   return { kind, number: (printed || `file ${row.fileName}`).slice(0, 120) };
 }
