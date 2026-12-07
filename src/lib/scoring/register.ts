@@ -169,6 +169,16 @@ export function gradeDocument(doc: ExaminedDocument, facts: EnterpriseFacts, now
   return { grade, issues };
 }
 
+/**
+ * A lab's test report is a test, not a certificate, even when it names a
+ * certificate's standard (e.g. "tested to OEKO-TEX Standard 100"): it has
+ * no expiry and isn't on any certificate list.
+ */
+export function asTestReport(doc: ExaminedDocument): ExaminedDocument {
+  const report = doc.issuer_kind === "laboratory" && /\b(test|analysis)\s+report\b|\breport of analysis\b/i.test(doc.title.value);
+  return report && doc.type === "chemical_certificate" ? { ...doc, type: "product_safety_test" } : doc;
+}
+
 /** The register rows for the examined files: one per document found, one per unreadable file. */
 export function registerRows(files: readonly ExaminedFile[], facts: EnterpriseFacts, now: Date): RegisterRow[] {
   return files.flatMap((file): RegisterRow[] => {
@@ -184,7 +194,8 @@ export function registerRows(files: readonly ExaminedFile[], facts: EnterpriseFa
         validUntil: null, grade: "D", status: "Seen and read", supports: [], numbers: [], issues: ["No document found in this file."],
       }];
     }
-    return file.documents.map((doc) => {
+    return file.documents.map((read) => {
+      const doc = asTestReport(read);
       const { grade, issues } = gradeDocument(doc, facts, now);
       return {
         fileId: file.fileId,

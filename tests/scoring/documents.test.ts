@@ -60,6 +60,15 @@ describe("gradeDocument", () => {
     expect(grade({ type: "carbon_consultant_report", issuer_kind: "consultant_or_ngo" }).grade).toBe("B");
   });
 
+  it("reads a lab's test report as a test, with no expiry, even when it names OEKO-TEX", () => {
+    const report = doc({ type: "chemical_certificate", issuer_kind: "laboratory", title: f("TEST REPORT"), valid_until: null, standards: [f("OEKO-TEX Standard 100 product class II")] });
+    const [row] = registerRows([{ fileId: "t", fileName: "lab.pdf", documents: [report] }], facts, NOW);
+    expect(row?.type).toBe("product_safety_test");
+    expect(row?.issues).not.toContain("No expiry date shown.");
+    const cert = doc({ type: "chemical_certificate", issuer_kind: "certification_body", title: f("OEKO-TEX Standard 100 Certificate"), valid_until: null });
+    expect(registerRows([{ fileId: "c", fileName: "oeko.pdf", documents: [cert] }], facts, NOW)[0]?.issues).toContain("No expiry date shown.");
+  });
+
   it("is valid through its expiry day", () => {
     expect(grade({ valid_until: f("05/12/2026") }).grade).toBe("A");
     expect(grade({ valid_until: f("03/12/2026") }).grade).toBe("B");
