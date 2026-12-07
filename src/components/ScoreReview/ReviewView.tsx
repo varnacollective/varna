@@ -36,6 +36,8 @@ export interface ReviewProps {
 
 /** Every question in the form: its number, wording, kind and section. */
 const QUESTIONS = new Map(SECTIONS.flatMap((s) => s.questions.map((q) => [q.key, { ref: q.ref, label: q.label, kind: q.kind, section: `s${String(s.number)}` }] as const)));
+/** Choice questions: the supplier picked a ready-made option, they didn't write it. */
+const PICKED_WORD: Readonly<Partial<Record<string, string>>> = { single: "Picked:", select: "Picked:", multi: "Ticked:" };
 const FIELD_LABEL = new Map(PRODUCT_FIELDS.map((f) => [f.key as string, f.label]));
 
 /** Where a flag goes: one score's card, a business fact's card, or the section's list. */
@@ -157,7 +159,10 @@ export default function ReviewView(props: ReviewProps) {
       lines.push(
         <Line key={source} kind="said">
           <span className="block text-[12px] text-[var(--sa-muted)]">{q.ref} {q.label}</span>
-          <div className="font-medium"><AnswerValue kind={q.kind} value={answers[source]} /></div>
+          <div className="flex flex-wrap items-baseline gap-x-1 font-medium">
+            {PICKED_WORD[q.kind] && answers[source] !== undefined && answers[source] !== "" && <span className="font-normal text-[var(--sa-muted)]">{PICKED_WORD[q.kind]}</span>}
+            <AnswerValue kind={q.kind} value={answers[source]} />
+          </div>
         </Line>,
       );
     }
@@ -305,7 +310,6 @@ export default function ReviewView(props: ReviewProps) {
             Size goes by turnover: Micro A up to ₹3 crore · Micro B up to ₹10 crore · Small up to ₹100 crore · Medium up to ₹500 crore.
             {sizing.proposal.tier && <> Their turnover makes it <strong>{sizing.proposal.tier}</strong>.</>}
           </Line>,
-          <Line key="why" kind="result">Why it matters: a Micro A business isn&apos;t scored on Responsible sourcing. All other sizes are scored the same.</Line>,
           ...sizing.checks.filter((c) => !c.changesScore).map((c) => (
             <Line key={c.by} kind="limited">
               But {c.what} fit {c.tier ?? "above Medium"}. This doesn&apos;t change the score, so nothing to do.
