@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertTriangle, CheckCircle2, FileText, Info } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, FileText, Info } from "lucide-react";
 import type { IndicatorId, IndicatorScore } from "@/lib/scoring/calculate";
 import { CONDITIONS, EVIDENCE, NUMBER_BANDS, WOMEN_LED_BONUS, type Evidence, type Tier } from "@/lib/scoring/framework";
 import type { ChecklistPart } from "@/lib/scoring/from-answers";
@@ -175,6 +175,22 @@ function HowTip({ id, input, score, business, checklist }: { id: IndicatorId; in
 
 // ---- cards -----------------------------------------------------------------------------
 
+/** The card's title; pressing it (or its arrow) shows or hides the details. */
+function TitleToggle({ title, ask, changed, open, onToggle, controls, titleId }: { title: string; ask: string; changed: boolean; open: boolean; onToggle: () => void; controls: string; titleId?: string }) {
+  return (
+    <button type="button" className="flex min-w-0 items-start gap-2 text-left" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
+      <ChevronRight className={`mt-1 h-4 w-4 shrink-0 text-[var(--sa-muted)] transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
+      <span className="min-w-0">
+        <span id={titleId} className="block text-[16px] font-semibold">
+          {title} {changed && <span className="sa-pill sa-pill-pending ml-1 align-middle">Changed by you</span>}
+        </span>
+        <span className="block text-[13px] text-[var(--sa-muted)]">{ask}</span>
+        <span className="sr-only">{open ? "Hide details" : "Show details"}</span>
+      </span>
+    </button>
+  );
+}
+
 function Footer({ attention, children, editLabel, open, onToggle, editable }: { attention: string | null; children?: React.ReactNode; editLabel: string; open: boolean; onToggle: () => void; editable: boolean }) {
   return (
     <div className="flex flex-col gap-3 rounded-b-xl bg-[var(--sa-sand)] px-4 py-2.5 text-[13px]">
@@ -222,6 +238,7 @@ interface ScoreCardProps {
 export function ScoreCard({ id, value, score, notApplicable, changed, reason, lines, checklist, attention, business, editable, onChange, onReset }: ScoreCardProps) {
   const label = INDICATOR_LABELS[id];
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
   const inputId = `input-${id}`;
   const proofId = `proof-${id}`;
   const proofLine =
@@ -236,12 +253,9 @@ export function ScoreCard({ id, value, score, notApplicable, changed, reason, li
   return (
     <article id={`indicator-${id}`} aria-labelledby={`title-${id}`} className={`sa-card scroll-mt-20 overflow-visible rounded-xl p-0 ${notApplicable ? "opacity-60" : ""}`}>
       <header className="flex items-start justify-between gap-3 px-4 py-3">
-        <div>
-          <h3 id={`title-${id}`} className="text-[16px] font-semibold">
-            {label.name} {changed && <span className="sa-pill sa-pill-pending ml-1 align-middle">Changed by you</span>}
-          </h3>
-          <p className="text-[13px] text-[var(--sa-muted)]">{label.ask}</p>
-        </div>
+        <h3 className="min-w-0">
+          <TitleToggle title={label.name} ask={label.ask} changed={changed} open={open} onToggle={() => setOpen(!open)} controls={`details-${id}`} titleId={`title-${id}`} />
+        </h3>
         <div className="flex shrink-0 items-center gap-1">
           {notApplicable ? (
             <span className="text-[13px] text-[var(--sa-muted)]">Not scored</span>
@@ -257,7 +271,7 @@ export function ScoreCard({ id, value, score, notApplicable, changed, reason, li
           )}
         </div>
       </header>
-      <ul>
+      <ul id={`details-${id}`} hidden={!open}>
         {notApplicable ? <Line kind="result">{notApplicable}</Line> : null}
         {lines}
         {!notApplicable && proofLine}
@@ -324,16 +338,17 @@ export function ScoreCard({ id, value, score, notApplicable, changed, reason, li
 /** A fact about the business (tier, craft-led…): same layout as a score, with a value instead of points. */
 export function FactCard({ title, ask, value, lines, attention, changed, editable, editor }: { title: string; ask: string; value: string; lines: React.ReactNode[]; attention: string | null; changed: boolean; editable: boolean; editor: React.ReactNode }) {
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
   return (
     <article className="sa-card overflow-visible rounded-xl p-0">
       <header className="flex items-start justify-between gap-3 px-4 py-3">
-        <div>
-          <h3 className="text-[16px] font-semibold">{title} {changed && <span className="sa-pill sa-pill-pending ml-1 align-middle">Changed by you</span>}</h3>
-          <p className="text-[13px] text-[var(--sa-muted)]">{ask}</p>
-        </div>
+        <h3 className="min-w-0">
+          <TitleToggle title={title} ask={ask} changed={changed} open={open} onToggle={() => setOpen(!open)} controls={detailsId} />
+        </h3>
         <strong className="shrink-0 text-[18px]">{value}</strong>
       </header>
-      <ul>{lines}</ul>
+      <ul id={detailsId} hidden={!open}>{lines}</ul>
       <Footer attention={attention} editLabel="Change" open={editing} onToggle={() => setEditing(!editing)} editable={editable}>
         {editor}
       </Footer>
