@@ -181,14 +181,14 @@ describe("certificate checks", () => {
     expect(lookups[3]?.portal.url).toBeNull();
   });
 
-  it("notes an unchecked certificate and sends a failed one to grade D", () => {
+  it("leaves an unchecked certificate alone and sends a failed one to grade D", () => {
     const gots = lookups[0];
     const iso = lookups[2];
     if (!gots || !iso) throw new Error("no lookup");
     const applied = applyRegistryResults(register, [manualResult(gots, "not_found", "reviewer-1", null, NOW)]);
     expect(applied.register[0]?.grade).toBe("D");
     expect(applied.flags[0]).toMatch(/^Hard stop: GOTS database says not found for CU 123456/);
-    expect(applied.register[2]?.issues).toEqual(["the certificate in iso.pdf not yet checked on the IAF CertSearch."]);
+    expect(applied.register[2]?.issues).toEqual([]); // a link for the reviewer, not a recorded check
     const ok = applyRegistryResults(register, [manualResult(iso, "matches", "reviewer-1", null, NOW)]);
     expect(ok.register[2]).toMatchObject({ grade: "A", issues: [] });
   });

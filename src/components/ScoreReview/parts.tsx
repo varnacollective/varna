@@ -92,7 +92,8 @@ export function AnswerValue({ kind, value }: { kind: string; value: unknown }) {
 const OUTCOME_PILL: Readonly<Record<RegistryOutcome, string>> = { matches: "sa-pill-active", doesnt_match: "sa-pill-declined", not_found: "sa-pill-declined", cancelled: "sa-pill-declined", couldnt_check: "sa-pill-pending" };
 
 /** A number to check on the government's site, with the result buttons. */
-export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: RegistryLookup; latest: RegistryResult | undefined; runId: string; editable: boolean }) {
+/** A number or certificate to look up on its public list; `record` adds the result buttons (government numbers only). */
+export function RegistryCheck({ lookup, latest, runId, editable, record: recordable = true }: { lookup: RegistryLookup; latest: RegistryResult | undefined; runId: string; editable: boolean; record?: boolean }) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -117,7 +118,7 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
     <div className="flex flex-col gap-2 rounded-lg border border-[var(--sa-border)] bg-[var(--sa-sand)] p-2.5 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{lookup.portal.register.charAt(0).toUpperCase() + lookup.portal.register.slice(1)}</span>
-        {latest ? <span className={`sa-pill ${OUTCOME_PILL[latest.outcome]}`}>{OUTCOME_LABELS[latest.outcome]}</span> : <span className="sa-pill sa-pill-pending">Not checked yet</span>}
+        {recordable && (latest ? <span className={`sa-pill ${OUTCOME_PILL[latest.outcome]}`}>{OUTCOME_LABELS[latest.outcome]}</span> : <span className="sa-pill sa-pill-pending">Not checked yet</span>)}
         {lookup.portal.url && (
           <a className="ml-auto inline-flex items-center gap-1 text-[12px] underline" href={lookup.portal.url} target="_blank" rel="noopener noreferrer">
             Open the {lookup.portal.register} <ExternalLink className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only">(opens in a new tab)</span>
@@ -133,12 +134,12 @@ export function RegistryCheck({ lookup, latest, runId, editable }: { lookup: Reg
         Should show <strong>{lookup.expectNames.join(" or ") || "the business's name"}</strong>.{" "}
         <span className="text-[var(--sa-muted)]">{lookup.portal.steps}</span>
       </p>
-      {latest && (
+      {recordable && latest && (
         <p className="text-[12px] text-[var(--sa-muted)]">
           {latest.method === "automatic" ? `Checked by ${latest.checkedBy}` : "Checked by hand"}, {when(latest.checkedAt)}{latest.note && `: ${latest.note}`}
         </p>
       )}
-      {editable && (
+      {recordable && editable && (
         wrong ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor={noteId} className="text-[12px] font-medium">What was wrong? (optional)</label>

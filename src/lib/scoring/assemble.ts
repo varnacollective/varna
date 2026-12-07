@@ -45,7 +45,10 @@ export interface ProposedInputs {
 export interface Assembled {
   register: RegisterRow[];
   idChecks: IdCheck[];
+  /** Registration numbers to check on the government portals (recorded; Approve waits for them). */
   lookups: RegistryLookup[];
+  /** Certificates and the public list to look them up on (a link for the reviewer, nothing recorded). */
+  certificateLinks: RegistryLookup[];
   proposals: AnswerProposals;
   /** Everything a person should look at; hard stops first. */
   flags: string[];
@@ -115,7 +118,8 @@ export function assemble(params: {
   const found = foundNumbers(answers, examined);
   const founded = Number(answers.q1_3_year_founded);
   const idChecks = checkIds(found, { legalName: facts.legalName, state: str(answers, "q1_5_state") || null, yearFounded: Number.isInteger(founded) ? founded : null }, now);
-  const lookups = [...registryLookups(found, [facts.legalName, facts.brandName]), ...certificateLookups(examined, [facts.legalName, facts.brandName])];
+  const lookups = registryLookups(found, [facts.legalName, facts.brandName]);
+  const certificateLinks = certificateLookups(examined, [facts.legalName, facts.brandName]);
   const registry = applyRegistryResults(examined, registryResults);
 
   const docs = applyDocuments(answers, proposeFromAnswers(answers, now), registry.register);
@@ -148,6 +152,7 @@ export function assemble(params: {
     register: registry.register,
     idChecks,
     lookups,
+    certificateLinks,
     proposals,
     flags: [...hardStops, ...all.filter((f) => !f.includes("Hard stop"))],
     hardStops,

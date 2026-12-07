@@ -59,7 +59,7 @@ export const PORTALS: Readonly<Record<RegistryKind, Portal>> = {
   gots: {
     register: "GOTS database",
     url: "https://global-standards.org/suppliers/certified-suppliers",
-    steps: "Paste the certificate number or the company name into the first box (Free Text) and click Search for suppliers. Check it is listed and its scope certificate is valid today. Not listed means not certified (the database is still being updated, so if it's missing, ask the certifier before marking it wrong).",
+    steps: "Paste the certificate number or the company name into the first box (Free Text) and click Search for suppliers. Check it is listed and its scope certificate is valid today. Not listed means not certified (the database is still being updated, so if it's missing, ask the certifier). If it's wrong, use Change to make it count less..",
   },
   oekotex: {
     register: "OEKO-TEX Label Check",
@@ -69,7 +69,7 @@ export const PORTALS: Readonly<Record<RegistryKind, Portal>> = {
   iso: {
     register: "IAF CertSearch",
     url: "https://www.iafcertsearch.org/",
-    steps: "Search the certificate number or the company name. Check the standard, the name and that the status is valid. Not every certifier lists there: if it's missing, check the certifier's own website before marking it wrong.",
+    steps: "Search the certificate number or the company name. Check the standard, the name and that the status is valid. Not every certifier lists there: if it's missing, check the certifier's own website. If it's wrong, use Change to make it count less.",
   },
   bis: {
     register: "BIS licence search",
@@ -308,6 +308,7 @@ export function applyRegistryResults(register: readonly RegisterRow[], results: 
     for (const { kind, number } of keys) {
       const result = latest.get(`${kind}:${number}`);
       const register = PORTALS[kind].register;
+      if (!result && isCertificateKind(kind)) continue; // a link for the reviewer, not a recorded check
       if (!result || result.outcome === "couldnt_check") {
         issues.push(`${shown(number)} not yet checked on the ${register}.`);
       } else if (FAILED.includes(result.outcome)) {
