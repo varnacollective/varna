@@ -12,15 +12,42 @@ const CodeRow = z.object({
   used_at: z.string().nullable(),
 });
 
-/** Supplier login codes and sessions in Supabase (service role only). */
+/** Where a login's codes and sessions live. The "invitation id" is the column `key`. */
+export interface LoginTables {
+  codes: string;
+  sessions: string;
+  key: string;
+  useTry: string;
+}
+
+/** Supplier login (the default). */
+export const SUPPLIER_TABLES: LoginTables = {
+  codes: "supplier_login_codes",
+  sessions: "supplier_sessions",
+  key: "invitation_id",
+  useTry: "supplier_login_use_try",
+};
+
+/** Hotel login, for the missing-emails link. */
+export const HOTEL_TABLES: LoginTables = {
+  codes: "hotel_login_codes",
+  sessions: "hotel_sessions",
+  key: "request_id",
+  useTry: "hotel_login_use_try",
+};
+
+/** Login codes and sessions in Supabase (service role only). */
 export class SupabaseLoginStore implements SupplierLoginStore {
-  constructor(private readonly db: SupabaseClient) {}
+  constructor(
+    private readonly db: SupabaseClient,
+    private readonly t: LoginTables = SUPPLIER_TABLES,
+  ) {}
 
   async countCodesSince(invitationId: string, since: Date): Promise<number> {
     const { count, error } = await this.db
-      .from("supplier_login_codes")
+      .from(this.t.codes)
       .select("id", { count: "exact", head: true })
-      .eq("invitation_id", invitationId)
+      .eq(this.t.key, invitationId)
       .gte("created_at", since.toISOString());
     if (error) throw new Error(`Counting login codes failed: ${error.message}`);
     return count ?? 0;
@@ -28,9 +55,9 @@ export class SupabaseLoginStore implements SupplierLoginStore {
 
   async latestCode(invitationId: string): Promise<StoredCode | null> {
     const { data, error } = await this.db
-      .from("supplier_login_codes")
+      .from(this.t.codes)
       .select("id, code_hash, salt, created_at, expires_at, used_at")
-      .eq("invitation_id", invitationId)
+      .eq(this.t.key, invitationId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle<unknown>();
@@ -49,9 +76,9 @@ export class SupabaseLoginStore implements SupplierLoginStore {
 
   async countTriesSince(invitationId: string, since: Date): Promise<number> {
     const { data, error } = await this.db
-      .from("supplier_login_codes")
+      .from(this.t.codes)
       .select("tries")
-      .eq("invitation_id", invitationId)
+      .eq(this.t.key, invitationId)
       .gte("created_at", since.toISOString())
       .overrideTypes<{ tries: number }[], { merge: false }>();
     if (error) throw new Error(`Counting login tries failed: ${error.message}`);
@@ -59,8 +86,8 @@ export class SupabaseLoginStore implements SupplierLoginStore {
   }
 
   async insertCode(code: { invitationId: string; codeHash: string; salt: string; expiresAt: Date }): Promise<void> {
-    const { error } = await this.db.from("supplier_login_codes").insert({
-      invitation_id: code.invitationId,
+    const { error } = await this.db.from(this.t.codes).insert({
+      [this.t.key]: code.invitationId,
       code_hash: code.codeHash,
       salt: code.salt,
       expires_at: code.expiresAt.toISOString(),
@@ -70,7 +97,7 @@ export class SupabaseLoginStore implements SupplierLoginStore {
 
   async useTry(codeId: string, maxTries: number, now: Date): Promise<boolean> {
     const { data, error } = await this.db
-      .rpc("supplier_login_use_try", { p_code_id: codeId, p_max_tries: maxTries, p_now: now.toISOString() })
+      .rpc(this.t.useTry, { p_code_id: codeId, p_max_tries: maxTries, p_now: now.toISOString() })
       .overrideTypes<unknown, { merge: false }>();
     if (error) throw new Error(`Counting a login try failed: ${error.message}`);
     return data === true;
@@ -78,7 +105,7 @@ export class SupabaseLoginStore implements SupplierLoginStore {
 
   async markUsed(codeId: string, now: Date): Promise<boolean> {
     const { data, error } = await this.db
-      .from("supplier_login_codes")
+      .from(this.t.codes)
       .update({ used_at: now.toISOString() })
       .eq("id", codeId)
       .is("used_at", null)
@@ -89,33 +116,33 @@ export class SupabaseLoginStore implements SupplierLoginStore {
   }
 
   async insertSession(session: { invitationId: string; tokenHash: string; expiresAt: Date }): Promise<void> {
-    const { error } = await this.db.from("supplier_sessions").insert({
-      invitation_id: session.invitationId,
+    const { error } = await this.db.from(this.t.sessions).insert({
+      [this.t.key]: session.invitationId,
       token_hash: session.tokenHash,
       expires_at: session.expiresAt.toISOString(),
     });
-    if (error) throw new Error(`Saving the supplier session failed: ${error.message}`);
+    if (error) throw new Error(`Saving the session failed: ${error.message}`);
   }
 
   async deleteSession(invitationId: string, tokenHash: string): Promise<void> {
     const { error } = await this.db
-      .from("supplier_sessions")
+      .from(this.t.sessions)
       .delete()
-      .eq("invitation_id", invitationId)
+      .eq(this.t.key, invitationId)
       .eq("token_hash", tokenHash);
-    if (error) throw new Error(`Ending the supplier session failed: ${error.message}`);
+    if (error) throw new Error(`Ending the session failed: ${error.message}`);
   }
 
   async hasSession(invitationId: string, tokenHash: string, now: Date): Promise<boolean> {
     const { data, error } = await this.db
-      .from("supplier_sessions")
+      .from(this.t.sessions)
       .select("id")
-      .eq("invitation_id", invitationId)
+      .eq(this.t.key, invitationId)
       .eq("token_hash", tokenHash)
       .gt("expires_at", now.toISOString())
       .limit(1)
       .overrideTypes<{ id: string }[], { merge: false }>();
-    if (error) throw new Error(`Reading the supplier session failed: ${error.message}`);
+    if (error) throw new Error(`Reading the session failed: ${error.message}`);
     return data.length === 1;
   }
 }

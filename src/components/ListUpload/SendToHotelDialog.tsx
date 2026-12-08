@@ -67,8 +67,8 @@ export default function SendToHotelDialog({ hotelId, hotelName, contactEmail, mi
           </button>
         </div>
         <p className="text-[14px] text-[var(--sa-ink)]">
-          <strong>{contactEmail}</strong> gets an email with a link. There they download the Excel of the {suppliers} with no email, fill it in and upload
-          it. The emails are added straight away and the team gets an email to check them. The link works for 30 days.
+          <strong>{contactEmail}</strong> gets an email with a link. They sign in with a code sent to the same address, download the Excel of the{" "}
+          {suppliers} with no email, fill it in and upload it. The emails are added straight away and the team gets an email to check them. The link works for 30 days.
         </p>
 
         {error && (

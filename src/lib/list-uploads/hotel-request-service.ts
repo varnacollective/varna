@@ -10,8 +10,8 @@ import { isSendableEmail } from "./review-row";
 
 /**
  * Asking a hotel for its suppliers' missing emails. A superadmin presses
- * "Send list to hotel": the hotel's contact gets a link, downloads the
- * Excel there, fills it in and uploads it. The emails go through the same
+ * "Send list to hotel": the hotel's contact gets a link, signs in with an
+ * emailed code (hotel-login.ts), downloads the Excel, fills it in and uploads it. The emails go through the same
  * checks as on the review page, and the team gets an email to check them.
  */
 
@@ -139,12 +139,15 @@ export async function sendMissingEmailsRequest(hotelId: string, userId: string, 
 interface RequestRow {
   id: string;
   client_id: string;
+  sent_to: string;
   expires_at: string;
 }
 
 export interface OpenRequest {
   id: string;
   hotel: HotelContact;
+  /** The address the link went to: sign-in codes go here only. */
+  sentTo: string;
   expiresAt: string;
   missing: number;
 }
@@ -154,22 +157,19 @@ export async function requestForToken(token: string): Promise<OpenRequest | null
   if (!isRequestToken(token)) return null;
   const { data, error } = await createAdminClient()
     .from("hotel_email_requests")
-    .select("id, client_id, expires_at")
+    .select("id, client_id, sent_to, expires_at")
     .eq("token_hash", hashRequestToken(token))
     .maybeSingle<RequestRow>();
   if (error || !data || new Date(data.expires_at).getTime() < Date.now()) return null;
   const [hotel, found] = await Promise.all([hotelContact(data.client_id), missingEmailSuppliers(data.client_id)]);
   if (!hotel) return null;
-  return { id: data.id, hotel, expiresAt: data.expires_at, missing: found?.suppliers.length ?? 0 };
+  return { id: data.id, hotel, sentTo: data.sent_to, expiresAt: data.expires_at, missing: found?.suppliers.length ?? 0 };
 }
 
 export type ReturnOutcome = { ok: true; applied: AppliedEmails } | { ok: false; status: number; error: string };
 
-/** The hotel's filled-in Excel: kept as evidence, applied, and the team told. */
-export async function receiveReturnedFile(token: string, bytes: Uint8Array, siteUrl: string): Promise<ReturnOutcome> {
-  const request = await requestForToken(token);
-  if (!request) return { ok: false, status: 404, error: "This link has expired or isn't valid. Ask Varna for a new one." };
-
+/** The signed-in hotel's filled-in Excel: kept as evidence, applied, and the team told. */
+export async function receiveReturnedFile(request: OpenRequest, bytes: Uint8Array, siteUrl: string): Promise<ReturnOutcome> {
   const result = await applyReturnedEmails(bytes, `hotel:${request.hotel.id}`, request.hotel.id);
   if (!result.ok) return { ok: false, status: 400, error: result.error };
 

@@ -46,7 +46,8 @@ export function hotelRequestEmail(input: { hotelName: string; contactName: strin
   const suppliers = input.missing === 1 ? "1 supplier" : `${String(input.missing)} suppliers`;
   const subject = `Missing supplier emails for ${hotel}`.slice(0, 150);
   const steps = [
-    "Open the link and download the Excel.",
+    "Open the link and sign in with the code we email you.",
+    "Download the Excel.",
     'Fill in the "Email (please fill in)" column.',
     "Upload the file on the same page.",
   ];

@@ -69,3 +69,16 @@ describe("email to the team", () => {
     expect(teamReturnedEmail({ hotelName: "H", updated: 1, skipped: 0, url: "u" }).text).toContain("1 email added.");
   });
 });
+
+describe("hotel sign-in code email", () => {
+  it("names the missing-emails page, while suppliers keep the assessment page", async () => {
+    const { codeEmail } = await import("@/lib/supplier-login/login");
+    expect(codeEmail("123456", 10, "the missing supplier emails page").text).toContain("Enter it on the missing supplier emails page");
+    expect(codeEmail("123456", 10).text).toContain("Enter it on the assessment page");
+  });
+
+  it("tells the hotel it signs in with a code", () => {
+    const email = hotelRequestEmail({ hotelName: "H", contactName: null, missing: 2, url: "https://example.com/x", expiresAt: new Date() });
+    expect(email.text).toContain("sign in with the code we email you");
+  });
+});
