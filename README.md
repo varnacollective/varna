@@ -160,7 +160,8 @@ varna/
 │   │   ├── oauth/consent/      # Approve an app (claude.ai) connecting to Varna
 │   │   ├── group/              # Multi-property hospitality group intelligence
 │   │   ├── superadmin/         # Administrative portal for system management
-│   │   │   └── partners/invitations/upload/ # Upload a supplier list, review, invite
+│   │   │   ├── partners/invitations/upload/ # Upload a supplier list, review, invite
+│   │   │   └── assessment/score-review/     # Score a submitted assessment, review and approve
 │   │   ├── upload-certificate/ # Supplier certification upload pipeline
 │   │   ├── globals.css         # Tailwind CSS v4 design tokens and global styles
 │   │   └── layout.tsx          # Root layout with preconnect hints & theme provider
@@ -175,6 +176,7 @@ varna/
 │   │   ├── ListUpload/         # Supplier list upload, review and invite screens
 │   │   ├── Chat/               # Superadmin assistant side panel
 │   │   ├── Questionnaire/      # Supplier assessment form: documents, sections, products
+│   │   ├── ScoreReview/        # Sutra score review: proposals, checks, edits, approval
 │   │   └── ui/                 # Core atom components (hover cards, watermarks, dialogs)
 │   ├── context/                # Client state contexts (e.g., Active client, session)
 │   ├── lib/                    # Core utilities, Supabase client, and mock dataset backups
@@ -182,7 +184,9 @@ varna/
 │   │   ├── chat/               # Assistant: saved chats, tools, confirm and undo
 │   │   ├── mcp/                # claude.ai connector: sign-in check, the assistant's tools over MCP
 │   │   ├── invitations/        # Creating and sending supplier invitations
-│   │   └── list-uploads/       # List upload: reading, review rules, database access
+│   │   ├── list-uploads/       # List upload: reading, review rules, database access
+│   │   ├── scoring/            # Sutra score: calculator, document grades, ID and registry checks, proposals
+│   │   └── scoring-runs/       # Score reviews in the database: run the AI, save checks, edits, approval
 │   ├── types/                  # TypeScript interface definitions (scores, pillars, clients)
 │   └── utils/                  # Formatting helpers, color mappers, and calculations
 ├── supabase/migrations/        # Database changes, one new file per change

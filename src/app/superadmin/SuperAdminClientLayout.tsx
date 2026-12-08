@@ -34,6 +34,7 @@ import {
   Search,
   PanelLeftClose,
   PanelLeftOpen,
+  ClipboardCheck,
 } from "lucide-react";
 
 type NavChild = { name: string; href: string };
@@ -65,6 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
       { name: "Review Queue", href: "/superadmin/assessment/review-queue", icon: Flag },
       { name: "Certificates", href: "/superadmin/certificates", icon: FileCheck },
       { name: "Scoring & Approval", href: "/superadmin/assessment/scoring", icon: BarChart3 },
+      { name: "Score review", href: "/superadmin/assessment/score-review", icon: ClipboardCheck },
     ],
   },
   {
