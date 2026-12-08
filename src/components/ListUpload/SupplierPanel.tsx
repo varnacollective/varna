@@ -120,7 +120,7 @@ export default function SupplierPanel({ supplier, suppliers, onSaved, onOpen, on
             <p className={`${supplier.issues.length > 0 ? "mb-1.5" : "mb-5"} flex items-start gap-2 rounded-[var(--sa-radius-sm)] bg-[var(--sa-info-tint)] px-3 py-2 text-[13px] text-[var(--sa-info-fg)]`}>
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <span>
-                <strong className="font-semibold">Already on Varna:</strong> last submitted an assessment on{" "}
+                <strong className="font-semibold">Already assessed:</strong> last submitted an assessment on{" "}
                 {new Date(supplier.on_varna).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.
                 {!locked && " They get the existing-supplier email and can copy their answers."}
               </span>

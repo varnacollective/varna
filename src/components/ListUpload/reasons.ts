@@ -30,7 +30,7 @@ const REASONS: readonly (readonly [code: string, label: string])[] = [
   ["multiple_suppliers_in_cell", "Shares a cell with another"],
   ["no_contact_name", "No contact name"],
   ["read_from_image", "Read from PDF or photo"],
-  ["on_varna", "Already on Varna"],
+  ["on_varna", "Already assessed"],
 ];
 
 const ORDER = new Map(REASONS.map(([code], n) => [code, n]));

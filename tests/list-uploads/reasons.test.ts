@@ -59,10 +59,10 @@ describe("reasonLabel", () => {
     expect(reasonLabel("nope")).toBeUndefined();
   });
 
-  it("shows Already on Varna (live, from on_varna) after anything to look at", () => {
+  it("shows Already assessed (live, from on_varna) after anything to look at", () => {
     expect(reasonsOf({ ...row({ issues: [attention("same_name_on_varna")] }), on_varna: "2026-11-12T10:00:00Z" })).toEqual([
       { code: "same_name_on_varna", label: "Same name on Varna", level: "attention" },
-      { code: "on_varna", label: "Already on Varna", level: "info" },
+      { code: "on_varna", label: "Already assessed", level: "info" },
     ]);
     expect(codes(row())).not.toContain("on_varna");
   });

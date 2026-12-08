@@ -292,8 +292,13 @@ export default function ReviewView({ initialSuppliers, failedParts, sources, emp
                       />
                     </td>
                     <td><span className={`sa-pill whitespace-nowrap ${view.pill}`}>{view.label}</span></td>
-                    <td className="max-w-60"><Reasons reasons={reasons.get(s.id) ?? []} /></td>
-                    <td className="max-w-56 truncate font-medium text-[var(--sa-ink)]">{s.company_name ?? <Missing />}</td>
+                    <td className="max-w-60"><Reasons reasons={shownReasons(reasons.get(s.id))} /></td>
+                    <td className="max-w-72 font-medium text-[var(--sa-ink)]">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate">{s.company_name ?? <Missing />}</span>
+                        {s.on_varna && <AssessedTag on={s.on_varna} />}
+                      </span>
+                    </td>
                     <td className="hidden max-w-40 truncate @4xl:table-cell">{s.contact_name ?? <Missing />}</td>
                     <td className="max-w-60 truncate">{s.email ?? <Missing />}</td>
                     <td className="hidden whitespace-nowrap @6xl:table-cell">{formatPhone(s.phone) ?? <Missing />}</td>
@@ -327,7 +332,7 @@ export default function ReviewView({ initialSuppliers, failedParts, sources, emp
             {shown.map((s) => {
               const view = pillOf(s);
               // The card already says "No company name" / "No email" in their own lines.
-              const cardReasons = (reasons.get(s.id) ?? []).filter((r) => r.code !== "missing_name" && r.code !== "missing_email");
+              const cardReasons = shownReasons(reasons.get(s.id)).filter((r) => r.code !== "missing_name" && r.code !== "missing_email");
               return (
                 <li key={s.id} className="flex items-start gap-3 px-4 py-3">
                   <input
@@ -343,6 +348,7 @@ export default function ReviewView({ initialSuppliers, failedParts, sources, emp
                       <span className="truncate text-[14px] font-medium text-[var(--sa-ink)]">{s.company_name ?? "No company name"}</span>
                       <span className={`sa-pill shrink-0 ${view.pill}`}>{view.label}</span>
                     </span>
+                    {s.on_varna && <AssessedTag on={s.on_varna} />}
                     {cardReasons.length > 0 && (
                       <span className="w-full text-xs">
                         <Reasons reasons={cardReasons} />
@@ -385,6 +391,21 @@ export default function ReviewView({ initialSuppliers, failedParts, sources, emp
         />
       )}
     </div>
+  );
+}
+
+/** "Already assessed" has its own tag next to the name, so it isn't repeated among the reasons. */
+function shownReasons(list: readonly Reason[] | undefined): Reason[] {
+  return (list ?? []).filter((r) => r.code !== "on_varna");
+}
+
+/** The supplier has submitted an assessment before (for any hotel): they get the existing-supplier email. */
+function AssessedTag({ on }: { on: string }) {
+  const when = new Date(on).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <span className="sa-pill sa-pill-verified shrink-0 whitespace-nowrap" title={`Submitted an assessment on ${when}`}>
+      Already assessed<span className="sr-only">, submitted on {when}</span>
+    </span>
   );
 }
 
