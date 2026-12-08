@@ -31,11 +31,14 @@ export type ApplyResult = { ok: true; applied: AppliedEmails } | { ok: false; er
 /**
  * Put the emails from a returned missing-emails Excel on their suppliers.
  * Each goes through the same checks as an email typed on the review page.
- * Only suppliers of the file's hotel that are not invited are changed.
+ * Only suppliers of the file's hotel that are not invited are changed;
+ * with `onlyHotelId`, the file must also be that hotel's.
  */
-export async function applyReturnedEmails(bytes: Uint8Array, userId: string): Promise<ApplyResult> {
+export async function applyReturnedEmails(bytes: Uint8Array, userId: string, onlyHotelId?: string): Promise<ApplyResult> {
   const file = readReturnedEmails(bytes);
   if (!file) return { ok: false, error: "This isn't a missing-emails Excel from Varna (or its Varna ID column was changed)." };
+  // From a hotel's link: only that hotel's file is taken.
+  if (onlyHotelId !== undefined && file.hotelId !== onlyHotelId) return { ok: false, error: "This Excel is for another hotel." };
 
   const ids = [...new Set(file.rows.map((r) => r.id))].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   const { data, error } = ids.length === 0

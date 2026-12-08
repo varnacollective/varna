@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type SyntheticEvent } from "react";
+import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, MailCheck } from "lucide-react";
 
@@ -10,6 +10,10 @@ interface Props {
   hotelName: string | null;
   /** The invited address, masked (e.g. "s****@example.com"). */
   maskedEmail: string;
+  /** Another page's login API (has /send and /verify), e.g. the hotel's missing-emails link. */
+  apiBase?: string;
+  /** Replaces the assessment intro. */
+  intro?: ReactNode;
 }
 
 type Step = "start" | "code";
@@ -33,7 +37,7 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
 }
 
 /** Sign-in for suppliers: a code is emailed to the invited address. */
-export default function SupplierLogin({ slug, hotelName, maskedEmail }: Props) {
+export default function SupplierLogin({ slug, hotelName, maskedEmail, apiBase, intro: customIntro }: Props) {
   const router = useRouter();
   const codeId = useId();
   const [step, setStep] = useState<Step>("start");
@@ -41,7 +45,7 @@ export default function SupplierLogin({ slug, hotelName, maskedEmail }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
-  const base = `/api/invitation/${encodeURIComponent(slug)}/login`;
+  const base = apiBase ?? `/api/invitation/${encodeURIComponent(slug)}/login`;
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -78,7 +82,7 @@ export default function SupplierLogin({ slug, hotelName, maskedEmail }: Props) {
 
   const codeReady = code.replace(/\s/g, "").length === 6;
 
-  const intro = hotelName ? (
+  const intro = customIntro ?? (hotelName ? (
     <>
       <strong className="text-[#1E1A16]">{hotelName}</strong> has asked you to complete the{" "}
       <strong className="text-[#1E1A16]">Varna sustainability assessment</strong>.
@@ -87,7 +91,7 @@ export default function SupplierLogin({ slug, hotelName, maskedEmail }: Props) {
     <>
       You&apos;ve been asked to complete the <strong className="text-[#1E1A16]">Varna sustainability assessment</strong>.
     </>
-  );
+  ));
 
   return (
     // Fills the space between header and footer, with the card in the middle.

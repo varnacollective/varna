@@ -2,18 +2,33 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Download, Loader2, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, Loader2, Send, Upload } from "lucide-react";
+import type { LatestRequest } from "@/lib/list-uploads/hotel-request-service";
 import type { AppliedEmails } from "@/lib/list-uploads/missing-emails";
+import SendToHotelDialog from "./SendToHotelDialog";
 import { errorFrom } from "./read-stream";
+
+/** "Send list to hotel": only for a real hotel. */
+interface HotelSend {
+  name: string;
+  contactEmail: string | null;
+  latest: LatestRequest | null;
+}
+
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
 
 /**
  * The missing-emails Excel for a hotel: export it to send to the hotel, and
  * take it back once the hotel has filled in the emails.
  */
-export default function MissingEmails({ hotelId, missing }: { hotelId: string; missing: number }) {
+export default function MissingEmails({ hotelId, missing, send }: { hotelId: string; missing: number; send?: HotelSend }) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ ok: true; applied: AppliedEmails } | { ok: false; error: string } | null>(null);
 
   async function upload(file: File) {
@@ -60,7 +75,44 @@ export default function MissingEmails({ hotelId, missing }: { hotelId: string; m
         <button type="button" className="sa-btn-secondary cursor-pointer disabled:cursor-not-allowed! disabled:opacity-50" disabled={busy} onClick={() => picker.current?.click()}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />} Add returned emails
         </button>
+        {send && (
+          <button
+            type="button"
+            className="sa-btn-secondary cursor-pointer disabled:cursor-not-allowed! disabled:opacity-50"
+            disabled={!send.contactEmail || missing === 0}
+            aria-describedby={`send-hint-${hotelId}`}
+            onClick={() => setConfirming(true)}
+          >
+            <Send className="h-4 w-4" aria-hidden /> Send list to hotel
+          </button>
+        )}
       </div>
+      {send && (
+        <p id={`send-hint-${hotelId}`} className="text-[12px] text-[var(--sa-muted)]">
+          {sentTo
+            ? `Sent to ${sentTo}. The team gets an email when the hotel uploads it back.`
+            : !send.contactEmail
+              ? "To send the list to the hotel, add its contact email first (the ⋯ button at the top)."
+              : send.latest
+                ? send.latest.returnedAt
+                  ? `Hotel sent it back on ${shortDate(send.latest.returnedAt)}: ${String(send.latest.updated ?? 0)} email${send.latest.updated === 1 ? "" : "s"} added${send.latest.skipped ? `, ${String(send.latest.skipped)} skipped` : ""}.`
+                  : `Sent to ${send.latest.sentTo} on ${shortDate(send.latest.sentAt)}, not sent back yet.`
+                : `“Send list to hotel” emails ${send.contactEmail} a link to fill in the missing emails.`}
+        </p>
+      )}
+      {confirming && send?.contactEmail && (
+        <SendToHotelDialog
+          hotelId={hotelId}
+          hotelName={send.name}
+          contactEmail={send.contactEmail}
+          missing={missing}
+          onSent={(to) => {
+            setSentTo(to);
+            router.refresh();
+          }}
+          onClose={() => setConfirming(false)}
+        />
+      )}
       {outcome && (
         <p
           role={outcome.ok ? "status" : "alert"}
