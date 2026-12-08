@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FileUp, ListChecks, UserPlus } from "lucide-react";
+import HotelContactButton from "@/components/ListUpload/HotelContactButton";
 import HotelDirectory from "@/components/ListUpload/HotelDirectory";
 import HotelTabs from "@/components/ListUpload/HotelTabs";
 import MissingEmails from "@/components/ListUpload/MissingEmails";
@@ -8,6 +9,7 @@ import ReviewView from "@/components/ListUpload/ReviewView";
 import UploadList from "@/components/ListUpload/UploadList";
 import { formatWhen } from "@/components/ListUpload/format";
 import { getHotelSuppliers, listHotels, listUploads } from "@/lib/list-uploads/hotel-queries";
+import { hotelContact, latestRequest } from "@/lib/list-uploads/hotel-request-service";
 import { addSupplierHref, hotelHref, NO_HOTEL, newListHref, readSelection, summariseHotels } from "@/lib/list-uploads/hotels";
 
 export const metadata = { title: "Supplier lists" };
@@ -23,6 +25,8 @@ export default async function SupplierListsPage({ searchParams }: PageProps<"/su
   const hotelUploads = hotel ? uploads.filter((u) => (u.hotelId ?? NO_HOTEL) === hotel.id) : [];
   const hotelLists = hotelUploads.filter((u) => u.source === "file");
   const suppliers = hotel && tab === "suppliers" ? await getHotelSuppliers(hotel.id, uploads) : [];
+  // A real hotel (not "Varna Collective") can be sent its missing-emails list.
+  const [contact, latest] = hotel && hotel.id !== NO_HOTEL ? await Promise.all([hotelContact(hotel.id), latestRequest(hotel.id)]) : [null, null];
   // Each supplier shows where it came from: "vendors.xlsx (27 Nov 2026)" or "Added by hand (…)".
   const sources = new Map(
     hotelUploads.map((u) => [
@@ -53,6 +57,7 @@ export default async function SupplierListsPage({ searchParams }: PageProps<"/su
               <Link href={newListHref(hotel.id)} className="sa-btn-primary">
                 <FileUp className="h-4 w-4" aria-hidden /> Upload a list
               </Link>
+              {contact && <HotelContactButton hotelId={contact.id} hotelName={contact.name} contactEmail={contact.contactEmail} />}
             </>
           ) : undefined
         }
@@ -63,7 +68,11 @@ export default async function SupplierListsPage({ searchParams }: PageProps<"/su
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           <HotelTabs hotel={hotel} tab={tab} />
-          <MissingEmails hotelId={hotel.id} missing={hotel.counts.missing_contact} />
+          <MissingEmails
+            hotelId={hotel.id}
+            missing={hotel.counts.missing_contact}
+            {...(contact ? { send: { name: contact.name, contactEmail: contact.contactEmail, latest } } : {})}
+          />
           {tab === "lists" ? (
             <UploadList uploads={hotelLists} />
           ) : (

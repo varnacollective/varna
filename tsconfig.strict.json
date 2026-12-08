@@ -33,6 +33,8 @@
     "src/components/ScoreReview/**/*",
     "src/app/superadmin/assessment/score-review/**/*",
     "src/app/api/superadmin/scoring/**/*",
+    "src/app/hotel-emails/**/*",
+    "src/app/api/hotel-emails/**/*",
     "tests/assessment-links/**/*",
     "src/lib/chat/**/*",
     "src/app/api/superadmin/chat/**/*",

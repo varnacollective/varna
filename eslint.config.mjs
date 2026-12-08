@@ -34,6 +34,8 @@ const eslintConfig = defineConfig([
       "src/components/ScoreReview/**/*.{ts,tsx}",
       "src/app/superadmin/assessment/score-review/**/*.tsx",
       "src/app/api/superadmin/scoring/**/*.ts",
+      "src/app/hotel-emails/[[]token]/**/*.{ts,tsx}",
+      "src/app/api/hotel-emails/[[]token]/**/*.ts",
       "src/lib/chat/**/*.ts",
       "src/app/api/superadmin/chat/**/*.ts",
       "src/components/Chat/**/*.{ts,tsx}",
