@@ -73,7 +73,7 @@ describe("already among this hotel's suppliers", () => {
 });
 
 describe("suppliers already on Varna", () => {
-  it("doesn't flag an email that has submitted an assessment: it's shown live as Already on Varna", async () => {
+  it("doesn't flag an email that has submitted an assessment: it's shown live as Already assessed", async () => {
     const rows = [row("asha@example.com"), row("ravi@example.com")];
     await markExistingSuppliers(
       tablesDb({
@@ -100,7 +100,7 @@ describe("suppliers already on Varna", () => {
     await markSameNameOnVarna(db, rows);
     expect(rows[0]).toMatchObject({ check_status: "needs_attention", issues: [{ code: "same_name_on_varna", level: "attention" }] });
     expect(rows[0]?.issues[0]?.message).toContain("old@example.com");
-    // Same email: that's the same supplier, shown as Already on Varna instead.
+    // Same email: that's the same supplier, shown as Already assessed instead.
     expect(rows[1]?.issues).toEqual([]);
     expect(rows[2]?.issues).toEqual([]);
   });
